@@ -1,0 +1,474 @@
+import module.collections
+import module.time
+import module.io
+
+using std::collections::Vector;
+using std::collections::DynamicArray;
+using std::collections::SmallVector;
+
+long int: sink = 0;
+long int: overhead = 0;
+
+function value_at(unsigned long int: i) -> int {
+    return static_cast<int>((i * 7919) % 100003);
+} end function value_at
+
+function word_at(unsigned long int: i) -> string {
+    return "benchmark string number " + std::core::to_string(value_at(i));
+} end function word_at
+
+function batch_for(unsigned long int: n) -> unsigned long int {
+    return n <= 8 ? 2000ul : (n <= 1000 ? 40ul : 1ul);
+} end function batch_for
+
+function rounds_for(unsigned long int: n) -> unsigned long int {
+    return n <= 1000 ? 15ul : 7ul;
+} end function rounds_for
+
+function capped(unsigned long int: n) -> unsigned long int {
+    return n < 20000 ? n : 20000ul;
+} end function capped
+
+function measure(unsigned long int: batch, function() -> void: setup, function() -> void: work) -> long int {
+    long int: total = 0;
+    for (unsigned long int: b = 0; b < batch; b++) {
+        setup();
+        std::time::Stopwatch: watch = std::time::Stopwatch::started();
+        work();
+        total += watch.stop().total_nanoseconds();
+    }
+    const long int: each = total / static_cast<long int>(batch) - overhead;
+    return each > 0 ? each : 0;
+} end function measure
+
+function compare(const string&: test, unsigned long int: n, function() -> long int: vec, function() -> long int: dyn, function() -> long int: small) -> void {
+    array[3] long int: best = {0, 0, 0};
+    const unsigned long int: rounds = rounds_for(n);
+    for (unsigned long int: r = 0; r < rounds; r++) {
+        for (unsigned long int: k = 0; k < 3; k++) {
+            const unsigned long int: which = (r + k) % 3;
+            long int: t = 0;
+            if (which == 0) then {
+                t = vec();
+            } else if (which == 1) then {
+                t = dyn();
+            } else then {
+                t = small();
+            }
+            if (r == 0 || t < best[which]) then {
+                best[which] = t;
+            }
+        }
+    }
+    std::io::println(test, "|", n, "|", best[0], "|", best[1], "|", best[2]);
+} end function compare
+
+#define COMPARE_INTS(name, fn, n) compare(name, n, [&]() -> long int { return fn<Vector<int>>(n); }, [&]() -> long int { return fn<DynamicArray<int>>(n); }, [&]() -> long int { return fn<SmallVector<int>>(n); })
+#define COMPARE_STRINGS(name, fn, n) compare(name, n, [&]() -> long int { return fn<Vector<string>>(n); }, [&]() -> long int { return fn<DynamicArray<string>>(n); }, [&]() -> long int { return fn<SmallVector<string>>(n); })
+
+template <typename C>
+function filled(unsigned long int: n) -> C {
+    C: c;
+    for (unsigned long int: i = 0; i < n; i++) {
+        c.push_back(value_at(i));
+    }
+    return c;
+} end function filled
+
+template <typename C>
+function fill(C&: c, unsigned long int: n) -> void {
+    for (unsigned long int: i = 0; i < n; i++) {
+        c.push_back(value_at(i));
+    }
+} end function fill
+
+template <typename C>
+function push_back(unsigned long int: n) -> long int {
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void { fill(c, n); });
+} end function push_back
+
+template <typename C>
+function push_back_reserved(unsigned long int: n) -> long int {
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); c.reserve(n); }, [&]() -> void { fill(c, n); });
+} end function push_back_reserved
+
+template <typename C>
+function pop_back(unsigned long int: n) -> long int {
+    const C: base = filled<C>(n);
+    C: c;
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void {
+        while (!c.empty()) {
+            sum += c.pop_back();
+        }
+    });
+    sink += sum;
+    return t;
+} end function pop_back
+
+template <typename C>
+function insert_front(unsigned long int: n) -> long int {
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            c.insert(0, value_at(i));
+        }
+    });
+} end function insert_front
+
+template <typename C>
+function insert_middle(unsigned long int: n) -> long int {
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            c.insert(c.size() / 2, value_at(i));
+        }
+    });
+} end function insert_middle
+
+template <typename C>
+function insert_sorted(unsigned long int: n) -> long int {
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            c.insert_sorted(value_at(i));
+        }
+    });
+} end function insert_sorted
+
+template <typename C>
+function remove_front(unsigned long int: n) -> long int {
+    const C: base = filled<C>(n);
+    C: c;
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void {
+        while (!c.empty()) {
+            sum += c.remove_at(0);
+        }
+    });
+    sink += sum;
+    return t;
+} end function remove_front
+
+template <typename C>
+function remove_middle(unsigned long int: n) -> long int {
+    const C: base = filled<C>(n);
+    C: c;
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void {
+        while (!c.empty()) {
+            sum += c.remove_at(c.size() / 2);
+        }
+    });
+    sink += sum;
+    return t;
+} end function remove_middle
+
+template <typename C>
+function swap_remove(unsigned long int: n) -> long int {
+    const C: base = filled<C>(n);
+    C: c;
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void {
+        while (!c.empty()) {
+            sum += c.swap_remove(0);
+        }
+    });
+    sink += sum;
+    return t;
+} end function swap_remove
+
+template <typename C>
+function read_index(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            sum += c[i];
+        }
+    });
+    sink += sum;
+    return t;
+} end function read_index
+
+template <typename C>
+function read_index_const(unsigned long int: n) -> long int {
+    const C: c = filled<C>(n);
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            sum += c[i];
+        }
+    });
+    sink += sum;
+    return t;
+} end function read_index_const
+
+template <typename C>
+function write_index(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    return measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            c[i] = value_at(i);
+        }
+    });
+} end function write_index
+
+template <typename C>
+function loop_read(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        for (int: x in c) {
+            sum += x;
+        }
+    });
+    sink += sum;
+    return t;
+} end function loop_read
+
+template <typename C>
+function loop_write(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    return measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        for (int&: x in c) {
+            x += 1;
+        }
+    });
+} end function loop_write
+
+template <typename C>
+function copy(unsigned long int: n) -> long int {
+    const C: base = filled<C>(n);
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void { c = base; });
+} end function copy
+
+template <typename C>
+function clear(unsigned long int: n) -> long int {
+    const C: base = filled<C>(n);
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void { c.clear(); });
+} end function clear
+
+template <typename C>
+function resize(unsigned long int: n) -> long int {
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void { c.resize(n); });
+} end function resize
+
+template <typename C>
+function contains(unsigned long int: n) -> long int {
+    const C: c = filled<C>(n);
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        if (c.contains(-1)) then {
+            sum += 1;
+        }
+    });
+    sink += sum;
+    return t;
+} end function contains
+
+template <typename C>
+function sort(unsigned long int: n) -> long int {
+    const C: base = filled<C>(n);
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void { c.sort(); });
+} end function sort
+
+template <typename C>
+function is_sorted_scan(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    c.sort();
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { c.forget_sorted(); }, [&]() -> void {
+        if (c.is_sorted()) then {
+            sum += 1;
+        }
+    });
+    sink += sum;
+    return t;
+} end function is_sorted_scan
+
+template <typename C>
+function is_sorted_known(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    c.sort();
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        if (c.is_sorted()) then {
+            sum += 1;
+        }
+    });
+    sink += sum;
+    return t;
+} end function is_sorted_known
+
+template <typename C>
+function binary_search(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    c.sort();
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        for (unsigned long int: i = 0; i < 64; i++) {
+            if (c.binary_search(value_at(i))) then {
+                sum += 1;
+            }
+        }
+    });
+    sink += sum;
+    return t;
+} end function binary_search
+
+template <typename C>
+function reverse(unsigned long int: n) -> long int {
+    C: c = filled<C>(n);
+    return measure(batch_for(n), [&]() -> void { }, [&]() -> void { c.reverse(); });
+} end function reverse
+
+template <typename C>
+function create_destroy(unsigned long int: n) -> long int {
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { }, [&]() -> void {
+        C: fresh;
+        fill(fresh, n);
+        sum += static_cast<long int>(fresh.size());
+    });
+    sink += sum;
+    return t;
+} end function create_destroy
+
+template <typename C>
+function words(unsigned long int: n) -> C {
+    C: c;
+    for (unsigned long int: i = 0; i < n; i++) {
+        c.push_back(word_at(i));
+    }
+    return c;
+} end function words
+
+template <typename C>
+function string_push_copy(unsigned long int: n) -> long int {
+    const Vector<string>: src = words<Vector<string>>(n);
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            c.push_back(src[i]);
+        }
+    });
+} end function string_push_copy
+
+template <typename C>
+function string_push_moved(unsigned long int: n) -> long int {
+    const Vector<string>: src = words<Vector<string>>(n);
+    Vector<string>: pool;
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); pool = src; }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            c.push_back(std::move(pool[i]));
+        }
+    });
+} end function string_push_moved
+
+template <typename C>
+function string_pop(unsigned long int: n) -> long int {
+    const C: base = words<C>(n);
+    C: c;
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void {
+        while (!c.empty()) {
+            sum += static_cast<long int>(c.pop_back().size());
+        }
+    });
+    sink += sum;
+    return t;
+} end function string_pop
+
+template <typename C>
+function string_insert_front(unsigned long int: n) -> long int {
+    const Vector<string>: src = words<Vector<string>>(n);
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void {
+        for (unsigned long int: i = 0; i < n; i++) {
+            c.insert(0, src[i]);
+        }
+    });
+} end function string_insert_front
+
+template <typename C>
+function string_remove_front(unsigned long int: n) -> long int {
+    const C: base = words<C>(n);
+    C: c;
+    long int: sum = 0;
+    const long int: t = measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void {
+        while (!c.empty()) {
+            sum += static_cast<long int>(c.remove_at(0).size());
+        }
+    });
+    sink += sum;
+    return t;
+} end function string_remove_front
+
+template <typename C>
+function string_copy(unsigned long int: n) -> long int {
+    const C: base = words<C>(n);
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = C(); }, [&]() -> void { c = base; });
+} end function string_copy
+
+template <typename C>
+function string_sort(unsigned long int: n) -> long int {
+    const C: base = words<C>(n);
+    C: c;
+    return measure(batch_for(n), [&]() -> void { c = base; }, [&]() -> void { c.sort(); });
+} end function string_sort
+
+function main() -> int {
+    long int: none = 0;
+    for (unsigned long int: r = 0; r < 15; r++) {
+        const long int: t = measure(2000, []() -> void { }, []() -> void { });
+        if (r == 0 || t < none) then {
+            none = t;
+        }
+    }
+    overhead = none;
+    for (unsigned long int: n in {8ul, 1000ul, 100000ul}) {
+        const unsigned long int: q = capped(n);
+        COMPARE_INTS("push_back", push_back, n);
+        COMPARE_INTS("push_back after reserve", push_back_reserved, n);
+        COMPARE_INTS("pop_back until empty", pop_back, n);
+        COMPARE_INTS("insert at front", insert_front, q);
+        COMPARE_INTS("insert in middle", insert_middle, q);
+        COMPARE_INTS("insert_sorted", insert_sorted, q);
+        COMPARE_INTS("remove_at front until empty", remove_front, q);
+        COMPARE_INTS("remove_at middle until empty", remove_middle, q);
+        COMPARE_INTS("swap_remove until empty", swap_remove, n);
+        COMPARE_INTS("read c[i]", read_index, n);
+        COMPARE_INTS("read c[i] on a const container", read_index_const, n);
+        COMPARE_INTS("write c[i]", write_index, n);
+        COMPARE_INTS("for loop read", loop_read, n);
+        COMPARE_INTS("for loop write", loop_write, n);
+        COMPARE_INTS("copy", copy, n);
+        COMPARE_INTS("clear", clear, n);
+        COMPARE_INTS("resize to n", resize, n);
+        COMPARE_INTS("contains (missing value)", contains, n);
+        COMPARE_INTS("sort", sort, n);
+        COMPARE_INTS("is_sorted (has to scan)", is_sorted_scan, n);
+        COMPARE_INTS("is_sorted (known sorted)", is_sorted_known, n);
+        COMPARE_INTS("binary_search x64", binary_search, n);
+        COMPARE_INTS("reverse", reverse, n);
+        COMPARE_INTS("create, fill and destroy", create_destroy, n);
+        COMPARE_STRINGS("string push_back (copied)", string_push_copy, n);
+        COMPARE_STRINGS("string push_back (moved, like emplace)", string_push_moved, n);
+        COMPARE_STRINGS("string pop_back until empty", string_pop, n);
+        COMPARE_STRINGS("string insert at front", string_insert_front, q);
+        COMPARE_STRINGS("string remove_at front until empty", string_remove_front, q);
+        COMPARE_STRINGS("string copy", string_copy, n);
+        COMPARE_STRINGS("string sort", string_sort, n);
+    }
+    std::io::println("sink|", sink);
+    return 0;
+} end function main

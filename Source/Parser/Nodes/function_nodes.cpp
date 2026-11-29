@@ -243,6 +243,8 @@ ASTNode* FunctionDeclaration::clone_into(Arena& a) const {
     c->m_lowered_operator  = m_lowered_operator;
     c->hoisted_friend      = hoisted_friend;
     c->native_name         = native_name;
+    c->returns_owned       = returns_owned;
+    c->owned_array         = owned_array;
     c->variable_template   = variable_template;
     c->member_requires     = member_requires;
     c->member_requires_text = member_requires_text;

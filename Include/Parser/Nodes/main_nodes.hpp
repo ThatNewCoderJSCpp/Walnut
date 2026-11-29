@@ -125,12 +125,20 @@ protected:
 };
 
 enum Safety : std::uint8_t {
-    SafetyNone    = 0,
-    SafetySafe    = 1,
-    SafetyCompile = 2
+    SafetyNone          = 0,
+    SafetySafe          = 1,
+    SafetyCompile       = 2,
+    SafetyUnsafe        = 3,
+    SafetyUnsafeOutside = 4
 };
 
-inline bool in_safe_code(const ASTNode* n) { return n && n->safety != SafetyNone; }
+inline bool in_safe_code(const ASTNode* n) { return n && (n->safety == SafetySafe || n->safety == SafetyCompile); }
+inline bool is_unsafe_marked(const ASTNode* n) { return n && (n->safety == SafetyUnsafe || n->safety == SafetyUnsafeOutside); }
+
+inline std::vector<ASTNode*>& unsafe_outside_sites() {
+    static std::vector<ASTNode*> sites;
+    return sites;
+}
 inline bool in_runtime_checked_code(const ASTNode* n) { return n && n->safety == SafetySafe; }
 
 bool is_expression(const ASTNode* n);

@@ -19,8 +19,8 @@ using std::images::Image;
 using std::colors::Color;
 
 function main() -> int {
-    Image: img = Image::make(64, 32, std::colors::white);
-    img.fill_rect(8, 8, 16, 16, std::colors::red);
+    Image: img = Image::make(64, 32, std::colors::predefined::white);
+    img.fill_rect(8, 8, 16, 16, std::colors::predefined::red);
     img.set_pixel(40, 10, Color(0, 128, 255));
     std::io::println(img.width(), " by ", img.height(), ", pixel (10, 10) is ", img.pixel(10, 10));
     Image: small = img.resized(16, 8).grayscale();

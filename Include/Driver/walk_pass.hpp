@@ -32,6 +32,7 @@ private:
     void check_inline_cycles(const FrontPass& front);
 
     void check_externs(const FrontPass& front);
+    void warn_unsafe_outside();
 
     std::string native_type_problem(semantics::Type* t, bool is_return, bool cpp);
 

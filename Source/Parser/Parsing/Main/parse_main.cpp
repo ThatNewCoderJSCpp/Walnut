@@ -25,17 +25,22 @@ nodes::BlockStatement* Parser::parse_program() {
 void Parser::mark_safety(nodes::ASTNode* n, std::uint8_t inherited) {
     if (!n) return;
     std::uint8_t context = inherited;
+    if (n->safety == nodes::SafetyUnsafe && inherited != nodes::SafetySafe && inherited != nodes::SafetyCompile) {
+        if (inherited != nodes::SafetyUnsafe && inherited != nodes::SafetyUnsafeOutside) nodes::unsafe_outside_sites().push_back(n);
+        n->safety = inherited == nodes::SafetyUnsafe ? nodes::SafetyUnsafe : nodes::SafetyUnsafeOutside;
+    }
     if (n->safety != nodes::SafetyNone) context = n->safety;
     else n->safety = inherited;
     nodes::for_each_child(n, [this, context](nodes::ASTNode* c) { mark_safety(c, context); });
 }
 
-nodes::ASTNode* Parser::parse_safety_region(bool declaration_level, bool list_level, bool injected_candidate, bool nested_hoist, nodes::TemplateDeclaration* owner_template) {
+nodes::ASTNode* Parser::parse_safety_region(bool declaration_level, bool list_level, bool injected_candidate, bool nested_hoist, nodes::TemplateDeclaration* owner_template, bool unsafe) {
     using K = tokenizing::Token::Kind;
     std::size_t skip = 1;
-    std::uint8_t level = nodes::SafetySafe;
+    std::uint8_t level = unsafe ? nodes::SafetyUnsafe : nodes::SafetySafe;
+    const char* word = unsafe ? "unsafe" : "safe";
 
-    if (lookahead(1).kind() == K::LeftParen && lookahead(2).kind() == K::Identifier && lookahead(2).lexeme() == "compile" && lookahead(3).kind() == K::RightParen) {
+    if (!unsafe && lookahead(1).kind() == K::LeftParen && lookahead(2).kind() == K::Identifier && lookahead(2).lexeme() == "compile" && lookahead(3).kind() == K::RightParen) {
         skip = 4;
         level = nodes::SafetyCompile;
     }
@@ -51,22 +56,28 @@ nodes::ASTNode* Parser::parse_safety_region(bool declaration_level, bool list_le
 
             while (current_token().kind() != K::RightCurly && current_token().kind() != K::End) parse_declaration_into(holder);
 
-            if (!match(K::RightCurly)) throw ParserError::missing_token(reporter, current_token(), K::RightCurly, "Expected '}' to close the safe block");
-            if (!match(K::EndKeyword)) throw ParserError::missing_token(reporter, current_token(), K::EndKeyword, "Expected 'end safe' after the safe block");
-            if (current_token().kind() != K::Identifier || current_token().lexeme() != "safe") {
-                throw ParserError::unexpected_token(reporter, current_token(), {K::Identifier}, "Expected 'safe' after 'end'");
+            if (!match(K::RightCurly)) throw ParserError::missing_token(reporter, current_token(), K::RightCurly, std::string("Expected '}' to close the ") + word + " block");
+            if (!match(K::EndKeyword)) throw ParserError::missing_token(reporter, current_token(), K::EndKeyword, std::string("Expected 'end ") + word + "' after the " + word + " block");
+            if (current_token().kind() != K::Identifier || current_token().lexeme() != word) {
+                throw ParserError::unexpected_token(reporter, current_token(), {K::Identifier}, std::string("Expected '") + word + "' after 'end'");
             }
             advance();
 
-            if (holder->statements.empty()) throw ParserError::empty_block(reporter, open, "safe");
+            if (holder->statements.empty()) throw ParserError::empty_block(reporter, open, word);
             for (nodes::ASTNode* d : holder->statements) if (d && d->safety == nodes::SafetyNone) d->safety = level;
             for (std::size_t i = 1; i < holder->statements.size(); ++i) m_spliced.push_back(holder->statements[i]);
             return holder->statements[0];
         }
 
+        const std::uint32_t at_line = static_cast<std::uint32_t>(current_token().line());
+        const std::uint32_t at_file = static_cast<std::uint32_t>(current_token().file_id());
         for (std::size_t i = 0; i < skip; ++i) advance();
         nodes::ASTNode* block = parse_block();
-        if (block) block->safety = level;
+        if (block) {
+            block->safety = level;
+            if (block->line == 0) block->line = at_line;
+            if (block->file_id == static_cast<std::uint32_t>(-1)) block->file_id = at_file;
+        }
         return block;
     }
 
@@ -250,6 +261,10 @@ nodes::ASTNode* Parser::parse_statement() {
 
     if (current_token().kind() == tokenizing::Token::Kind::Identifier && current_token().lexeme() == "safe") {
         if (nodes::ASTNode* region = parse_safety_region(declaration_level, list_level, injected_candidate, nested_hoist, owner_template)) return region;
+    }
+
+    if (current_token().kind() == tokenizing::Token::Kind::Identifier && current_token().lexeme() == "unsafe") {
+        if (nodes::ASTNode* region = parse_safety_region(declaration_level, list_level, injected_candidate, nested_hoist, owner_template, true)) return region;
     }
 
     if (match_ahead()) return parse_match(false);

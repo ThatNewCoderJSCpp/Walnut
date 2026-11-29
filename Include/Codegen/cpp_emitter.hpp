@@ -382,6 +382,19 @@ private:
     }
 
     static bool has_effects(const nodes::ASTNode* n);
+    struct FastLoop {
+        const nodes::Identifier* counter = nullptr;
+        const nodes::Identifier* container = nullptr;
+        bool unchecked = false;
+        bool touch = false;
+    };
+    FastLoop plan_fast_loop(nodes::ForStatement* f);
+    bool counter_read_only(nodes::ASTNode* n, const Sym* counter);
+    bool counter_use_ok(const nodes::ASTNode* use, const nodes::ASTNode* parent);
+    bool argument_by_value(const Sym* fn, std::size_t index, std::size_t arg_count);
+    bool unchecked_body_ok(nodes::ASTNode* n, const Sym* container, const Sym* counter, std::vector<const nodes::SubscriptExpression*>& found);
+    bool fast_container_type(Type* t);
+    std::unordered_set<const nodes::SubscriptExpression*> m_unchecked_subscripts;
 
     static int effect_class(const nodes::ASTNode* n) {
         if (!n || n->kind == K::Literal) return 0;
@@ -541,8 +554,22 @@ private:
 
     void emit_records(CodeBuffer& os) {
         emit_enums();
+        m_relocation_specs.clear();
         for (RecordInfo* r : m_record_order) emit_record(os, r);
+        if (!m_relocation_specs.empty()) {
+            os << "#if defined(FIZMO_ARRAYS_TRAITS_HPP)\n";
+            for (const auto& spec : m_relocation_specs) {
+                os << "inline constexpr bool walnut_relocatable_" << spec.first << " = " << spec.second << ";\n";
+                os << "} // namespace wlu\n";
+                os << "template <> struct fizmo::is_trivially_relocatable<wlu::" << spec.first << "> : std::integral_constant<bool, wlu::walnut_relocatable_" << spec.first << "> {};\n";
+                os << "namespace wlu {\n";
+            }
+            os << "#endif\n\n";
+        }
     }
+
+    std::vector<std::pair<std::string, std::string>> m_relocation_specs;
+    void plan_relocation(RecordInfo* r);
 
     void emit_prototypes(CodeBuffer& os);
 
@@ -592,6 +619,7 @@ private:
     std::string fixed_global(const std::string& base, const Sym* s, std::uint32_t file, const nodes::ASTNode* at);
     bool is_walnut_extern(const Sym* s) const;
     bool skips_function_definition(const FuncInfo& f);
+    bool is_bound_template_instance(const FuncInfo& f) const;
     bool shares_function_definition(const FuncInfo& f) const;
     bool shares_record_definition(const RecordInfo* r) const;
     bool claim_definition(const std::string& name);

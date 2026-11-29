@@ -19,7 +19,7 @@ using std::input::Key;
 
 function main() -> int {
     Game: game = Game("Bouncing", 400, 300);
-    game.clear_color = std::colors::dark_slate_gray;
+    game.clear_color = std::colors::predefined::dark_slate_gray;
     float: x = 50.0;
     float: speed = 120.0;
     game.run([&](float: dt) -> void {
@@ -31,7 +31,7 @@ function main() -> int {
             game.quit();
         }
     }, [&](std::graphics::Renderer&: r) -> void {
-        r.fill_circle(x, 150.0, 20.0, std::colors::orange);
+        r.fill_circle(x, 150.0, 20.0, std::colors::predefined::orange);
     });
     std::io::println("ran ", game.frame_count(), " frames");
     return 0;
@@ -76,7 +76,7 @@ import module.io
 
 function main() -> int {
     std::game::Assets: assets;
-    std::images::Image::make(8, 8, std::colors::red).save("red.png");
+    std::images::Image::make(8, 8, std::colors::predefined::red).save("red.png");
     assets.add_folder(".");
     std::graphics::Texture: t = assets.texture("red.png");
     std::io::println(t.width(), " ", assets.loaded("red.png"), " ", assets.image_count());
@@ -112,7 +112,7 @@ function main() -> int {
     Scene: scene;
     Node: ship = scene.root().add_group("ship");
     ship.set_position(100.0, 50.0);
-    Node: body = ship.add_rect(40.0, 20.0, Paint::fill(std::colors::silver), "body");
+    Node: body = ship.add_rect(40.0, 20.0, Paint::fill(std::colors::predefined::silver), "body");
     body.set_position(10.0, 5.0);
     ship.move(5.0, 0.0);
     std::io::println(body.world_x(), ", ", body.world_y(), " ", scene.root().find("body").name());

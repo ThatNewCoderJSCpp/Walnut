@@ -46,6 +46,17 @@ void WalkPass::run(const FrontPass& front) {
     semantics::check_noexcept_contracts(throws, m_types, m_reporter);
     check_inline_cycles(front);
     check_externs(front);
+    warn_unsafe_outside();
+}
+
+void WalkPass::warn_unsafe_outside() {
+    auto& sites = nodes::unsafe_outside_sites();
+    for (nodes::ASTNode* n : sites) {
+        if (!n || n->safety != nodes::SafetyUnsafeOutside) continue;
+        ScopedFile _w(m_warnings, n->file_id);
+        m_warnings.report(ErrorPhase::Semantic, n->file_id, n->line, "'unsafe' has no effect here: this code isn't inside safe code, so it isn't checked anyway");
+    }
+    sites.clear();
 }
 
 std::string WalkPass::native_type_problem(semantics::Type* t, bool is_return, bool cpp) {

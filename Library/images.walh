@@ -65,7 +65,7 @@ safe(compile) {
                     constructor();
                     constructor(unsigned long int: w, unsigned long int: h, unsigned long int: rgba);
 
-                    static function make(unsigned long int: w, unsigned long int: h, const Color&: fill = std::colors::transparent) -> Image {
+                    static function make(unsigned long int: w, unsigned long int: h, const Color&: fill = std::colors::predefined::transparent) -> Image {
                         if (w == 0 || h == 0) then {
                             throw std::errors::image_error(static_cast<string>(`an image needs a width and height above 0, not ${w} by ${h}`));
                         }

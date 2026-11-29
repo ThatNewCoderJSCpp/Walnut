@@ -19,8 +19,8 @@ using std::colors::Color;
 function main() -> int {
     Color: orange = Color::from_hex("#ff8000");
     std::io::println(orange, " ", orange.to_hex(), " ", orange.to_hsl());
-    std::io::println(orange.lighten(0.2), " ", std::colors::named("Rebecca Purple"), " ", std::colors::sky_blue);
-    std::io::println(std::colors::red.lerp(std::colors::blue, 0.5), " ", std::colors::black.contrast_ratio(std::colors::white));
+    std::io::println(orange.lighten(0.2), " ", std::colors::named("Rebecca Purple"), " ", std::colors::predefined::sky_blue);
+    std::io::println(std::colors::predefined::red.lerp(std::colors::predefined::blue, 0.5), " ", std::colors::predefined::black.contrast_ratio(std::colors::predefined::white));
     return 0;
 } end function main
 ```
@@ -44,7 +44,21 @@ This prints `rgb(255, 128, 0) #ff8000 hsl(30.11764705882352941176470588235294, 1
 | `std::colors::named(name)` | A CSS color name. Case, spaces, `_` and `-` don't matter, so `"Rebecca Purple"` and `"rebeccapurple"` both work. Throws a `color_error` for an unknown name |
 | `std::colors::parse(text)` | A hex color or a name |
 
-Every CSS color is also a constant, in snake case: `std::colors::alice_blue`, `std::colors::dark_slate_gray`, `std::colors::white` and so on, plus `std::colors::transparent`. `std::colors::is_named(name)` checks a name.
+Every CSS color is also a constant in `std::colors::predefined`, in snake case: `std::colors::predefined::alice_blue`, `std::colors::predefined::dark_slate_gray`, `std::colors::predefined::white` and so on, plus `std::colors::predefined::transparent`. `using namespace std::colors::predefined;` brings them all in under their short names. `std::colors::is_named(name)` checks a name.
+
+`std::colors::predefined::all` is an array of every predefined color as a `NamedColor`, which has a `name` (the CSS name, such as `"aliceblue"`) and a `color`, in alphabetical order with `transparent` first. `countof(std::colors::predefined::all)` is 149. Use it to list the colors, for example in a color picker:
+
+```walnut
+import module.colors
+import module.io
+
+function main() -> int {
+    for (const std::colors::predefined::NamedColor&: entry in std::colors::predefined::all) {
+        std::io::println(entry.name, " ", entry.color.to_hex());
+    }
+    return 0;
+} end function main
+```
 
 ## Reading it
 

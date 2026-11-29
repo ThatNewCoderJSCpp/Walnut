@@ -63,7 +63,8 @@ This prints `9 1 3 5`: after the second sort `v` is `9 7 5 3 1`, `7` was found, 
 | `starts_with(first, last, p_first, p_last)`, `ends_with(...)` | Whether the range begins or ends with another one |
 | `lexicographical_compare(first, last, o_first, o_last)` | Whether the first range comes before the second, like comparing words in a dictionary |
 | `is_sorted(first, last)`, `is_sorted(first, last, comp)` | Whether the range is in order |
-| `is_sorted_until(first, last)` | Where the order first breaks |
+| `is_sorted_descending(first, last)` | Whether the range is in order from largest to smallest |
+| `is_sorted_until(first, last)`, `is_sorted_until(first, last, comp)`, `is_sorted_until_descending(first, last)` | Where the order first breaks |
 | `is_partitioned(first, last, pred)` | Whether every element passing `pred` comes before every one that doesn't |
 
 ## Searching
@@ -100,20 +101,55 @@ Each also takes a `comp` as its last argument, except `interpolation_search`.
 
 ## Sorting
 
-All sorts are *random access*, put the range in increasing order by `<`, and take an optional `comp`.
+The sorts put the range in increasing order by `<`, and most take an optional `comp`. `sort`, `auto_sort`, `stable_sort`, `sort_by`, `counting_sort` and `radix_sort` work on any iterator: when the range isn't a pointer range (from `Vector`, `DynamicArray`, `SmallVector`, `Span` or an array), they move the elements into a buffer, sort that and move them back. The others are *random access*.
 
 | Function | How it sorts |
 |---|---|
-| `sort(first, last)` | Introsort: quicksort that switches to heap sort if it goes badly, and insertion sort for short stretches. The usual choice |
-| `stable_sort(first, last)`, `merge_sort(...)` | Merge sort. Equal elements keep their order |
-| `sort_descending(first, last)` | From largest to smallest |
-| `sort_by(first, last, key)`, `stable_sort_by(...)` | By `key(element)`, as in `sort_by(b, e, [](const string&: s) -> long int { return s.length(); })` |
+| `sort(first, last)`, `auto_sort(first, last)` | Picks the fastest method for the element type (see [How sort chooses](#how-sort-chooses)). The usual choice. `auto_sort(first, last, true)` sorts largest first |
+| `sort(first, last, comp)` | Pattern-defeating quicksort with `comp` |
+| `stable_sort(first, last)`, `stable_sort(first, last, comp)` | Equal elements keep their order. Without `comp` it picks a method by type, like `sort` |
+| `sort_descending(first, last)`, `stable_sort_descending(first, last)` | From largest to smallest |
+| `sort_by(first, last, key)`, `stable_sort_by(...)` | By `key(element)`, as in `sort_by(b, e, [](const Book&: b) -> string { return b.title; })`. `key` runs once per element, and equal keys keep their order |
+| `sort_by_descending(first, last, key)`, `stable_sort_by_descending(...)` | By `key(element)`, largest first |
 | `partial_sort(first, middle, last)` | Only the smallest `middle - first` elements, in order at the front |
 | `nth_element(first, nth, last)` | Puts the element that belongs at `nth` there, with smaller ones before it and larger ones after |
+| `intro_sort` | Introsort: quicksort that switches to heap sort if it goes badly, and insertion sort for short stretches |
+| `merge_sort` | Top-down merge sort. Equal elements keep their order |
 | `quick_sort`, `heap_sort`, `insertion_sort`, `shell_sort` | The named algorithm |
 | `selection_sort`, `bubble_sort`, `cocktail_sort`, `gnome_sort` | The named algorithm. Slow on large ranges, but simple to follow |
-| `counting_sort(first, last)`, `counting_sort(first, last, true)` | Integers or characters, by counting each value; fast when the values are close together. `true` sorts largest first |
-| `radix_sort(first, last)` | Integers or characters, digit by digit; fast on large ranges |
+| `counting_sort(first, last)`, `counting_sort(first, last, true)` | Integers or characters, by counting each value; fast when the values are close together. When they are spread too far apart it uses `radix_sort` instead. `true` sorts largest first |
+| `radix_sort(first, last)` | Integers or characters of any width, digit by digit; fast on large ranges |
+
+### How sort chooses
+
+`sort`, `auto_sort`, `stable_sort`, `sort_by` and the collection `sort()` methods run natively and pick a method from the element type and the number of elements:
+
+| Elements | Method |
+|---|---|
+| Fewer than 24 | Insertion sort |
+| `bool` | Counts the `true`s, in one pass |
+| Hardware integers, `char` | Counting sort when the values are close together, otherwise radix sort from about 256 elements |
+| `int` and narrower | Counting sort when the values are close together, otherwise radix sort from about 256 elements |
+| `long int` | Radix sort from about 512 elements |
+| `long long int` and wider integers | Pattern-defeating quicksort. Comparing these is cheaper than taking them apart digit by digit |
+| Walnut floats, hardware floats | Radix sort from 512 to 1024 elements, depending on the width |
+| Enums | Radix sort on the underlying value |
+| Strings | Pattern-defeating quicksort |
+| Anything else, or any sort with a `comp` | Pattern-defeating quicksort, or merge sort when the sort is stable |
+
+`sort_by` works out every key first, sorts the keys with the method above (radix sort for number keys, multikey quicksort for string keys), and then moves each element once. That makes it much faster than a `comp` that compares keys, especially when the elements are big records like books and the key is a string.
+
+**Checking the order.** `is_sorted` and `is_sorted_until` on a pointer range run natively, in steps that stop as early as they can:
+
+1. The first 64 pairs are checked one by one, which catches most unsorted data at once.
+2. On ranges of 8192 elements or more, 32 pairs spread across the range are checked, so a range that is sorted at the start but not further on is caught without reading all of it. `is_sorted_until` then only reads up to the first bad pair it found.
+3. Hardware numbers, `char`, enums and `bool` are checked in blocks of 256 pairs without branching, which the C++ compiler turns into SIMD instructions; each block is only searched pair by pair when it has a bad pair.
+4. Ranges of about 2 million elements or more of built-in types (numbers, `char`, enums, `bool`, strings) are split between up to 8 threads, which stop as soon as one of them has an answer.
+5. Everything else, and any check with a `comp`, goes pair by pair.
+
+Other iterators go pair by pair.
+
+**Special values.** `sort` and the other sorts without a `comp` put [special values](../../documentation.md#special-values) in one fixed order: `-inf`, then the finite numbers, then `inf`, then `nan`, `undefined` and `indeterminate`. Largest-first sorts reverse the first three groups and keep `nan`, `undefined` and `indeterminate` at the end. `is_sorted`, `is_sorted_until`, `lower_bound`, `upper_bound`, `binary_search` and the other sorted-range and heap functions use the same order when they have no `comp`, so they agree with `sort`.
 
 ```walnut
 import module.algorithms
@@ -190,7 +226,7 @@ A heap is a range arranged so that the largest element (by `<`, or by `comp`) is
 
 ## Whole containers
 
-For a container `c` with `begin()` and `end()`, these take `c` itself instead of two iterators: `sort(c)`, `sort(c, comp)`, `stable_sort(c)`, `stable_sort(c, comp)`, `reverse(c)`, `count(c, value)`, `count_if(c, pred)`, `contains(c, value)`, `all_of(c, pred)`, `any_of(c, pred)`, `none_of(c, pred)`, `accumulate(c, init)`, `binary_search(c, value)`, `is_sorted(c)` and `for_each(c, func)`. They are chosen when the argument satisfies [`std::concepts::iterable`](core.md#stdconcepts).
+For a container `c` with `begin()` and `end()`, these take `c` itself instead of two iterators: `sort(c)` (which picks its method as described in [How sort chooses](#how-sort-chooses)), `sort(c, comp)`, `stable_sort(c)`, `stable_sort(c, comp)`, `reverse(c)`, `count(c, value)`, `count_if(c, pred)`, `contains(c, value)`, `all_of(c, pred)`, `any_of(c, pred)`, `none_of(c, pred)`, `accumulate(c, init)`, `binary_search(c, value)`, `is_sorted(c)`, `is_sorted_descending(c)` and `for_each(c, func)`. They are chosen when the argument satisfies [`std::concepts::iterable`](core.md#stdconcepts).
 
 ## Your own containers
 

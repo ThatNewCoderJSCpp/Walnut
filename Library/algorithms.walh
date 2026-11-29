@@ -27,6 +27,168 @@ namespace std {
         } end safe
 
         hidden namespace detail {
+            extern "C++" from "<walnut_sort.hpp>" {
+                template <typename T>
+                class Native as "walnut_rt::sorting::ttag" {
+                public:
+                    static function sort(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::sort";
+                    static function sort_descending(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::sort_descending";
+                    static function stable_sort(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::stable_sort";
+                    static function stable_sort_descending(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::stable_sort_descending";
+                    static function radix_sort(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::radix_sort";
+                    static function counting_sort(T*: data, unsigned long int: count, bool: descending) -> void as "walnut_rt::sorting::counting_sort";
+                    static function ordered_less(const T&: a, const T&: b) -> bool as "walnut_rt::sorting::ordered_less";
+                    static function ordered_greater(const T&: a, const T&: b) -> bool as "walnut_rt::sorting::ordered_greater";
+                    static function is_sorted(const T*: data, unsigned long int: count) -> bool as "walnut_rt::sorting::is_sorted";
+                    static function is_sorted_descending(const T*: data, unsigned long int: count) -> bool as "walnut_rt::sorting::is_sorted_descending";
+                    static function sorted_until(const T*: data, unsigned long int: count) -> unsigned long int as "walnut_rt::sorting::sorted_until";
+                    static function sorted_until_descending(const T*: data, unsigned long int: count) -> unsigned long int as "walnut_rt::sorting::sorted_until_descending";
+                } end class Native
+
+                template <typename T, typename E>
+                class NativeCompare as "walnut_rt::sorting::ttag" {
+                public:
+                    static function sort_with(T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> void as "walnut_rt::sorting::sort_with";
+                    static function stable_sort_with(T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> void as "walnut_rt::sorting::stable_sort_with";
+                    static function is_sorted_with(const T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> bool as "walnut_rt::sorting::is_sorted_with";
+                    static function sorted_until_with(const T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> unsigned long int as "walnut_rt::sorting::sorted_until_with";
+                } end class NativeCompare
+
+                template <typename T, typename E, typename K>
+                class NativeKey as "walnut_rt::sorting::ttag" {
+                public:
+                    static function sort_by(T*: data, unsigned long int: count, const std::Transform<E, K>&: key, bool: descending) -> void as "walnut_rt::sorting::sort_by";
+                } end class NativeKey
+            } end extern
+
+            constexpr unsigned int: mode_ascending = 0;
+            constexpr unsigned int: mode_descending = 1;
+            constexpr unsigned int: mode_stable_ascending = 2;
+            constexpr unsigned int: mode_stable_descending = 3;
+            constexpr unsigned int: mode_radix = 4;
+            constexpr unsigned int: mode_counting_ascending = 5;
+            constexpr unsigned int: mode_counting_descending = 6;
+
+            template <typename It>
+            function count_range(It: first, It: last) noexcept -> unsigned long int {
+                if constexpr (std::concepts::random_access_iterator<It>) then {
+                    return static_cast<unsigned long int>(last - first);
+                } else then {
+                    unsigned long int: n = 0;
+                    for (It: it = first; it != last; ++it) {
+                        n += 1;
+                    }
+                    return n;
+                }
+            } end function count_range
+
+            template <typename It, typename V>
+            function move_out(It: first, V*: buffer, unsigned long int: n) -> void {
+                It: it = first;
+                for (unsigned long int: i = 0; i < n; i++) {
+                    buffer[i] = std::move(*it);
+                    ++it;
+                }
+            } end function move_out
+
+            template <typename It, typename V>
+            function move_back(V*: buffer, It: first, unsigned long int: n) -> void {
+                It: it = first;
+                for (unsigned long int: i = 0; i < n; i++) {
+                    *it = std::move(buffer[i]);
+                    ++it;
+                }
+            } end function move_back
+
+            template <typename V>
+            function run_native(V*: data, unsigned long int: n, unsigned int: mode) -> void {
+                if (mode == mode_descending) then {
+                    Native<V>::sort_descending(data, n);
+                } else if (mode == mode_stable_ascending) then {
+                    Native<V>::stable_sort(data, n);
+                } else if (mode == mode_stable_descending) then {
+                    Native<V>::stable_sort_descending(data, n);
+                } else if (mode == mode_radix) then {
+                    Native<V>::radix_sort(data, n);
+                } else if (mode == mode_counting_ascending) then {
+                    Native<V>::counting_sort(data, n, false);
+                } else if (mode == mode_counting_descending) then {
+                    Native<V>::counting_sort(data, n, true);
+                } else then {
+                    Native<V>::sort(data, n);
+                }
+            } end function run_native
+
+            template <typename It>
+            function native_sort(It: first, It: last, unsigned int: mode) -> void {
+                using V = std::traits::decay<typeof(*first)>;
+                const unsigned long int: n = count_range(first, last);
+                if (n < 2) then {
+                    return;
+                }
+                if constexpr (!std::traits::is_scalar<V> && !std::traits::is_string<V>) then {
+                    const bool: stable = mode == mode_stable_ascending || mode == mode_stable_descending;
+                    if (mode == mode_descending || mode == mode_stable_descending || mode == mode_counting_descending) then {
+                        const std::Compare<V>: greater = [](const V&: a, const V&: b) -> bool { return b < a; };
+                        native_sort_with(first, last, greater, stable);
+                    } else then {
+                        const std::Compare<V>: less = [](const V&: a, const V&: b) -> bool { return a < b; };
+                        native_sort_with(first, last, less, stable);
+                    }
+                } else if constexpr (std::traits::is_pointer<It>) then {
+                    run_native(first, n, mode);
+                } else then {
+                    V*: buffer = new V[n];
+                    move_out(first, buffer, n);
+                    run_native(buffer, n, mode);
+                    move_back(buffer, first, n);
+                    delete[] buffer;
+                }
+            } end function native_sort
+
+            template <typename It, typename E>
+            function native_sort_with(It: first, It: last, const std::Compare<E>&: comp, bool: stable) -> void {
+                using V = std::traits::decay<typeof(*first)>;
+                const unsigned long int: n = count_range(first, last);
+                if (n < 2) then {
+                    return;
+                }
+                V*: data = nullptr;
+                if constexpr (std::traits::is_pointer<It>) then {
+                    data = first;
+                } else then {
+                    data = new V[n];
+                    move_out(first, data, n);
+                }
+                if (stable) then {
+                    NativeCompare<V, E>::stable_sort_with(data, n, comp);
+                } else then {
+                    NativeCompare<V, E>::sort_with(data, n, comp);
+                }
+                if constexpr (!std::traits::is_pointer<It>) then {
+                    move_back(data, first, n);
+                    delete[] data;
+                }
+            } end function native_sort_with
+
+            template <typename It, typename E, typename K>
+            function native_sort_by(It: first, It: last, const std::Transform<E, K>&: key, bool: descending) -> void {
+                using V = std::traits::decay<typeof(*first)>;
+                const unsigned long int: n = count_range(first, last);
+                if (n < 2) then {
+                    return;
+                }
+                if constexpr (std::traits::is_pointer<It>) then {
+                    NativeKey<V, E, K>::sort_by(first, n, key, descending);
+                } else then {
+                    V*: buffer = new V[n];
+                    move_out(first, buffer, n);
+                    NativeKey<V, E, K>::sort_by(buffer, n, key, descending);
+                    move_back(buffer, first, n);
+                    delete[] buffer;
+                }
+            } end function native_sort_by
+
             safe(compile) {
                 template <typename T>
                 function swap_values(T&: a, T&: b) -> void {
@@ -1108,20 +1270,25 @@ namespace std {
         template <typename It, typename E>
         requires std::concepts::iterator<It>
         function is_sorted_until(It: first, It: last, std::Compare<E>: comp) -> It {
-            if (first == last) then {
+            if constexpr (std::traits::is_pointer<It>) then {
+                using V = std::traits::decay<typeof(*first)>;
+                return first + detail::NativeCompare<V, E>::sorted_until_with(first, static_cast<unsigned long int>(last - first), comp);
+            } else then {
+                if (first == last) then {
+                    return last;
+                }
+                It: before = first;
+                It: it = first;
+                ++it;
+                while (it != last) {
+                    if (comp(*it, *before)) then {
+                        return it;
+                    }
+                    before = it;
+                    ++it;
+                }
                 return last;
             }
-            It: before = first;
-            It: it = first;
-            ++it;
-            while (it != last) {
-                if (comp(*it, *before)) then {
-                    return it;
-                }
-                before = it;
-                ++it;
-            }
-            return last;
         } end function is_sorted_until
 
         safe(compile) {
@@ -1129,93 +1296,170 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted_until(It: first, It: last) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                if constexpr (std::traits::is_pointer<It>) then {
+                    return first + detail::Native<V>::sorted_until(first, static_cast<unsigned long int>(last - first));
+                } else then {
+                    return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                }
             } end function is_sorted_until
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function is_sorted_until_descending(It: first, It: last) -> It {
+                using V = std::traits::decay<typeof(*first)>;
+                if constexpr (std::traits::is_pointer<It>) then {
+                    return first + detail::Native<V>::sorted_until_descending(first, static_cast<unsigned long int>(last - first));
+                } else then {
+                    return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_greater(a, b); });
+                }
+            } end function is_sorted_until_descending
 
             template <typename It, typename E>
             requires std::concepts::iterator<It>
             function is_sorted(It: first, It: last, std::Compare<E>: comp) -> bool {
-                return is_sorted_until(first, last, comp) == last;
+                if constexpr (std::traits::is_pointer<It>) then {
+                    using V = std::traits::decay<typeof(*first)>;
+                    return detail::NativeCompare<V, E>::is_sorted_with(first, detail::count_range(first, last), comp);
+                } else then {
+                    return is_sorted_until(first, last, comp) == last;
+                }
             } end function is_sorted
 
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted(It: first, It: last) -> bool {
-                return is_sorted_until(first, last) == last;
+                if constexpr (std::traits::is_pointer<It>) then {
+                    using V = std::traits::decay<typeof(*first)>;
+                    return detail::Native<V>::is_sorted(first, detail::count_range(first, last));
+                } else then {
+                    return is_sorted_until(first, last) == last;
+                }
             } end function is_sorted
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function is_sorted_descending(It: first, It: last) -> bool {
+                if constexpr (std::traits::is_pointer<It>) then {
+                    using V = std::traits::decay<typeof(*first)>;
+                    return detail::Native<V>::is_sorted_descending(first, detail::count_range(first, last));
+                } else then {
+                    return is_sorted_until_descending(first, last) == last;
+                }
+            } end function is_sorted_descending
         } end safe
 
         template <typename It, typename E>
         requires std::concepts::iterator<It>
         function sort(It: first, It: last, std::Compare<E>: comp) -> void {
-            const unsigned long int: n = static_cast<unsigned long int>(last - first);
-            if (n < 2) then {
-                return;
-            }
-            detail::intro(first, 0, n, detail::depth_limit(n), comp);
+            detail::native_sort_with(first, last, comp, false);
         } end function sort
 
         safe(compile) {
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function sort(It: first, It: last) -> void {
-                using V = std::traits::decay<typeof(*first)>;
-                sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                detail::native_sort(first, last, detail::mode_ascending);
             } end function sort
 
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function sort_descending(It: first, It: last) -> void {
-                using V = std::traits::decay<typeof(*first)>;
-                sort(first, last, [](const V&: a, const V&: b) -> bool { return b < a; });
+                detail::native_sort(first, last, detail::mode_descending);
             } end function sort_descending
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function auto_sort(It: first, It: last) -> void {
+                detail::native_sort(first, last, detail::mode_ascending);
+            } end function auto_sort
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function auto_sort(It: first, It: last, bool: descending) -> void {
+                detail::native_sort(first, last, descending ? detail::mode_descending : detail::mode_ascending);
+            } end function auto_sort
 
             template <typename It, typename E, typename K>
             requires std::concepts::iterator<It>
             function sort_by(It: first, It: last, std::Transform<E, K>: key) -> void {
-                using V = std::traits::decay<typeof(*first)>;
-                sort(first, last, [&key](const V&: a, const V&: b) -> bool { return key(a) < key(b); });
+                detail::native_sort_by(first, last, key, false);
             } end function sort_by
+
+            template <typename It, typename E, typename K>
+            requires std::concepts::iterator<It>
+            function sort_by_descending(It: first, It: last, std::Transform<E, K>: key) -> void {
+                detail::native_sort_by(first, last, key, true);
+            } end function sort_by_descending
+        } end safe
+
+        template <typename It, typename E>
+        requires std::concepts::iterator<It>
+        function intro_sort(It: first, It: last, std::Compare<E>: comp) -> void {
+            const unsigned long int: n = static_cast<unsigned long int>(last - first);
+            if (n < 2) then {
+                return;
+            }
+            detail::intro(first, 0, n, detail::depth_limit(n), comp);
+        } end function intro_sort
+
+        safe(compile) {
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function intro_sort(It: first, It: last) -> void {
+                using V = std::traits::decay<typeof(*first)>;
+                intro_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+            } end function intro_sort
         } end safe
 
         template <typename It, typename E>
         requires std::concepts::iterator<It>
         function stable_sort(It: first, It: last, std::Compare<E>: comp) -> void {
-            using V = std::traits::decay<typeof(*first)>;
-            const unsigned long int: n = static_cast<unsigned long int>(last - first);
-            if (n < 2) then {
-                return;
-            }
-            V*: buffer = new V[n / 2 + 1];
-            detail::merge_rec(first, 0, n, buffer, comp);
-            delete[] buffer;
+            detail::native_sort_with(first, last, comp, true);
         } end function stable_sort
 
         safe(compile) {
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function stable_sort(It: first, It: last) -> void {
-                using V = std::traits::decay<typeof(*first)>;
-                stable_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                detail::native_sort(first, last, detail::mode_stable_ascending);
             } end function stable_sort
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function stable_sort_descending(It: first, It: last) -> void {
+                detail::native_sort(first, last, detail::mode_stable_descending);
+            } end function stable_sort_descending
 
             template <typename It, typename E, typename K>
             requires std::concepts::iterator<It>
             function stable_sort_by(It: first, It: last, std::Transform<E, K>: key) -> void {
-                using V = std::traits::decay<typeof(*first)>;
-                stable_sort(first, last, [&key](const V&: a, const V&: b) -> bool { return key(a) < key(b); });
+                detail::native_sort_by(first, last, key, false);
             } end function stable_sort_by
+
+            template <typename It, typename E, typename K>
+            requires std::concepts::iterator<It>
+            function stable_sort_by_descending(It: first, It: last, std::Transform<E, K>: key) -> void {
+                detail::native_sort_by(first, last, key, true);
+            } end function stable_sort_by_descending
 
             template <typename It, typename E>
             requires std::concepts::iterator<It>
             function merge_sort(It: first, It: last, std::Compare<E>: comp) -> void {
-                stable_sort(first, last, comp);
+                using V = std::traits::decay<typeof(*first)>;
+                const unsigned long int: n = detail::count_range(first, last);
+                if (n < 2) then {
+                    return;
+                }
+                V*: buffer = new V[n / 2 + 1];
+                detail::merge_rec(first, 0, n, buffer, comp);
+                delete[] buffer;
             } end function merge_sort
 
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function merge_sort(It: first, It: last) -> void {
-                stable_sort(first, last);
+                using V = std::traits::decay<typeof(*first)>;
+                merge_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function merge_sort
         } end safe
 
@@ -1230,7 +1474,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function quick_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                quick_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                quick_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function quick_sort
         } end safe
 
@@ -1245,7 +1489,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function heap_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                heap_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                heap_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function heap_sort
         } end safe
 
@@ -1260,7 +1504,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function insertion_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                insertion_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                insertion_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function insertion_sort
         } end safe
 
@@ -1286,7 +1530,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function selection_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                selection_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                selection_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function selection_sort
         } end safe
 
@@ -1311,7 +1555,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function bubble_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                bubble_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                bubble_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function bubble_sort
         } end safe
 
@@ -1352,7 +1596,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function cocktail_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                cocktail_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                cocktail_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function cocktail_sort
         } end safe
 
@@ -1376,7 +1620,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function gnome_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                gnome_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                gnome_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function gnome_sort
         } end safe
 
@@ -1407,117 +1651,20 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function shell_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                shell_sort(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                shell_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function shell_sort
         } end safe
 
         template <typename It>
         requires std::concepts::iterator<It> && (requires (It: a) { requires std::traits::is_integer<std::traits::discard_cv<typeof(*a)>> || std::traits::is_char<std::traits::discard_cv<typeof(*a)>>; })
         function counting_sort(It: first, It: last, bool: descending = false) -> void {
-            static_assert(std::traits::is_builtin_integer<std::traits::decay<typeof(*first)>>, "counting_sort needs a range of integers or chars");
-            const unsigned long int: n = static_cast<unsigned long int>(last - first);
-            if (n < 2) then {
-                return;
-            }
-            long long int: lo = static_cast<long long int>(first[0]);
-            long long int: hi = lo;
-            for (unsigned long int: i = 1; i < n; i++) {
-                const long long int: v = static_cast<long long int>(first[i]);
-                if (v < lo) then {
-                    lo = v;
-                }
-                if (v > hi) then {
-                    hi = v;
-                }
-            }
-            const unsigned long long int: span = static_cast<unsigned long long int>(hi - lo) + 1;
-            if (span > 4 * n + 1024) then {
-                sort(first, last);
-                if (descending) then {
-                    reverse(first, last);
-                }
-                return;
-            }
-            unsigned long int*: counts = new unsigned long int[span];
-            for (unsigned long long int: k = 0; k < span; k++) {
-                counts[k] = 0;
-            }
-            for (unsigned long int: i = 0; i < n; i++) {
-                counts[static_cast<unsigned long long int>(static_cast<long long int>(first[i]) - lo)] += 1;
-            }
-            using V = std::traits::decay<typeof(*first)>;
-            unsigned long int: out = 0;
-            for (unsigned long long int: k = 0; k < span; k++) {
-                const unsigned long long int: slot = descending ? span - 1 - k : k;
-                for (unsigned long int: m = counts[slot]; m > 0; m--) {
-                    if constexpr (std::traits::is_char<V>) then {
-                        first[out] = '\0' + static_cast<long int>(static_cast<long long int>(slot) + lo);
-                    } else then {
-                        first[out] = static_cast<V>(static_cast<long long int>(slot) + lo);
-                    }
-                    out += 1;
-                }
-            }
-            delete[] counts;
+            detail::native_sort(first, last, descending ? detail::mode_counting_descending : detail::mode_counting_ascending);
         } end function counting_sort
 
         template <typename It>
         requires std::concepts::iterator<It> && (requires (It: a) { requires std::traits::is_integer<std::traits::discard_cv<typeof(*a)>> || std::traits::is_char<std::traits::discard_cv<typeof(*a)>>; })
         function radix_sort(It: first, It: last) -> void {
-            using V = std::traits::decay<typeof(*first)>;
-            static_assert(std::traits::is_builtin_integer<V>, "radix_sort needs a range of integers or chars");
-            const unsigned long int: n = static_cast<unsigned long int>(last - first);
-            if (n < 2) then {
-                return;
-            }
-            long long int: lo = static_cast<long long int>(first[0]);
-            for (unsigned long int: i = 1; i < n; i++) {
-                if (static_cast<long long int>(first[i]) < lo) then {
-                    lo = static_cast<long long int>(first[i]);
-                }
-            }
-            unsigned long long int*: keys = new unsigned long long int[n];
-            unsigned long long int*: scratch = new unsigned long long int[n];
-            unsigned long long int: top = 0;
-            for (unsigned long int: i = 0; i < n; i++) {
-                keys[i] = static_cast<unsigned long long int>(static_cast<long long int>(first[i]) - lo);
-                if (keys[i] > top) then {
-                    top = keys[i];
-                }
-            }
-            unsigned long int*: counts = new unsigned long int[256];
-            for (unsigned int: shift = 0; shift < 64 && (top >> shift) > 0; shift += 8) {
-                for (unsigned int: b = 0; b < 256; b++) {
-                    counts[b] = 0;
-                }
-                for (unsigned long int: i = 0; i < n; i++) {
-                    counts[(keys[i] >> shift) & 255] += 1;
-                }
-                unsigned long int: total = 0;
-                for (unsigned int: b = 0; b < 256; b++) {
-                    const unsigned long int: c = counts[b];
-                    counts[b] = total;
-                    total += c;
-                }
-                for (unsigned long int: i = 0; i < n; i++) {
-                    const unsigned long long int: b = (keys[i] >> shift) & 255;
-                    scratch[counts[b]] = keys[i];
-                    counts[b] += 1;
-                }
-                for (unsigned long int: i = 0; i < n; i++) {
-                    keys[i] = scratch[i];
-                }
-            }
-            for (unsigned long int: i = 0; i < n; i++) {
-                if constexpr (std::traits::is_char<V>) then {
-                    first[i] = '\0' + static_cast<long int>(static_cast<long long int>(keys[i]) + lo);
-                } else then {
-                    first[i] = static_cast<V>(static_cast<long long int>(keys[i]) + lo);
-                }
-            }
-            delete[] counts;
-            delete[] scratch;
-            delete[] keys;
+            detail::native_sort(first, last, detail::mode_radix);
         } end function radix_sort
 
         template <typename It, typename E>
@@ -1546,7 +1693,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function partial_sort(It: first, It: middle, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                partial_sort(first, middle, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                partial_sort(first, middle, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function partial_sort
         } end safe
 
@@ -1566,7 +1713,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function nth_element(It: first, It: nth, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                nth_element(first, nth, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                nth_element(first, nth, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function nth_element
         } end safe
 
@@ -1581,7 +1728,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function make_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                make_heap(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                make_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function make_heap
         } end safe
 
@@ -1599,7 +1746,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function push_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                push_heap(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                push_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function push_heap
         } end safe
 
@@ -1618,7 +1765,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function pop_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                pop_heap(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                pop_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function pop_heap
         } end safe
 
@@ -1636,7 +1783,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function sort_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                sort_heap(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                sort_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function sort_heap
         } end safe
 
@@ -1657,7 +1804,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_heap(It: first, It: last) -> bool {
                 using V = std::traits::decay<typeof(*first)>;
-                return is_heap(first, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                return is_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function is_heap
         } end safe
 
@@ -1682,7 +1829,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function lower_bound(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return lower_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return a < b; });
+                return lower_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function lower_bound
         } end safe
 
@@ -1707,7 +1854,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function upper_bound(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return upper_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return a < b; });
+                return upper_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function upper_bound
 
             template <typename It, typename T, typename E>
@@ -1750,7 +1897,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function binary_find(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return binary_find(first, last, value, [](const V&: a, const V&: b) -> bool { return a < b; });
+                return binary_find(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function binary_find
         } end safe
 
@@ -1779,7 +1926,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function exponential_search(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return exponential_search(first, last, value, [](const V&: a, const V&: b) -> bool { return a < b; });
+                return exponential_search(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function exponential_search
         } end safe
 
@@ -1865,7 +2012,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function fibonacci_search(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return fibonacci_search(first, last, value, [](const V&: a, const V&: b) -> bool { return a < b; });
+                return fibonacci_search(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function fibonacci_search
         } end safe
 
@@ -1926,7 +2073,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function inplace_merge(It: first, It: middle, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                inplace_merge(first, middle, last, [](const V&: a, const V&: b) -> bool { return a < b; });
+                inplace_merge(first, middle, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
             } end function inplace_merge
         } end safe
 
@@ -2099,6 +2246,12 @@ namespace std {
             function is_sorted(C&&: items) -> bool {
                 return is_sorted(items.begin(), items.end());
             } end function is_sorted
+
+            template <typename C>
+            requires std::concepts::iterable<C>
+            function is_sorted_descending(C&&: items) -> bool {
+                return is_sorted_descending(items.begin(), items.end());
+            } end function is_sorted_descending
 
             template <typename C, typename E>
             requires std::concepts::iterable<C>

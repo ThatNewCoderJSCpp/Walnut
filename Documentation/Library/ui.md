@@ -48,7 +48,7 @@ function main() -> int {
         }
         ui.update(0.016);
         r.begin_frame();
-        r.clear(std::colors::black);
+        r.clear(std::colors::predefined::black);
         ui.draw(r);
         r.present();
         frames = frames + 1;

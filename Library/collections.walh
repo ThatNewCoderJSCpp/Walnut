@@ -1,6 +1,982 @@
 import module.algorithms
 import module.iterators
 
+#define WALNUT_FIZMO_ARRAY_METHODS(SELF) \
+                function remaining_capacity() const -> unsigned long int; \
+                function memory_usage() const -> unsigned long int; \
+                function max_size() const -> unsigned long int; \
+                function needs_reallocation() const -> bool; \
+                function needs_reallocation(unsigned long int: count) const -> bool; \
+                function is_valid_index(unsigned long int: index) const -> bool; \
+                function middle_index() const -> unsigned long int; \
+                function try_reserve(unsigned long int: wanted) -> bool; \
+                function ensure_capacity(unsigned long int: wanted) -> void as "walnut_rt::coll::ensure_capacity"; \
+                function shrink() -> void as "walnut_rt::coll::shrink"; \
+                function deallocate() -> void as "walnut_rt::coll::deallocate"; \
+                function release() -> owned[] T*; \
+                function assign(unsigned long int: count, const T&: value) -> void; \
+ \
+                static function with_capacity(unsigned long int: wanted) -> SELF { \
+                    SELF: out; \
+                    out.reserve(wanted); \
+                    return out; \
+                } end function with_capacity \
+ \
+                requires std::traits::is_hardware<T> \
+                function resize_uninit(unsigned long int: count) -> void as "walnut_rt::coll::resize_uninit"; \
+ \
+                function get(unsigned long int: index) -> T& { \
+                    return at(index); \
+                } end function get \
+ \
+                function get(unsigned long int: index) const -> const T& { \
+                    return at(index); \
+                } end function get \
+ \
+                function checked(unsigned long int: index) -> T& { \
+                    return at(index); \
+                } end function checked \
+ \
+                function checked(unsigned long int: index) const -> const T& { \
+                    return at(index); \
+                } end function checked \
+ \
+                unsafe function get_or(unsigned long int: index, const T&: fallback) const -> T { \
+                    if (index < size()) then { \
+                        return data()[index]; \
+                    } \
+                    return fallback; \
+                } end function get_or \
+ \
+                unsafe function middle() -> T& { \
+                    if (empty()) then { \
+                        throw detail::empty_error("middle()"); \
+                    } \
+                    return data()[size() / 2]; \
+                } end function middle \
+ \
+                unsafe function middle() const -> const T& { \
+                    if (empty()) then { \
+                        throw detail::empty_error("middle()"); \
+                    } \
+                    return data()[size() / 2]; \
+                } end function middle \
+ \
+                function cbegin() const -> const T* { \
+                    return data(); \
+                } end function cbegin \
+ \
+                unsafe function cend() const -> const T* { \
+                    return data() + size(); \
+                } end function cend \
+ \
+                function crbegin() const -> std::iterators::Pointer<const T, true> { \
+                    return std::iterators::Pointer<const T, true>(data(), size()); \
+                } end function crbegin \
+ \
+                function crend() const -> std::iterators::Pointer<const T, true> { \
+                    return std::iterators::Pointer<const T, true>(data(), 0); \
+                } end function crend \
+ \
+                function span() -> Span<T> { \
+                    return Span<T>(data(), size()); \
+                } end function span \
+ \
+                unsafe function span(unsigned long int: start, unsigned long int: stop) -> Span<T> { \
+                    if (start > size()) then { \
+                        throw detail::out_of_range(start, size()); \
+                    } \
+                    if (stop < start || stop > size()) then { \
+                        throw detail::out_of_range(stop, size()); \
+                    } \
+                    return Span<T>(data() + start, stop - start); \
+                } end function span \
+ \
+                function to_array() const -> SELF { \
+                    return *this; \
+                } end function to_array \
+ \
+                function copy() const -> SELF { \
+                    return *this; \
+                } end function copy \
+ \
+                function copy_from(const SELF&: other) -> void { \
+                    if (&other != this) then { \
+                        *this = other; \
+                    } \
+                } end function copy_from \
+ \
+                function move_from(SELF&: other) -> void { \
+                    if (&other != this) then { \
+                        *this = std::move(other); \
+                        other.clear(); \
+                    } \
+                } end function move_from \
+ \
+                template <typename... Ts> \
+                requires std::traits::is_constructible<T, Ts...> \
+                function emplace(unsigned long int: index, Ts&&...: args) -> T& { \
+                    if (index > size()) then { \
+                        throw detail::out_of_range(index, size()); \
+                    } \
+                    return native_emplace_at(index, std::forward<Ts>(args)...); \
+                } end function emplace \
+ \
+                template <typename... Ts> \
+                requires std::traits::is_constructible<T, Ts...> \
+                function emplace_front(Ts&&...: args) -> T& { \
+                    return native_emplace_at(0, std::forward<Ts>(args)...); \
+                } end function emplace_front \
+ \
+                function pop_back_count(unsigned long int: count) -> SELF { \
+                    if (count > size()) then { \
+                        throw detail::out_of_range(count, size()); \
+                    } \
+                    return native_pop_back_count(count); \
+                } end function pop_back_count \
+ \
+                function pop_front_count(unsigned long int: count) -> SELF { \
+                    if (count > size()) then { \
+                        throw detail::out_of_range(count, size()); \
+                    } \
+                    return native_pop_front_count(count); \
+                } end function pop_front_count \
+ \
+                function remove_back() -> void { \
+                    if (empty()) then { \
+                        throw detail::empty_error("remove_back()"); \
+                    } \
+                    native_remove_back(1); \
+                } end function remove_back \
+ \
+                function remove_back(unsigned long int: count) -> void { \
+                    native_remove_back(count); \
+                } end function remove_back \
+ \
+                function remove_front() -> void { \
+                    if (empty()) then { \
+                        throw detail::empty_error("remove_front()"); \
+                    } \
+                    native_remove_front(1); \
+                } end function remove_front \
+ \
+                function remove_front(unsigned long int: count) -> void { \
+                    native_remove_front(count); \
+                } end function remove_front \
+ \
+                function pop(unsigned long int: index) -> T { \
+                    return erase(index); \
+                } end function pop \
+ \
+                function pop_at(unsigned long int: index) -> T { \
+                    return erase(index); \
+                } end function pop_at \
+ \
+                function pop_unordered(unsigned long int: index) -> T { \
+                    return remove_unordered(index); \
+                } end function pop_unordered \
+ \
+                function pop_at_unordered(unsigned long int: index) -> T { \
+                    return remove_unordered(index); \
+                } end function pop_at_unordered \
+ \
+                function pop_unordered(unsigned long int: start, unsigned long int: stop) -> SELF { \
+                    if (start > size()) then { \
+                        throw detail::out_of_range(start, size()); \
+                    } \
+                    if (stop < start || stop > size()) then { \
+                        throw detail::out_of_range(stop, size()); \
+                    } \
+                    return native_pop_unordered_range(start, stop); \
+                } end function pop_unordered \
+ \
+                unsafe function pop_if(std::Predicate<T>: pred) -> SELF { \
+                    SELF: out; \
+                    unsigned long int: kept = 0; \
+                    const unsigned long int: n = size(); \
+                    T*: items = data(); \
+                    for (unsigned long int: i = 0; i < n; i++) { \
+                        if (pred(items[i])) then { \
+                            out.push_back(std::move(items[i])); \
+                        } else then { \
+                            if (kept != i) then { \
+                                items[kept] = std::move(items[i]); \
+                            } \
+                            kept += 1; \
+                        } \
+                    } \
+                    remove_range(kept, n); \
+                    return out; \
+                } end function pop_if \
+ \
+                unsafe function pop_if_unordered(std::Predicate<T>: pred) -> SELF { \
+                    SELF: out; \
+                    unsigned long int: i = 0; \
+                    while (i < size()) { \
+                        if (pred(data()[i])) then { \
+                            out.push_back(remove_unordered(i)); \
+                        } else then { \
+                            i += 1; \
+                        } \
+                    } \
+                    return out; \
+                } end function pop_if_unordered \
+ \
+                function pop_by_value(const T&: value) -> SELF { \
+                    const T: target = value; \
+                    return pop_if([&target](const T&: x) -> bool { return x == target; }); \
+                } end function pop_by_value \
+ \
+                function pop_by_value_unordered(const T&: value) -> SELF { \
+                    const T: target = value; \
+                    return pop_if_unordered([&target](const T&: x) -> bool { return x == target; }); \
+                } end function pop_by_value_unordered \
+ \
+                function remove_by_value(const T&: value) -> unsigned long int { \
+                    return remove(value); \
+                } end function remove_by_value \
+ \
+                function remove_by_value_unordered(const T&: value) -> unsigned long int { \
+                    return remove_all_unordered(value); \
+                } end function remove_by_value_unordered \
+ \
+                function take_range(SELF&: source, unsigned long int: start, unsigned long int: stop) -> void { \
+                    if (&source == this) then { \
+                        throw std::errors::collection_error("take_range can't move elements from a collection into itself"); \
+                    } \
+                    if (start > source.size()) then { \
+                        throw detail::out_of_range(start, source.size()); \
+                    } \
+                    if (stop < start || stop > source.size()) then { \
+                        throw detail::out_of_range(stop, source.size()); \
+                    } \
+                    native_take_range(source, start, stop); \
+                } end function take_range \
+ \
+                unsafe function replace_at(const Vector<unsigned long int>&: indices, const T&: value) -> void { \
+                    for (unsigned long int: k in indices) { \
+                        check(k); \
+                    } \
+                    const T: copy = value; \
+                    for (unsigned long int: k in indices) { \
+                        data()[k] = copy; \
+                    } \
+                } end function replace_at \
+ \
+                function replace_by_value(const T&: old_value, const T&: new_value) -> unsigned long int { \
+                    return replace(old_value, new_value); \
+                } end function replace_by_value \
+ \
+                function copy_within(unsigned long int: source, unsigned long int: count, unsigned long int: target) -> void { \
+                    check_span(source, count); \
+                    check_span(target, count); \
+                    native_copy_within(source, count, target); \
+                } end function copy_within \
+ \
+                function move_within(unsigned long int: source, unsigned long int: count, unsigned long int: target) -> void { \
+                    check_span(source, count); \
+                    check_span(target, count); \
+                    native_move_within(source, count, target); \
+                } end function move_within \
+ \
+                function swap_ranges(unsigned long int: first, unsigned long int: second, unsigned long int: count) -> void { \
+                    check_span(first, count); \
+                    check_span(second, count); \
+                    if (count > 0 && first < second + count && second < first + count && first != second) then { \
+                        throw std::errors::collection_error("swap_ranges can't swap ranges that overlap"); \
+                    } \
+                    native_swap_ranges(first, second, count); \
+                } end function swap_ranges \
+ \
+                unsafe function reset() -> void { \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        data()[i] = T(); \
+                    } \
+                } end function reset \
+ \
+                function deep_reset() -> void { \
+                    reset(); \
+                } end function deep_reset \
+ \
+                unsafe function generate(function() -> T: make) -> void { \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        data()[i] = make(); \
+                    } \
+                } end function generate \
+ \
+                unsafe function generate(unsigned long int: start, unsigned long int: stop, function() -> T: make) -> void { \
+                    check_range(start, stop); \
+                    for (unsigned long int: i = start; i < stop; i++) { \
+                        data()[i] = make(); \
+                    } \
+                } end function generate \
+ \
+                requires std::traits::has_operator<std::traits::op::add, T> \
+                unsafe function iota(const T&: start, const T&: step) -> void { \
+                    T: value = start; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        data()[i] = value; \
+                        value = value + step; \
+                    } \
+                } end function iota \
+ \
+                requires std::traits::has_operator<std::traits::op::add, T> \
+                unsafe function iota(const T&: start) -> void { \
+                    T: value = start; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        data()[i] = value; \
+                        value = value + static_cast<T>(1); \
+                    } \
+                } end function iota \
+ \
+                function transform_in_place(std::Transform<T, T>: func) -> void { \
+                    transform(func); \
+                } end function transform_in_place \
+ \
+                unsafe function transform_in_place(unsigned long int: start, unsigned long int: stop, std::Transform<T, T>: func) -> void { \
+                    check_range(start, stop); \
+                    for (unsigned long int: i = start; i < stop; i++) { \
+                        data()[i] = func(data()[i]); \
+                    } \
+                } end function transform_in_place \
+ \
+                function partition_in_place(std::Predicate<T>: pred) -> unsigned long int { \
+                    return partition(pred); \
+                } end function partition_in_place \
+ \
+                function stable_partition_in_place(std::Predicate<T>: pred) -> unsigned long int { \
+                    return stable_partition(pred); \
+                } end function stable_partition_in_place \
+ \
+                function unsecure_shuffle() -> void { \
+                    shuffle(); \
+                } end function unsecure_shuffle \
+ \
+                function count_value(const T&: value) const -> unsigned long int { \
+                    return count(value); \
+                } end function count_value \
+ \
+                unsafe function count_value(const T&: value, unsigned long int: start, unsigned long int: stop) const -> unsigned long int { \
+                    check_range(start, stop); \
+                    unsigned long int: found = 0; \
+                    for (unsigned long int: i = start; i < stop; i++) { \
+                        if (data()[i] == value) then { \
+                            found += 1; \
+                        } \
+                    } \
+                    return found; \
+                } end function count_value \
+ \
+                function index_of(const T&: value) const -> unsigned long int { \
+                    return find(value); \
+                } end function index_of \
+ \
+                function find_indices(const T&: value) const -> Vector<unsigned long int> { \
+                    return find_all(value); \
+                } end function find_indices \
+ \
+                unsafe function find_indices_if(std::Predicate<T>: pred) const -> Vector<unsigned long int> { \
+                    Vector<unsigned long int>: out; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        if (pred(data()[i])) then { \
+                            out.push_back(i); \
+                        } \
+                    } \
+                    return out; \
+                } end function find_indices_if \
+ \
+                function find_subsequence(const SELF&: needle) const -> unsigned long int { \
+                    return detail::find_run(data(), size(), needle.data(), needle.size(), 0); \
+                } end function find_subsequence \
+ \
+                unsafe function find_last_subsequence(const SELF&: needle) const -> unsigned long int { \
+                    const unsigned long int: m = needle.size(); \
+                    if (m > size()) then { \
+                        return undefined; \
+                    } \
+                    unsigned long int: at = size() - m + 1; \
+                    while (at > 0) { \
+                        at -= 1; \
+                        if (detail::same_items(data() + at, m, needle.data(), m)) then { \
+                            return at; \
+                        } \
+                    } \
+                    return undefined; \
+                } end function find_last_subsequence \
+ \
+                function contains_subsequence(const SELF&: needle) const -> bool { \
+                    return !(find_subsequence(needle) is undefined); \
+                } end function contains_subsequence \
+ \
+                function count_subsequence(const SELF&: needle) const -> unsigned long int { \
+                    const unsigned long int: m = needle.size(); \
+                    if (m == 0) then { \
+                        return 0; \
+                    } \
+                    unsigned long int: found = 0; \
+                    unsigned long int: at = detail::find_run(data(), size(), needle.data(), m, 0); \
+                    while (!(at is undefined)) { \
+                        found += 1; \
+                        at = detail::find_run(data(), size(), needle.data(), m, at + m); \
+                    } \
+                    return found; \
+                } end function count_subsequence \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                unsafe function min_max() const -> Pair<T, T> { \
+                    if (empty()) then { \
+                        throw detail::empty_error("min_max()"); \
+                    } \
+                    return Pair<T, T>(data()[min_index()], data()[max_index()]); \
+                } end function min_max \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                function min_max_index() const -> Pair<unsigned long int, unsigned long int> { \
+                    return Pair<unsigned long int, unsigned long int>(min_index(), max_index()); \
+                } end function min_max_index \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                function min_element_index() const -> unsigned long int { \
+                    return min_index(); \
+                } end function min_element_index \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                function max_element_index() const -> unsigned long int { \
+                    return max_index(); \
+                } end function max_element_index \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                function equal_range(const T&: value) const -> Pair<unsigned long int, unsigned long int> { \
+                    return Pair<unsigned long int, unsigned long int>(lower_bound(value), upper_bound(value)); \
+                } end function equal_range \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                unsafe function exponential_search(const T&: value) const -> unsigned long int { \
+                    const unsigned long int: n = size(); \
+                    if (n == 0) then { \
+                        return undefined; \
+                    } \
+                    unsigned long int: bound = 1; \
+                    while (bound < n && data()[bound] < value) { \
+                        bound *= 2; \
+                    } \
+                    unsigned long int: lo = bound / 2; \
+                    unsigned long int: hi = bound < n ? bound + 1 : n; \
+                    while (lo < hi) { \
+                        const unsigned long int: mid = lo + (hi - lo) / 2; \
+                        if (data()[mid] < value) then { \
+                            lo = mid + 1; \
+                        } else then { \
+                            hi = mid; \
+                        } \
+                    } \
+                    if (lo < n && !(value < data()[lo]) && !(data()[lo] < value)) then { \
+                        return lo; \
+                    } \
+                    return undefined; \
+                } end function exponential_search \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                unsafe function fibonacci_search(const T&: value) const -> unsigned long int { \
+                    const unsigned long int: n = size(); \
+                    if (n == 0) then { \
+                        return undefined; \
+                    } \
+                    unsigned long int: fib2 = 0; \
+                    unsigned long int: fib1 = 1; \
+                    unsigned long int: fib = 1; \
+                    while (fib < n) { \
+                        fib2 = fib1; \
+                        fib1 = fib; \
+                        fib = fib1 + fib2; \
+                    } \
+                    unsigned long int: start = 0; \
+                    while (fib > 1) { \
+                        unsigned long int: i = start + fib2; \
+                        if (i > n) then { \
+                            i = n; \
+                        } \
+                        i = i == 0 ? 0ul : i - 1; \
+                        if (data()[i] < value) then { \
+                            fib = fib1; \
+                            fib1 = fib2; \
+                            fib2 = fib - fib1; \
+                            start = i + 1; \
+                        } else then { \
+                            if (value < data()[i]) then { \
+                                fib = fib2; \
+                                fib1 = fib1 - fib2; \
+                                fib2 = fib - fib1; \
+                            } else then { \
+                                return i; \
+                            } \
+                        } \
+                    } \
+                    if (fib1 == 1 && start < n && !(data()[start] < value) && !(value < data()[start])) then { \
+                        return start; \
+                    } \
+                    return undefined; \
+                } end function fibonacci_search \
+ \
+                requires std::traits::has_operator<std::traits::op::add, T> \
+                function mean() const -> double { \
+                    if (empty()) then { \
+                        throw detail::empty_error("mean()"); \
+                    } \
+                    return static_cast<double>(sum()) / static_cast<double>(size()); \
+                } end function mean \
+ \
+                requires std::traits::has_operator<std::traits::op::multiply, T> \
+                unsafe function product() const -> T { \
+                    if (empty()) then { \
+                        return static_cast<T>(1); \
+                    } \
+                    T: out = data()[0]; \
+                    for (unsigned long int: i = 1; i < size(); i++) { \
+                        out = out * data()[i]; \
+                    } \
+                    return out; \
+                } end function product \
+ \
+                unsafe function frequency() const -> Vector<Pair<T, unsigned long int>> { \
+                    Vector<Pair<T, unsigned long int>>: out; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        bool: seen = false; \
+                        for (unsigned long int: j = 0; j < out.size(); j++) { \
+                            if (out[j].first == data()[i]) then { \
+                                out[j].second += 1; \
+                                seen = true; \
+                                break; \
+                            } \
+                        } \
+                        if (!seen) then { \
+                            out.push_back(Pair<T, unsigned long int>(data()[i], 1)); \
+                        } \
+                    } \
+                    return out; \
+                } end function frequency \
+ \
+                unsafe function hash() const -> unsigned long int { \
+                    unsigned long int: h = std::collections::hash_of(size()); \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        h = std::collections::hash_combine(h, std::collections::hash_of(data()[i])); \
+                    } \
+                    return h; \
+                } end function hash \
+ \
+                function equals(const SELF&: other) const -> bool { \
+                    return detail::same_items(data(), size(), other.data(), other.size()); \
+                } end function equals \
+ \
+                unsafe function equals(const SELF&: other, std::Compare<T>: same) const -> bool { \
+                    if (size() != other.size()) then { \
+                        return false; \
+                    } \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        if (!same(data()[i], other.data()[i])) then { \
+                            return false; \
+                        } \
+                    } \
+                    return true; \
+                } end function equals \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                unsafe function compare(const SELF&: other) const -> int { \
+                    const unsigned long int: n = size() < other.size() ? size() : other.size(); \
+                    for (unsigned long int: i = 0; i < n; i++) { \
+                        if (data()[i] < other.data()[i]) then { \
+                            return -1; \
+                        } \
+                        if (other.data()[i] < data()[i]) then { \
+                            return 1; \
+                        } \
+                    } \
+                    if (size() < other.size()) then { \
+                        return -1; \
+                    } \
+                    if (size() > other.size()) then { \
+                        return 1; \
+                    } \
+                    return 0; \
+                } end function compare \
+ \
+                template <typename U> \
+                function accumulate_if(U: init, std::Predicate<T>: pred, std::Combine<U, T>: op) const -> U { \
+                    U: acc = init; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        if (pred(data()[i])) then { \
+                            acc = op(acc, data()[i]); \
+                        } \
+                    } \
+                    return acc; \
+                } end function accumulate_if \
+ \
+                unsafe function reduce(std::Combine<T, T>: op) const -> T { \
+                    if (empty()) then { \
+                        throw detail::empty_error("reduce()"); \
+                    } \
+                    T: acc = data()[0]; \
+                    for (unsigned long int: i = 1; i < size(); i++) { \
+                        acc = op(acc, data()[i]); \
+                    } \
+                    return acc; \
+                } end function reduce \
+ \
+                template <typename U> \
+                function reduce(U: init, std::Combine<U, T>: op) const -> U { \
+                    return accumulate(init, op); \
+                } end function reduce \
+ \
+                template <typename U> \
+                function fold_right(U: init, function(const T&, const U&) -> U: op) const -> U { \
+                    U: acc = init; \
+                    unsigned long int: i = size(); \
+                    while (i > 0) { \
+                        i -= 1; \
+                        acc = op(data()[i], acc); \
+                    } \
+                    return acc; \
+                } end function fold_right \
+ \
+                unsafe function fold_right(function(const T&, const T&) -> T: op) const -> T { \
+                    if (empty()) then { \
+                        throw detail::empty_error("fold_right()"); \
+                    } \
+                    T: acc = data()[size() - 1]; \
+                    unsigned long int: i = size() - 1; \
+                    while (i > 0) { \
+                        i -= 1; \
+                        acc = op(data()[i], acc); \
+                    } \
+                    return acc; \
+                } end function fold_right \
+ \
+                template <typename U> \
+                function scan(U: init, std::Combine<U, T>: op) const -> Vector<U> { \
+                    Vector<U>: out; \
+                    out.reserve(size()); \
+                    U: acc = init; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        acc = op(acc, data()[i]); \
+                        out.push_back(acc); \
+                    } \
+                    return out; \
+                } end function scan \
+ \
+                unsafe function scan(std::Combine<T, T>: op) const -> SELF { \
+                    SELF: out; \
+                    if (empty()) then { \
+                        return out; \
+                    } \
+                    out.reserve(size()); \
+                    T: acc = data()[0]; \
+                    out.push_back(acc); \
+                    for (unsigned long int: i = 1; i < size(); i++) { \
+                        acc = op(acc, data()[i]); \
+                        out.push_back(acc); \
+                    } \
+                    return out; \
+                } end function scan \
+ \
+                requires std::traits::has_operator<std::traits::op::add, T> \
+                function prefix_sum() const -> SELF { \
+                    return scan([](const T&: a, const T&: b) -> T { return a + b; }); \
+                } end function prefix_sum \
+ \
+                template <typename U> \
+                function map_indexed(function(unsigned long int, const T&) -> U: func) const -> Vector<U> { \
+                    Vector<U>: out; \
+                    out.reserve(size()); \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        out.push_back(func(i, data()[i])); \
+                    } \
+                    return out; \
+                } end function map_indexed \
+ \
+                unsafe function filter_indexed(function(unsigned long int, const T&) -> bool: pred) const -> SELF { \
+                    SELF: out; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        if (pred(i, data()[i])) then { \
+                            out.push_back(data()[i]); \
+                        } \
+                    } \
+                    return out; \
+                } end function filter_indexed \
+ \
+                template <typename U> \
+                function flat_map(function(const T&) -> Vector<U>: func) const -> Vector<U> { \
+                    Vector<U>: out; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        const Vector<U>: part = func(data()[i]); \
+                        for (const U&: x in part) { \
+                            out.push_back(x); \
+                        } \
+                    } \
+                    return out; \
+                } end function flat_map \
+ \
+                template <typename U> \
+                function zip_with(const SELF&: other, function(const T&, const T&) -> U: func) const -> Vector<U> { \
+                    Vector<U>: out; \
+                    const unsigned long int: n = size() < other.size() ? size() : other.size(); \
+                    out.reserve(n); \
+                    for (unsigned long int: i = 0; i < n; i++) { \
+                        out.push_back(func(data()[i], other.data()[i])); \
+                    } \
+                    return out; \
+                } end function zip_with \
+ \
+                unsafe function take_while(std::Predicate<T>: pred) const -> SELF { \
+                    SELF: out; \
+                    for (unsigned long int: i = 0; i < size() && pred(data()[i]); i++) { \
+                        out.push_back(data()[i]); \
+                    } \
+                    return out; \
+                } end function take_while \
+ \
+                unsafe function drop_while(std::Predicate<T>: pred) const -> SELF { \
+                    SELF: out; \
+                    unsigned long int: i = 0; \
+                    while (i < size() && pred(data()[i])) { \
+                        i += 1; \
+                    } \
+                    while (i < size()) { \
+                        out.push_back(data()[i]); \
+                        i += 1; \
+                    } \
+                    return out; \
+                } end function drop_while \
+ \
+                template <typename K> \
+                function group_by(std::Transform<T, K>: key) const -> Vector<SELF> { \
+                    Vector<SELF>: groups; \
+                    Vector<K>: keys; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        const K: k = key(data()[i]); \
+                        unsigned long int: slot = keys.size(); \
+                        for (unsigned long int: j = 0; j < keys.size(); j++) { \
+                            if (keys[j] == k) then { \
+                                slot = j; \
+                                break; \
+                            } \
+                        } \
+                        if (slot == keys.size()) then { \
+                            keys.push_back(k); \
+                            groups.push_back(SELF()); \
+                        } \
+                        groups[slot].push_back(data()[i]); \
+                    } \
+                    return groups; \
+                } end function group_by \
+ \
+                unsafe function chunks(unsigned long int: chunk_size) -> Vector<Span<T>> { \
+                    Vector<Span<T>>: out; \
+                    if (chunk_size == 0) then { \
+                        throw std::errors::collection_error("chunks needs a chunk size above 0"); \
+                    } \
+                    for (unsigned long int: i = 0; i < size(); i += chunk_size) { \
+                        const unsigned long int: n = size() - i < chunk_size ? size() - i : chunk_size; \
+                        out.push_back(Span<T>(data() + i, n)); \
+                    } \
+                    return out; \
+                } end function chunks \
+ \
+                unsafe function windows(unsigned long int: window_size) -> Vector<Span<T>> { \
+                    Vector<Span<T>>: out; \
+                    if (window_size == 0) then { \
+                        throw std::errors::collection_error("windows needs a window size above 0"); \
+                    } \
+                    if (window_size > size()) then { \
+                        return out; \
+                    } \
+                    for (unsigned long int: i = 0; i + window_size <= size(); i++) { \
+                        out.push_back(Span<T>(data() + i, window_size)); \
+                    } \
+                    return out; \
+                } end function windows \
+ \
+                function split(const T&: delimiter, bool: keep_empty = true) const -> Vector<SELF> { \
+                    const T: target = delimiter; \
+                    return split_if([&target](const T&: x) -> bool { return x == target; }, keep_empty); \
+                } end function split \
+ \
+                unsafe function split_if(std::Predicate<T>: is_delimiter, bool: keep_empty = true) const -> Vector<SELF> { \
+                    Vector<SELF>: parts; \
+                    SELF: current; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        if (is_delimiter(data()[i])) then { \
+                            if (keep_empty || !current.empty()) then { \
+                                parts.push_back(std::move(current)); \
+                            } \
+                            current = SELF(); \
+                        } else then { \
+                            current.push_back(data()[i]); \
+                        } \
+                    } \
+                    if (keep_empty || !current.empty()) then { \
+                        parts.push_back(std::move(current)); \
+                    } \
+                    return parts; \
+                } end function split_if \
+ \
+                unsafe function concat(const SELF&: other) const -> SELF { \
+                    SELF: out = *this; \
+                    out.reserve(size() + other.size()); \
+                    for (unsigned long int: i = 0; i < other.size(); i++) { \
+                        out.push_back(other.data()[i]); \
+                    } \
+                    return out; \
+                } end function concat \
+ \
+                unsafe function union_with(const SELF&: other) const -> SELF { \
+                    SELF: out = distinct(); \
+                    for (unsigned long int: i = 0; i < other.size(); i++) { \
+                        if (!out.contains(other.data()[i])) then { \
+                            out.push_back(other.data()[i]); \
+                        } \
+                    } \
+                    return out; \
+                } end function union_with \
+ \
+                unsafe function intersect(const SELF&: other) const -> SELF { \
+                    SELF: out; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        if (other.contains(data()[i])) then { \
+                            out.push_back(data()[i]); \
+                        } \
+                    } \
+                    return out; \
+                } end function intersect \
+ \
+                unsafe function difference(const SELF&: other) const -> SELF { \
+                    SELF: out; \
+                    for (unsigned long int: i = 0; i < size(); i++) { \
+                        if (!other.contains(data()[i])) then { \
+                            out.push_back(data()[i]); \
+                        } \
+                    } \
+                    return out; \
+                } end function difference \
+ \
+                requires std::traits::has_operator<std::traits::op::less, T> \
+                function stable_sorted() const -> SELF { \
+                    SELF: out = *this; \
+                    out.stable_sort(); \
+                    return out; \
+                } end function stable_sorted \
+ \
+                function stable_sorted(std::Compare<T>: comp) const -> SELF { \
+                    SELF: out = *this; \
+                    out.stable_sort(comp); \
+                    return out; \
+                } end function stable_sorted \
+ \
+                function counting_sort_desc() -> void { \
+                    counting_sort(true); \
+                } end function counting_sort_desc \
+ \
+                function radix_sort_lsd() -> void { \
+                    radix_sort(); \
+                } end function radix_sort_lsd \
+ \
+                function radix_sort_msd() -> void { \
+                    radix_sort(); \
+                } end function radix_sort_msd \
+ \
+                function radix_sort_lsd_desc() -> void { \
+                    radix_sort(); \
+                    reverse(); \
+                } end function radix_sort_lsd_desc \
+ \
+                function radix_sort_msd_desc() -> void { \
+                    radix_sort(); \
+                    reverse(); \
+                } end function radix_sort_msd_desc \
+ \
+            private: \
+                function check_range(unsigned long int: start, unsigned long int: stop) const -> void { \
+                    if (start > size()) then { \
+                        throw detail::out_of_range(start, size()); \
+                    } \
+                    if (stop < start || stop > size()) then { \
+                        throw detail::out_of_range(stop, size()); \
+                    } \
+                } end function check_range \
+ \
+                function check_span(unsigned long int: start, unsigned long int: count) const -> void { \
+                    if (start > size() || count > size() - start) then { \
+                        throw detail::out_of_range(start + count, size()); \
+                    } \
+                } end function check_span \
+ \
+                template <typename... Ts> \
+                function native_emplace_at(unsigned long int: index, Ts&&...: args) -> T& as "walnut_rt::coll::emplace_at"; \
+ \
+                function native_pop_back_count(unsigned long int: count) -> SELF as "walnut_rt::coll::pop_back_count"; \
+                function native_pop_front_count(unsigned long int: count) -> SELF as "walnut_rt::coll::pop_front_count"; \
+                function native_pop_unordered_range(unsigned long int: start, unsigned long int: stop) -> SELF as "walnut_rt::coll::pop_unordered_range"; \
+                function native_remove_back(unsigned long int: count) -> void as "remove_back"; \
+                function native_remove_front(unsigned long int: count) -> void as "remove_front"; \
+                function native_take_range(SELF&: source, unsigned long int: start, unsigned long int: stop) -> void as "walnut_rt::coll::take_range"; \
+                function native_copy_within(unsigned long int: source, unsigned long int: count, unsigned long int: target) -> void as "walnut_rt::coll::copy_within"; \
+                function native_move_within(unsigned long int: source, unsigned long int: count, unsigned long int: target) -> void as "walnut_rt::coll::move_within"; \
+                function native_swap_ranges(unsigned long int: first, unsigned long int: second, unsigned long int: count) -> void as "walnut_rt::coll::swap_ranges"; \
+ \
+            public:
+
+#define WALNUT_PARALLEL_METHODS(SELF) \
+                function parallel_for_each(std::Action<T>: func, unsigned int: threads = 0u) -> void as "walnut_rt::par::for_each"; \
+                function parallel_for_each_indexed(function(unsigned long int, T&) -> void: func, unsigned int: threads = 0u) -> void as "walnut_rt::par::for_each_indexed"; \
+                function parallel_transform(std::Transform<T, T>: func, unsigned int: threads = 0u) -> void as "walnut_rt::par::transform"; \
+                function parallel_count_if(std::Predicate<T>: pred, unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::count_if"; \
+                function parallel_find_if(std::Predicate<T>: pred, unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::find_if"; \
+                function parallel_any_of(std::Predicate<T>: pred, unsigned int: threads = 0u) const -> bool as "walnut_rt::par::any_of"; \
+                function parallel_all_of(std::Predicate<T>: pred, unsigned int: threads = 0u) const -> bool as "walnut_rt::par::all_of"; \
+                function parallel_none_of(std::Predicate<T>: pred, unsigned int: threads = 0u) const -> bool as "walnut_rt::par::none_of"; \
+                function parallel_reduce(const T&: init, std::Combine<T, T>: combine, unsigned int: threads = 0u) const -> T as "walnut_rt::par::reduce"; \
+                function parallel_sort(std::Compare<T>: comp, unsigned int: threads = 0u) -> void as "walnut_rt::par::sort_with"; \
+                function parallel_stable_sort(std::Compare<T>: comp, unsigned int: threads = 0u) -> void as "walnut_rt::par::stable_sort_with"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                function parallel_sort(unsigned int: threads = 0u) -> void as "walnut_rt::par::sort"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                function parallel_stable_sort(unsigned int: threads = 0u) -> void as "walnut_rt::par::stable_sort"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                function parallel_count(const T&: value, unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::count"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                function parallel_find(const T&: value, unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::find"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                function parallel_contains(const T&: value, unsigned int: threads = 0u) const -> bool as "walnut_rt::par::contains"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                function parallel_min_index(unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::min_index"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                function parallel_max_index(unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::max_index"; \
+ \
+                requires std::traits::is_integer<T> || std::traits::is_float<T> || std::traits::is_string<T> \
+                function parallel_sum(unsigned int: threads = 0u) const -> T as "walnut_rt::par::sum"; \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                unsafe function parallel_min(unsigned int: threads = 0u) const -> T { \
+                    if (empty()) then { \
+                        throw detail::empty_error("parallel_min()"); \
+                    } \
+                    return data()[parallel_min_index(threads)]; \
+                } end function parallel_min \
+ \
+                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                unsafe function parallel_max(unsigned int: threads = 0u) const -> T { \
+                    if (empty()) then { \
+                        throw detail::empty_error("parallel_max()"); \
+                    } \
+                    return data()[parallel_max_index(threads)]; \
+                } end function parallel_max
+
 namespace std {
     safe(compile) {
         namespace errors {
@@ -147,8 +1123,35 @@ namespace std {
                 } end function sort_range
             } end safe
 
+            extern "C++" from "<walnut_parallel.hpp>" {
+                template <typename T>
+                class Fast as "walnut_rt::coll::ttag" {
+                public:
+                    static function find(const T*: items, unsigned long int: count, const T&: value) -> unsigned long int as "walnut_rt::par::find_ptr";
+                    static function contains(const T*: items, unsigned long int: count, const T&: value) -> bool as "walnut_rt::par::contains_ptr";
+                    static function count(const T*: items, unsigned long int: count, const T&: value) -> unsigned long int as "walnut_rt::par::count_ptr";
+                    static function min_index(const T*: items, unsigned long int: count) -> unsigned long int as "walnut_rt::par::min_index_ptr";
+                    static function max_index(const T*: items, unsigned long int: count) -> unsigned long int as "walnut_rt::par::max_index_ptr";
+                    static function sum(const T*: items, unsigned long int: count) -> T as "walnut_rt::par::sum_ptr";
+                } end class Fast
+            } end extern
+
+            extern "C++" from "<walnut_parallel.hpp>" {
+                class Controls as "walnut_rt::par::controls" {
+                public:
+                    static function set_threads(unsigned int: count) -> void as "walnut_rt::par::set_thread_limit";
+                    static function threads() -> unsigned long int as "walnut_rt::par::get_thread_limit";
+                } end class Controls
+            } end extern
+
+            template <typename T>
+            constexpr bool: native_compare = std::traits::is_scalar<T> || std::traits::is_string<T>;
+
             template <typename T>
             function find_in(const T*: items, unsigned long int: count, const T&: value) -> unsigned long int {
+                if constexpr (native_compare<T>) then {
+                    return Fast<T>::find(items, count, value);
+                }
                 for (unsigned long int: i = 0; i < count; i++) {
                     if (items[i] == value) then {
                         return i;
@@ -159,6 +1162,9 @@ namespace std {
 
             template <typename T>
             function contains_in(const T*: items, unsigned long int: count, const T&: value) -> bool {
+                if constexpr (native_compare<T>) then {
+                    return Fast<T>::contains(items, count, value);
+                }
                 for (unsigned long int: i = 0; i < count; i++) {
                     if (items[i] == value) then {
                         return true;
@@ -166,6 +1172,64 @@ namespace std {
                 }
                 return false;
             } end function contains_in
+
+            template <typename T>
+            function count_in(const T*: items, unsigned long int: count, const T&: value) -> unsigned long int {
+                if constexpr (native_compare<T>) then {
+                    return Fast<T>::count(items, count, value);
+                }
+                return std::algorithms::count(items, items + count, value);
+            } end function count_in
+
+            template <typename T>
+            function min_index_in(const T*: items, unsigned long int: count) -> unsigned long int {
+                if (count == 0) then {
+                    return std::npos;
+                }
+                if constexpr (native_compare<T>) then {
+                    return Fast<T>::min_index(items, count);
+                }
+                return static_cast<unsigned long int>(std::algorithms::min_element(items, items + count) - items);
+            } end function min_index_in
+
+            template <typename T>
+            function max_index_in(const T*: items, unsigned long int: count) -> unsigned long int {
+                if (count == 0) then {
+                    return std::npos;
+                }
+                if constexpr (native_compare<T>) then {
+                    return Fast<T>::max_index(items, count);
+                }
+                return static_cast<unsigned long int>(std::algorithms::max_element(items, items + count) - items);
+            } end function max_index_in
+
+            template <typename T>
+            function sum_in(const T*: items, unsigned long int: count) -> T {
+                if (count == 0) then {
+                    return T();
+                }
+                if constexpr (std::traits::is_integer<T> || std::traits::is_float<T> || std::traits::is_string<T>) then {
+                    return Fast<T>::sum(items, count);
+                }
+                T: total = items[0];
+                for (unsigned long int: i = 1; i < count; i++) {
+                    total = total + items[i];
+                }
+                return total;
+            } end function sum_in
+
+            template <typename T>
+            function find_run(const T*: items, unsigned long int: count, const T*: needle, unsigned long int: m, unsigned long int: start) -> unsigned long int {
+                if (m > count) then {
+                    return undefined;
+                }
+                for (unsigned long int: i = start; i + m <= count; i++) {
+                    if (same_items(items + i, m, needle, m)) then {
+                        return i;
+                    }
+                }
+                return undefined;
+            } end function find_run
 
             template <typename T>
             function compact(T*: items, unsigned long int: count, const T&: value) -> unsigned long int {
@@ -217,6 +1281,14 @@ namespace std {
             } end safe
         } end namespace detail
 
+        function set_parallel_threads(unsigned int: count) -> void {
+            detail::Controls::set_threads(count);
+        } end function set_parallel_threads
+
+        function parallel_threads() -> unsigned long int {
+            return detail::Controls::threads();
+        } end function parallel_threads
+
         safe(compile) {
             template <typename A, typename B>
             struct Pair {
@@ -254,7 +1326,8 @@ namespace std {
             class WhereQuery;
         } end safe
 
-        extern "C++" from "<walnut_collections.hpp>" {
+        safe(compile) {
+        extern "C++" from "<walnut_parallel.hpp>" {
             template <typename T>
             class Vector as "walnut_rt::coll::vector" {
                 function check(const self&, unsigned long int: index) -> void {
@@ -272,6 +1345,8 @@ namespace std {
                 function reserve_more(self&, unsigned long int: count) -> void as "reserve";
                 function append_all(self&, const Vector&: other) -> void as "walnut_rt::coll::append";
                 function sort_native(self&) -> void as "walnut_rt::coll::sort";
+                function order_bits(const self&) -> unsigned int as "walnut_rt::coll::order_bits";
+                function remember_order(const self&, unsigned int: bits) -> void as "walnut_rt::coll::remember_order";
 
             public:
                 constructor();
@@ -318,19 +1393,19 @@ namespace std {
                     return std::iterators::Range<std::iterators::Pointer<const T, true>>(self.rbegin(), self.rend());
                 } end function backwards
 
-                operator([]) function(self&, unsigned long int: index) -> T& {
+                unsafe operator([]) function(self&, unsigned long int: index) -> T& {
                     self.check(index);
                     return self.data()[index];
                 }
 
-                operator([]) function(const self&, unsigned long int: index) -> const T& {
+                unsafe operator([]) function(const self&, unsigned long int: index) -> const T& {
                     self.check(index);
                     return self.data()[index];
                 }
 
                 function hardware_size(const self&) -> std::hardware_int64 as "walnut_rt::coll::hardware_size";
 
-                operator([]) function(self&, std::hardware_int64: index) -> T& {
+                unsafe operator([]) function(self&, std::hardware_int64: index) -> T& {
                     if (index < 0) then {
                         throw detail::negative_index(static_cast<unsigned long int>(index));
                     }
@@ -340,7 +1415,7 @@ namespace std {
                     return self.data()[index];
                 }
 
-                operator([]) function(const self&, std::hardware_int64: index) -> const T& {
+                unsafe operator([]) function(const self&, std::hardware_int64: index) -> const T& {
                     if (index < 0) then {
                         throw detail::negative_index(static_cast<unsigned long int>(index));
                     }
@@ -350,38 +1425,38 @@ namespace std {
                     return self.data()[index];
                 }
 
-                function at(self&, unsigned long int: index) -> T& {
+                unsafe function at(self&, unsigned long int: index) -> T& {
                     self.check(index);
                     return self.data()[index];
                 } end function at
 
-                function at(const self&, unsigned long int: index) -> const T& {
+                unsafe function at(const self&, unsigned long int: index) -> const T& {
                     self.check(index);
                     return self.data()[index];
                 } end function at
 
-                function front(self&) -> T& {
+                unsafe function front(self&) -> T& {
                     if (self.empty()) then {
                         throw detail::empty_error("front()");
                     }
                     return self.data()[0];
                 } end function front
 
-                function front(const self&) -> const T& {
+                unsafe function front(const self&) -> const T& {
                     if (self.empty()) then {
                         throw detail::empty_error("front()");
                     }
                     return self.data()[0];
                 } end function front
 
-                function back(self&) -> T& {
+                unsafe function back(self&) -> T& {
                     if (self.empty()) then {
                         throw detail::empty_error("back()");
                     }
                     return self.data()[self.size() - 1];
                 } end function back
 
-                function back(const self&) -> const T& {
+                unsafe function back(const self&) -> const T& {
                     if (self.empty()) then {
                         throw detail::empty_error("back()");
                     }
@@ -396,6 +1471,10 @@ namespace std {
 
                 function push_back(self&, const T&: value) -> void;
                 function push_back(self&, T&&: value) -> void;
+
+                template <typename... Ts>
+                requires std::traits::is_constructible<T, Ts...>
+                function emplace_back(self&, Ts&&...: args) -> T& as "walnut_rt::coll::emplace_back";
 
                 function pop_back(self&) -> T {
                     if (self.empty()) then {
@@ -456,21 +1535,19 @@ namespace std {
                 function reverse(self&) -> void as "walnut_rt::coll::reverse";
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function sort(self&) -> void {
-                    if constexpr (std::traits::is_builtin_number<T> || std::traits::is_string<T> || std::traits::is_enum<T> || std::traits::is_bool<T> || std::traits::is_char<T>) then {
-                        self.sort_native();
-                    } else then {
-                        detail::sort_range(self.data(), self.size());
-                    }
+                unsafe function sort(self&) -> void {
+                    std::algorithms::sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function sort
 
-                function sort(self&, std::Compare<T>: comp) -> void {
+                unsafe function sort(self&, std::Compare<T>: comp) -> void {
                     std::algorithms::sort(self.data(), self.data() + self.size(), comp);
                 } end function sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function sort_descending(self&) -> void {
+                unsafe function sort_descending(self&) -> void {
                     std::algorithms::sort_descending(self.data(), self.data() + self.size());
+                    self.remember_order(2u);
                 } end function sort_descending
 
                 template <typename K>
@@ -480,12 +1557,20 @@ namespace std {
                     std::algorithms::sort_by(data(), data() + size(), key);
                 } end function sort_by
 
+                template <typename K>
+
+                requires std::traits::has_operator<std::traits::op::less, K>
+                function sort_by_descending(std::Transform<T, K>: key) -> void {
+                    std::algorithms::sort_by_descending(data(), data() + size(), key);
+                } end function sort_by_descending
+
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function stable_sort(self&) -> void {
+                unsafe function stable_sort(self&) -> void {
                     std::algorithms::stable_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function stable_sort
 
-                function stable_sort(self&, std::Compare<T>: comp) -> void {
+                unsafe function stable_sort(self&, std::Compare<T>: comp) -> void {
                     std::algorithms::stable_sort(self.data(), self.data() + self.size(), comp);
                 } end function stable_sort
 
@@ -497,68 +1582,106 @@ namespace std {
                 } end function stable_sort_by
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function heap_sort(self&) -> void {
+                unsafe function heap_sort(self&) -> void {
                     std::algorithms::heap_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function heap_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function quick_sort(self&) -> void {
+                unsafe function quick_sort(self&) -> void {
                     std::algorithms::quick_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function quick_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function merge_sort(self&) -> void {
+                unsafe function merge_sort(self&) -> void {
                     std::algorithms::merge_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function merge_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function insertion_sort(self&) -> void {
+                unsafe function insertion_sort(self&) -> void {
                     std::algorithms::insertion_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function insertion_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function selection_sort(self&) -> void {
+                unsafe function selection_sort(self&) -> void {
                     std::algorithms::selection_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function selection_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function bubble_sort(self&) -> void {
+                unsafe function bubble_sort(self&) -> void {
                     std::algorithms::bubble_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function bubble_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function shell_sort(self&) -> void {
+                unsafe function shell_sort(self&) -> void {
                     std::algorithms::shell_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function shell_sort
 
                 requires std::traits::is_integer<T> || std::traits::is_char<T>
-                function counting_sort(self&, bool: descending = false) -> void {
+                unsafe function counting_sort(self&, bool: descending = false) -> void {
                     std::algorithms::counting_sort(self.data(), self.data() + self.size(), descending);
+                    self.remember_order(descending ? 2u : 1u);
                 } end function counting_sort
 
                 requires std::traits::is_integer<T> || std::traits::is_char<T>
-                function radix_sort(self&) -> void {
+                unsafe function radix_sort(self&) -> void {
                     std::algorithms::radix_sort(self.data(), self.data() + self.size());
+                    self.remember_order(1u);
                 } end function radix_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function partial_sort(self&, unsigned long int: count) -> void {
+                unsafe function partial_sort(self&, unsigned long int: count) -> void {
                     const unsigned long int: k = count < self.size() ? count : self.size();
                     std::algorithms::partial_sort(self.data(), self.data() + k, self.data() + self.size());
                 } end function partial_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function nth_element(self&, unsigned long int: index) -> void {
+                unsafe function nth_element(self&, unsigned long int: index) -> void {
                     self.check(index);
                     std::algorithms::nth_element(self.data(), self.data() + index, self.data() + self.size());
                 } end function nth_element
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function is_sorted(const self&) -> bool {
-                    return std::algorithms::is_sorted(self.data(), self.data() + self.size());
+                unsafe function is_sorted(const self&) -> bool {
+                    if ((self.order_bits() & 1u) != 0u) then {
+                        return true;
+                    }
+                    const bool: sorted = std::algorithms::is_sorted(self.data(), self.data() + self.size());
+                    if (sorted) then {
+                        self.remember_order(self.order_bits() | 1u);
+                    }
+                    return sorted;
                 } end function is_sorted
 
-                function is_sorted(const self&, std::Compare<T>: comp) -> bool {
+                requires std::traits::has_operator<std::traits::op::less, T>
+                unsafe function is_sorted_descending(const self&) -> bool {
+                    if ((self.order_bits() & 2u) != 0u) then {
+                        return true;
+                    }
+                    const bool: sorted = std::algorithms::is_sorted_descending(self.data(), self.data() + self.size());
+                    if (sorted) then {
+                        self.remember_order(self.order_bits() | 2u);
+                    }
+                    return sorted;
+                } end function is_sorted_descending
+
+                function known_sorted(const self&) -> bool {
+                    return (self.order_bits() & 1u) != 0u;
+                } end function known_sorted
+
+                function known_sorted_descending(const self&) -> bool {
+                    return (self.order_bits() & 2u) != 0u;
+                } end function known_sorted_descending
+
+                function forget_sorted(self&) -> void as "walnut_rt::coll::forget_order";
+
+                unsafe function is_sorted(const self&, std::Compare<T>: comp) -> bool {
                     return std::algorithms::is_sorted(self.data(), self.data() + self.size(), comp);
                 } end function is_sorted
 
@@ -569,57 +1692,61 @@ namespace std {
                     return out;
                 } end function sorted
 
-                function sorted(const self&, std::Compare<T>: comp) -> Vector {
+                unsafe function sorted(const self&, std::Compare<T>: comp) -> Vector {
                     Vector: out = *this;
                     std::algorithms::sort(out.data(), out.data() + out.size(), comp);
                     return out;
                 } end function sorted
 
-                function reversed(const self&) -> Vector {
+                unsafe function reversed(const self&) -> Vector {
                     Vector: out = *this;
                     std::algorithms::reverse(out.data(), out.data() + out.size());
                     return out;
                 } end function reversed
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function binary_search(const self&, const T&: value) -> bool {
+                unsafe function binary_search(const self&, const T&: value) -> bool {
                     return std::algorithms::binary_search(self.data(), self.data() + self.size(), value);
                 } end function binary_search
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function lower_bound(const self&, const T&: value) -> unsigned long int {
+                unsafe function lower_bound(const self&, const T&: value) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::lower_bound(self.data(), self.data() + self.size(), value) - self.data());
                 } end function lower_bound
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function upper_bound(const self&, const T&: value) -> unsigned long int {
+                unsafe function upper_bound(const self&, const T&: value) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::upper_bound(self.data(), self.data() + self.size(), value) - self.data());
                 } end function upper_bound
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function binary_find(const self&, const T&: value) -> unsigned long int {
+                unsafe function binary_find(const self&, const T&: value) -> unsigned long int {
                     const T*: it = std::algorithms::binary_find(self.data(), self.data() + self.size(), value);
                     return it == self.data() + self.size() ? std::npos : static_cast<unsigned long int>(it - self.data());
                 } end function binary_find
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function insert_sorted(self&, const T&: value) -> unsigned long int {
+                    const bool: was_sorted = self.known_sorted();
                     const unsigned long int: at = self.upper_bound(value);
                     self.insert(at, value);
+                    if (was_sorted) then {
+                        self.remember_order(1u);
+                    }
                     return at;
                 } end function insert_sorted
 
-                function insert_sorted(self&, const T&: value, std::Compare<T>: comp) -> unsigned long int {
+                unsafe function insert_sorted(self&, const T&: value, std::Compare<T>: comp) -> unsigned long int {
                     const unsigned long int: at = static_cast<unsigned long int>(std::algorithms::upper_bound(self.data(), self.data() + self.size(), value, comp) - self.data());
                     self.insert(at, value);
                     return at;
                 } end function insert_sorted
 
-                function find_if(const self&, std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function find_if(const self&, std::Predicate<T>: pred) -> unsigned long int {
                     return std::algorithms::index_if(self.data(), self.data() + self.size(), pred);
                 } end function find_if
 
-                function find_last(const self&, const T&: value) -> unsigned long int {
+                unsafe function find_last(const self&, const T&: value) -> unsigned long int {
                     for (unsigned long int: i = self.size(); i > 0;) {
                         i--;
                         if (self.data()[i] == value) then {
@@ -629,7 +1756,7 @@ namespace std {
                     return std::npos;
                 } end function find_last
 
-                function find_last_if(const self&, std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function find_last_if(const self&, std::Predicate<T>: pred) -> unsigned long int {
                     for (unsigned long int: i = self.size(); i > 0;) {
                         i--;
                         if (pred(self.data()[i])) then {
@@ -639,7 +1766,7 @@ namespace std {
                     return std::npos;
                 } end function find_last_if
 
-                function find_all(const self&, const T&: value) -> Vector<unsigned long int> {
+                unsafe function find_all(const self&, const T&: value) -> Vector<unsigned long int> {
                     Vector<unsigned long int>: out;
                     for (unsigned long int: i = 0; i < self.size(); i++) {
                         if (self.data()[i] == value) then {
@@ -650,65 +1777,58 @@ namespace std {
                 } end function find_all
 
                 function count(const self&, const T&: value) -> unsigned long int {
-                    return std::algorithms::count(self.data(), self.data() + self.size(), value);
+                    return detail::count_in(self.data(), self.size(), value);
                 } end function count
 
-                function count_if(const self&, std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function count_if(const self&, std::Predicate<T>: pred) -> unsigned long int {
                     return std::algorithms::count_if(self.data(), self.data() + self.size(), pred);
                 } end function count_if
 
-                function contains_if(const self&, std::Predicate<T>: pred) -> bool {
+                unsafe function contains_if(const self&, std::Predicate<T>: pred) -> bool {
                     return std::algorithms::contains_if(self.data(), self.data() + self.size(), pred);
                 } end function contains_if
 
-                function all_of(const self&, std::Predicate<T>: pred) -> bool {
+                unsafe function all_of(const self&, std::Predicate<T>: pred) -> bool {
                     return std::algorithms::all_of(self.data(), self.data() + self.size(), pred);
                 } end function all_of
 
-                function any_of(const self&, std::Predicate<T>: pred) -> bool {
+                unsafe function any_of(const self&, std::Predicate<T>: pred) -> bool {
                     return std::algorithms::any_of(self.data(), self.data() + self.size(), pred);
                 } end function any_of
 
-                function none_of(const self&, std::Predicate<T>: pred) -> bool {
+                unsafe function none_of(const self&, std::Predicate<T>: pred) -> bool {
                     return std::algorithms::none_of(self.data(), self.data() + self.size(), pred);
                 } end function none_of
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function min_index(const self&) -> unsigned long int {
-                    return self.empty() ? std::npos : static_cast<unsigned long int>(std::algorithms::min_element(self.data(), self.data() + self.size()) - self.data());
+                    return detail::min_index_in(self.data(), self.size());
                 } end function min_index
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function max_index(const self&) -> unsigned long int {
-                    return self.empty() ? std::npos : static_cast<unsigned long int>(std::algorithms::max_element(self.data(), self.data() + self.size()) - self.data());
+                    return detail::max_index_in(self.data(), self.size());
                 } end function max_index
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function min(const self&) -> T {
+                unsafe function min(const self&) -> T {
                     if (self.empty()) then {
                         throw detail::empty_error("min()");
                     }
-                    return *std::algorithms::min_element(self.data(), self.data() + self.size());
+                    return self.data()[detail::min_index_in(self.data(), self.size())];
                 } end function min
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function max(const self&) -> T {
+                unsafe function max(const self&) -> T {
                     if (self.empty()) then {
                         throw detail::empty_error("max()");
                     }
-                    return *std::algorithms::max_element(self.data(), self.data() + self.size());
+                    return self.data()[detail::max_index_in(self.data(), self.size())];
                 } end function max
 
                 requires std::traits::has_operator<std::traits::op::add, T>
                 function sum(const self&) -> T {
-                    if (self.empty()) then {
-                        return T();
-                    }
-                    T: total = self.data()[0];
-                    for (unsigned long int: i = 1; i < self.size(); i++) {
-                        total = total + self.data()[i];
-                    }
-                    return total;
+                    return detail::sum_in(self.data(), self.size());
                 } end function sum
 
                 template <typename U>
@@ -716,15 +1836,15 @@ namespace std {
                     return std::algorithms::accumulate(data(), data() + size(), init, op);
                 } end function accumulate
 
-                function for_each(self&, std::Action<T>: func) -> void {
+                unsafe function for_each(self&, std::Action<T>: func) -> void {
                     std::algorithms::for_each(self.data(), self.data() + self.size(), func);
                 } end function for_each
 
-                function for_each_indexed(self&, function(unsigned long int, T&) -> void: func) -> void {
+                unsafe function for_each_indexed(self&, function(unsigned long int, T&) -> void: func) -> void {
                     std::algorithms::for_each_indexed(self.data(), self.data() + self.size(), func);
                 } end function for_each_indexed
 
-                function transform(self&, std::Transform<T, T>: func) -> void {
+                unsafe function transform(self&, std::Transform<T, T>: func) -> void {
                     std::algorithms::transform_in_place(self.data(), self.data() + self.size(), func);
                 } end function transform
 
@@ -738,7 +1858,7 @@ namespace std {
                     return out;
                 } end function map
 
-                function filter(const self&, std::Predicate<T>: pred) -> Vector {
+                unsafe function filter(const self&, std::Predicate<T>: pred) -> Vector {
                     Vector: out;
                     for (unsigned long int: i = 0; i < self.size(); i++) {
                         if (pred(self.data()[i])) then {
@@ -748,7 +1868,7 @@ namespace std {
                     return out;
                 } end function filter
 
-                function remove_if(self&, std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function remove_if(self&, std::Predicate<T>: pred) -> unsigned long int {
                     const unsigned long int: kept = static_cast<unsigned long int>(std::algorithms::remove_if(self.data(), self.data() + self.size(), pred) - self.data());
                     const unsigned long int: removed = self.size() - kept;
                     while (self.size() > kept) {
@@ -765,7 +1885,7 @@ namespace std {
                     return self.erase(index);
                 } end function remove_at
 
-                function remove_unordered(self&, unsigned long int: index) -> T {
+                unsafe function remove_unordered(self&, unsigned long int: index) -> T {
                     self.check(index);
                     const unsigned long int: last_index = self.size() - 1;
                     if (index != last_index) then {
@@ -792,6 +1912,9 @@ namespace std {
 
                 function remove_first_unordered(self&, const T&: value) -> bool {
                     const unsigned long int: at = self.find(value);
+                    if (at is undefined) then {
+                        return false;
+                    }
                     self.remove_unordered(at);
                     return true;
                 } end function remove_first_unordered
@@ -800,7 +1923,7 @@ namespace std {
                     return self.remove_if_unordered([&value](const T&: x) -> bool { return x == value; });
                 } end function remove_all_unordered
 
-                function remove_if_unordered(self&, std::Predicate<T>: drop) -> unsigned long int {
+                unsafe function remove_if_unordered(self&, std::Predicate<T>: drop) -> unsigned long int {
                     unsigned long int: removed = 0;
                     unsigned long int: i = 0;
                     while (i < self.size()) {
@@ -818,7 +1941,7 @@ namespace std {
                     return self.remove_if_unordered([&keep](const T&: x) -> bool { return !keep(x); });
                 } end function retain_if_unordered
 
-                function remove_range_unordered(self&, unsigned long int: start, unsigned long int: stop) -> void {
+                unsafe function remove_range_unordered(self&, unsigned long int: start, unsigned long int: stop) -> void {
                     if (start > self.size()) then {
                         throw detail::out_of_range(start, self.size());
                     }
@@ -841,11 +1964,14 @@ namespace std {
 
                 function remove_first(self&, const T&: value) -> bool {
                     const unsigned long int: at = self.find(value);
+                    if (at is undefined) then {
+                        return false;
+                    }
                     self.erase(at);
                     return true;
                 } end function remove_first
 
-                function unique(self&) -> unsigned long int {
+                unsafe function unique(self&) -> unsigned long int {
                     const unsigned long int: kept = static_cast<unsigned long int>(std::algorithms::unique(self.data(), self.data() + self.size()) - self.data());
                     const unsigned long int: removed = self.size() - kept;
                     while (self.size() > kept) {
@@ -854,7 +1980,7 @@ namespace std {
                     return removed;
                 } end function unique
 
-                function deduplicate(self&) -> unsigned long int {
+                unsafe function deduplicate(self&) -> unsigned long int {
                     unsigned long int: kept = 0;
                     for (unsigned long int: i = 0; i < self.size(); i++) {
                         bool: seen = false;
@@ -884,37 +2010,37 @@ namespace std {
                     return out;
                 } end function distinct
 
-                function replace(self&, const T&: old_value, const T&: new_value) -> unsigned long int {
+                unsafe function replace(self&, const T&: old_value, const T&: new_value) -> unsigned long int {
                     return std::algorithms::replace(self.data(), self.data() + self.size(), old_value, new_value);
                 } end function replace
 
-                function replace_if(self&, std::Predicate<T>: pred, const T&: new_value) -> unsigned long int {
+                unsafe function replace_if(self&, std::Predicate<T>: pred, const T&: new_value) -> unsigned long int {
                     return std::algorithms::replace_if(self.data(), self.data() + self.size(), pred, new_value);
                 } end function replace_if
 
-                function rotate_left(self&, unsigned long int: steps = 1) -> void {
+                unsafe function rotate_left(self&, unsigned long int: steps = 1) -> void {
                     std::algorithms::rotate_left(self.data(), self.data() + self.size(), steps);
                 } end function rotate_left
 
-                function rotate_right(self&, unsigned long int: steps = 1) -> void {
+                unsafe function rotate_right(self&, unsigned long int: steps = 1) -> void {
                     std::algorithms::rotate_right(self.data(), self.data() + self.size(), steps);
                 } end function rotate_right
 
-                function shuffle(self&) -> void {
+                unsafe function shuffle(self&) -> void {
                     std::algorithms::shuffle(self.data(), self.data() + self.size());
                 } end function shuffle
 
-                function swap_items(self&, unsigned long int: a, unsigned long int: b) -> void {
+                unsafe function swap_items(self&, unsigned long int: a, unsigned long int: b) -> void {
                     self.check(a);
                     self.check(b);
                     std::algorithms::detail::swap_values(self.data()[a], self.data()[b]);
                 } end function swap_items
 
-                function partition(self&, std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function partition(self&, std::Predicate<T>: pred) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::partition(self.data(), self.data() + self.size(), pred) - self.data());
                 } end function partition
 
-                function stable_partition(self&, std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function stable_partition(self&, std::Predicate<T>: pred) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::stable_partition(self.data(), self.data() + self.size(), pred) - self.data());
                 } end function stable_partition
 
@@ -944,7 +2070,7 @@ namespace std {
                     }
                 } end function append_n
 
-                function insert_unordered(self&, unsigned long int: index, const T&: value) -> void {
+                unsafe function insert_unordered(self&, unsigned long int: index, const T&: value) -> void {
                     if (index > self.size()) then {
                         throw detail::out_of_range(index, self.size());
                     }
@@ -955,7 +2081,7 @@ namespace std {
                     }
                 } end function insert_unordered
 
-                function take(const self&, unsigned long int: count) -> Vector {
+                unsafe function take(const self&, unsigned long int: count) -> Vector {
                     Vector: out;
                     for (unsigned long int: i = 0; i < count && i < self.size(); i++) {
                         out.push_back(self.data()[i]);
@@ -963,7 +2089,7 @@ namespace std {
                     return out;
                 } end function take
 
-                function skip(const self&, unsigned long int: count) -> Vector {
+                unsafe function skip(const self&, unsigned long int: count) -> Vector {
                     Vector: out;
                     for (unsigned long int: i = count; i < self.size(); i++) {
                         out.push_back(self.data()[i]);
@@ -971,7 +2097,7 @@ namespace std {
                     return out;
                 } end function skip
 
-                function slice(const self&, unsigned long int: start, unsigned long int: stop) -> Vector {
+                unsafe function slice(const self&, unsigned long int: start, unsigned long int: stop) -> Vector {
                     Vector: out;
                     for (unsigned long int: i = start; i < stop && i < self.size(); i++) {
                         out.push_back(self.data()[i]);
@@ -979,7 +2105,7 @@ namespace std {
                     return out;
                 } end function slice
 
-                function sliced(const self&, long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop) -> Vector {
+                unsafe function sliced(const self&, long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop) -> Vector {
                     if (step == 0) then {
                         throw std::errors::collection_error("a slice's step can't be 0");
                     }
@@ -1003,11 +2129,11 @@ namespace std {
                     return out;
                 } end function sliced
 
-                function starts_with(const self&, const Vector&: prefix) -> bool {
+                unsafe function starts_with(const self&, const Vector&: prefix) -> bool {
                     return std::algorithms::starts_with(self.data(), self.data() + self.size(), prefix.data(), prefix.data() + prefix.size());
                 } end function starts_with
 
-                function ends_with(const self&, const Vector&: suffix) -> bool {
+                unsafe function ends_with(const self&, const Vector&: suffix) -> bool {
                     return std::algorithms::ends_with(self.data(), self.data() + self.size(), suffix.data(), suffix.data() + suffix.size());
                 } end function ends_with
 
@@ -1027,6 +2153,8 @@ namespace std {
                     return WhereQuery<Vector, T>::matching(*this, [](const T&: x) -> bool { return true; });
                 } end function all
 
+                WALNUT_PARALLEL_METHODS(Vector)
+
                 function swap(self&, Vector&: other) noexcept -> void;
 
                 operator(==) function(const self&, const Vector&: other) -> bool {
@@ -1038,6 +2166,7 @@ namespace std {
                 }
             } end class Vector
         } end extern
+        } end safe
 
         template <typename T>
         class Span {
@@ -1157,13 +2286,14 @@ namespace std {
 
             requires std::traits::has_operator<std::traits::op::less, T>
             function sort(const self&) -> void {
-                detail::sort_range(self.m_data, self.m_size);
+                std::algorithms::sort(self.m_data, self.m_data + self.m_size);
             } end function sort
         } end class Span
 
+        safe(compile) {
         extern "C++" from "<walnut_fizmo_arrays.hpp>" {
             template <typename T>
-            class DynamicArray as "fizmo::collections::DynamicArray" {
+            class DynamicArray as "walnut_rt::coll::dynamic_array" {
                 function check(unsigned long int: index) const -> void {
                     if (index >= size()) then {
                         throw detail::out_of_range(index, size());
@@ -1179,6 +2309,8 @@ namespace std {
                 function grow_with(unsigned long int: count, const T&: value) -> void as "resize";
                 function reserve_more(unsigned long int: count) -> void as "reserve";
                 function sort_native() -> void as "sort";
+                function order_bits() const -> unsigned int as "walnut_rt::coll::order_bits";
+                function remember_order(unsigned int: bits) const -> void as "walnut_rt::coll::remember_order";
 
             public:
                 constructor();
@@ -1228,50 +2360,50 @@ namespace std {
                     return std::iterators::Range<std::iterators::Pointer<const T, true>>(rbegin(), rend());
                 } end function backwards
 
-                operator([]) function(unsigned long int: index) -> T& {
+                unsafe operator([]) function(unsigned long int: index) -> T& {
                     check(index);
                     return data()[index];
                 }
 
-                operator([]) function(unsigned long int: index) const -> const T& {
+                unsafe operator([]) function(unsigned long int: index) const -> const T& {
                     check(index);
                     return data()[index];
                 }
 
                 function hardware_size() const -> std::hardware_int64 as "walnut_rt::coll::hardware_size";
 
-                operator([]) function(std::hardware_int64: index) -> T& {
+                unsafe operator([]) function(std::hardware_int64: index) -> T& {
                     if (index < 0 || index >= hardware_size()) then {
                         check(static_cast<unsigned long int>(index));
                     }
                     return data()[index];
                 }
 
-                operator([]) function(std::hardware_int64: index) const -> const T& {
+                unsafe operator([]) function(std::hardware_int64: index) const -> const T& {
                     if (index < 0 || index >= hardware_size()) then {
                         check(static_cast<unsigned long int>(index));
                     }
                     return data()[index];
                 }
 
-                function at(unsigned long int: index) -> T& {
+                unsafe function at(unsigned long int: index) -> T& {
                     check(index);
                     return data()[index];
                 } end function at
 
-                function at(unsigned long int: index) const -> const T& {
+                unsafe function at(unsigned long int: index) const -> const T& {
                     check(index);
                     return data()[index];
                 } end function at
 
-                function front() -> T& {
+                unsafe function front() -> T& {
                     if (empty()) then {
                         throw detail::empty_error("front()");
                     }
                     return data()[0];
                 } end function front
 
-                function back() -> T& {
+                unsafe function back() -> T& {
                     if (empty()) then {
                         throw detail::empty_error("back()");
                     }
@@ -1286,6 +2418,10 @@ namespace std {
 
                 function push_back(const T&: value) -> void;
                 function push_back(T&&: value) -> void;
+
+                template <typename... Ts>
+                requires std::traits::is_constructible<T, Ts...>
+                function emplace_back(Ts&&...: args) -> T& as "walnut_rt::coll::emplace_back";
                 function push_front(const T&: value) -> void;
 
                 function pop_back() -> T {
@@ -1342,25 +2478,23 @@ namespace std {
                 } end function contains
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function sort() -> void {
-                    if constexpr (std::traits::is_builtin_number<T> || std::traits::is_string<T> || std::traits::is_enum<T> || std::traits::is_bool<T> || std::traits::is_char<T>) then {
-                        sort_native();
-                    } else then {
-                        detail::sort_range(data(), size());
-                    }
+                unsafe function sort() -> void {
+                    std::algorithms::sort(data(), data() + size());
+                    remember_order(1u);
                 } end function sort
 
                 function as_span() -> Span<T> {
                     return Span<T>(data(), size());
                 } end function as_span
 
-                function sort(std::Compare<T>: comp) -> void {
+                unsafe function sort(std::Compare<T>: comp) -> void {
                     std::algorithms::sort(data(), data() + size(), comp);
                 } end function sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function sort_descending() -> void {
+                unsafe function sort_descending() -> void {
                     std::algorithms::sort_descending(data(), data() + size());
+                    remember_order(2u);
                 } end function sort_descending
 
                 template <typename K>
@@ -1370,12 +2504,20 @@ namespace std {
                     std::algorithms::sort_by(data(), data() + size(), key);
                 } end function sort_by
 
+                template <typename K>
+
+                requires std::traits::has_operator<std::traits::op::less, K>
+                function sort_by_descending(std::Transform<T, K>: key) -> void {
+                    std::algorithms::sort_by_descending(data(), data() + size(), key);
+                } end function sort_by_descending
+
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function stable_sort() -> void {
+                unsafe function stable_sort() -> void {
                     std::algorithms::stable_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function stable_sort
 
-                function stable_sort(std::Compare<T>: comp) -> void {
+                unsafe function stable_sort(std::Compare<T>: comp) -> void {
                     std::algorithms::stable_sort(data(), data() + size(), comp);
                 } end function stable_sort
 
@@ -1387,68 +2529,106 @@ namespace std {
                 } end function stable_sort_by
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function heap_sort() -> void {
+                unsafe function heap_sort() -> void {
                     std::algorithms::heap_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function heap_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function quick_sort() -> void {
+                unsafe function quick_sort() -> void {
                     std::algorithms::quick_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function quick_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function merge_sort() -> void {
+                unsafe function merge_sort() -> void {
                     std::algorithms::merge_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function merge_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function insertion_sort() -> void {
+                unsafe function insertion_sort() -> void {
                     std::algorithms::insertion_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function insertion_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function selection_sort() -> void {
+                unsafe function selection_sort() -> void {
                     std::algorithms::selection_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function selection_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function bubble_sort() -> void {
+                unsafe function bubble_sort() -> void {
                     std::algorithms::bubble_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function bubble_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function shell_sort() -> void {
+                unsafe function shell_sort() -> void {
                     std::algorithms::shell_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function shell_sort
 
                 requires std::traits::is_integer<T> || std::traits::is_char<T>
-                function counting_sort(bool: descending = false) -> void {
+                unsafe function counting_sort(bool: descending = false) -> void {
                     std::algorithms::counting_sort(data(), data() + size(), descending);
+                    remember_order(descending ? 2u : 1u);
                 } end function counting_sort
 
                 requires std::traits::is_integer<T> || std::traits::is_char<T>
-                function radix_sort() -> void {
+                unsafe function radix_sort() -> void {
                     std::algorithms::radix_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function radix_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function partial_sort(unsigned long int: count) -> void {
+                unsafe function partial_sort(unsigned long int: count) -> void {
                     const unsigned long int: k = count < size() ? count : size();
                     std::algorithms::partial_sort(data(), data() + k, data() + size());
                 } end function partial_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function nth_element(unsigned long int: index) -> void {
+                unsafe function nth_element(unsigned long int: index) -> void {
                     check(index);
                     std::algorithms::nth_element(data(), data() + index, data() + size());
                 } end function nth_element
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function is_sorted() const -> bool {
-                    return std::algorithms::is_sorted(data(), data() + size());
+                unsafe function is_sorted() const -> bool {
+                    if ((order_bits() & 1u) != 0u) then {
+                        return true;
+                    }
+                    const bool: sorted = std::algorithms::is_sorted(data(), data() + size());
+                    if (sorted) then {
+                        remember_order(order_bits() | 1u);
+                    }
+                    return sorted;
                 } end function is_sorted
 
-                function is_sorted(std::Compare<T>: comp) const -> bool {
+                requires std::traits::has_operator<std::traits::op::less, T>
+                unsafe function is_sorted_descending() const -> bool {
+                    if ((order_bits() & 2u) != 0u) then {
+                        return true;
+                    }
+                    const bool: sorted = std::algorithms::is_sorted_descending(data(), data() + size());
+                    if (sorted) then {
+                        remember_order(order_bits() | 2u);
+                    }
+                    return sorted;
+                } end function is_sorted_descending
+
+                function known_sorted() const -> bool {
+                    return (order_bits() & 1u) != 0u;
+                } end function known_sorted
+
+                function known_sorted_descending() const -> bool {
+                    return (order_bits() & 2u) != 0u;
+                } end function known_sorted_descending
+
+                function forget_sorted() -> void as "walnut_rt::coll::forget_order";
+
+                unsafe function is_sorted(std::Compare<T>: comp) const -> bool {
                     return std::algorithms::is_sorted(data(), data() + size(), comp);
                 } end function is_sorted
 
@@ -1459,57 +2639,61 @@ namespace std {
                     return out;
                 } end function sorted
 
-                function sorted(std::Compare<T>: comp) const -> DynamicArray {
+                unsafe function sorted(std::Compare<T>: comp) const -> DynamicArray {
                     DynamicArray: out = *this;
                     std::algorithms::sort(out.data(), out.data() + out.size(), comp);
                     return out;
                 } end function sorted
 
-                function reversed() const -> DynamicArray {
+                unsafe function reversed() const -> DynamicArray {
                     DynamicArray: out = *this;
                     std::algorithms::reverse(out.data(), out.data() + out.size());
                     return out;
                 } end function reversed
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function binary_search(const T&: value) const -> bool {
+                unsafe function binary_search(const T&: value) const -> bool {
                     return std::algorithms::binary_search(data(), data() + size(), value);
                 } end function binary_search
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function lower_bound(const T&: value) const -> unsigned long int {
-                    return std::algorithms::lower_bound(data(), data() + size(), value) - data();
+                unsafe function lower_bound(const T&: value) const -> unsigned long int {
+                    return static_cast<unsigned long int>(std::algorithms::lower_bound(data(), data() + size(), value) - data());
                 } end function lower_bound
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function upper_bound(const T&: value) const -> unsigned long int {
-                    return std::algorithms::upper_bound(data(), data() + size(), value) - data();
+                unsafe function upper_bound(const T&: value) const -> unsigned long int {
+                    return static_cast<unsigned long int>(std::algorithms::upper_bound(data(), data() + size(), value) - data());
                 } end function upper_bound
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function binary_find(const T&: value) const -> unsigned long int {
+                unsafe function binary_find(const T&: value) const -> unsigned long int {
                     const T*: it = std::algorithms::binary_find(data(), data() + size(), value);
                     return it == data() + size() ? std::npos : static_cast<unsigned long int>(it - data());
                 } end function binary_find
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function insert_sorted(const T&: value) -> unsigned long int {
+                    const bool: was_sorted = known_sorted();
                     const unsigned long int: at = upper_bound(value);
                     insert(at, value);
+                    if (was_sorted) then {
+                        remember_order(1u);
+                    }
                     return at;
                 } end function insert_sorted
 
-                function insert_sorted(const T&: value, std::Compare<T>: comp) -> unsigned long int {
-                    const unsigned long int: at = std::algorithms::upper_bound(data(), data() + size(), value, comp) - data();
+                unsafe function insert_sorted(const T&: value, std::Compare<T>: comp) -> unsigned long int {
+                    const unsigned long int: at = static_cast<unsigned long int>(std::algorithms::upper_bound(data(), data() + size(), value, comp) - data());
                     insert(at, value);
                     return at;
                 } end function insert_sorted
 
-                function find_if(std::Predicate<T>: pred) const -> unsigned long int {
+                unsafe function find_if(std::Predicate<T>: pred) const -> unsigned long int {
                     return std::algorithms::index_if(data(), data() + size(), pred);
                 } end function find_if
 
-                function find_last(const T&: value) const -> unsigned long int {
+                unsafe function find_last(const T&: value) const -> unsigned long int {
                     for (unsigned long int: i = size(); i > 0;) {
                         i--;
                         if (data()[i] == value) then {
@@ -1519,7 +2703,7 @@ namespace std {
                     return std::npos;
                 } end function find_last
 
-                function find_last_if(std::Predicate<T>: pred) const -> unsigned long int {
+                unsafe function find_last_if(std::Predicate<T>: pred) const -> unsigned long int {
                     for (unsigned long int: i = size(); i > 0;) {
                         i--;
                         if (pred(data()[i])) then {
@@ -1529,7 +2713,7 @@ namespace std {
                     return std::npos;
                 } end function find_last_if
 
-                function find_all(const T&: value) const -> Vector<unsigned long int> {
+                unsafe function find_all(const T&: value) const -> Vector<unsigned long int> {
                     Vector<unsigned long int>: out;
                     for (unsigned long int: i = 0; i < size(); i++) {
                         if (data()[i] == value) then {
@@ -1540,65 +2724,58 @@ namespace std {
                 } end function find_all
 
                 function count(const T&: value) const -> unsigned long int {
-                    return std::algorithms::count(data(), data() + size(), value);
+                    return detail::count_in(data(), size(), value);
                 } end function count
 
-                function count_if(std::Predicate<T>: pred) const -> unsigned long int {
+                unsafe function count_if(std::Predicate<T>: pred) const -> unsigned long int {
                     return std::algorithms::count_if(data(), data() + size(), pred);
                 } end function count_if
 
-                function contains_if(std::Predicate<T>: pred) const -> bool {
+                unsafe function contains_if(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::contains_if(data(), data() + size(), pred);
                 } end function contains_if
 
-                function all_of(std::Predicate<T>: pred) const -> bool {
+                unsafe function all_of(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::all_of(data(), data() + size(), pred);
                 } end function all_of
 
-                function any_of(std::Predicate<T>: pred) const -> bool {
+                unsafe function any_of(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::any_of(data(), data() + size(), pred);
                 } end function any_of
 
-                function none_of(std::Predicate<T>: pred) const -> bool {
+                unsafe function none_of(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::none_of(data(), data() + size(), pred);
                 } end function none_of
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function min_index() const -> unsigned long int {
-                    return empty() ? std::npos : static_cast<unsigned long int>(std::algorithms::min_element(data(), data() + size()) - data());
+                    return detail::min_index_in(data(), size());
                 } end function min_index
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function max_index() const -> unsigned long int {
-                    return empty() ? std::npos : static_cast<unsigned long int>(std::algorithms::max_element(data(), data() + size()) - data());
+                    return detail::max_index_in(data(), size());
                 } end function max_index
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function min() const -> T {
+                unsafe function min() const -> T {
                     if (empty()) then {
                         throw detail::empty_error("min()");
                     }
-                    return *std::algorithms::min_element(data(), data() + size());
+                    return data()[detail::min_index_in(data(), size())];
                 } end function min
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function max() const -> T {
+                unsafe function max() const -> T {
                     if (empty()) then {
                         throw detail::empty_error("max()");
                     }
-                    return *std::algorithms::max_element(data(), data() + size());
+                    return data()[detail::max_index_in(data(), size())];
                 } end function max
 
                 requires std::traits::has_operator<std::traits::op::add, T>
                 function sum() const -> T {
-                    if (empty()) then {
-                        return T();
-                    }
-                    T: total = data()[0];
-                    for (unsigned long int: i = 1; i < size(); i++) {
-                        total = total + data()[i];
-                    }
-                    return total;
+                    return detail::sum_in(data(), size());
                 } end function sum
 
                 template <typename U>
@@ -1606,15 +2783,15 @@ namespace std {
                     return std::algorithms::accumulate(data(), data() + size(), init, op);
                 } end function accumulate
 
-                function for_each(std::Action<T>: func) -> void {
+                unsafe function for_each(std::Action<T>: func) -> void {
                     std::algorithms::for_each(data(), data() + size(), func);
                 } end function for_each
 
-                function for_each_indexed(function(unsigned long int, T&) -> void: func) -> void {
+                unsafe function for_each_indexed(function(unsigned long int, T&) -> void: func) -> void {
                     std::algorithms::for_each_indexed(data(), data() + size(), func);
                 } end function for_each_indexed
 
-                function transform(std::Transform<T, T>: func) -> void {
+                unsafe function transform(std::Transform<T, T>: func) -> void {
                     std::algorithms::transform_in_place(data(), data() + size(), func);
                 } end function transform
 
@@ -1628,7 +2805,7 @@ namespace std {
                     return out;
                 } end function map
 
-                function filter(std::Predicate<T>: pred) const -> DynamicArray {
+                unsafe function filter(std::Predicate<T>: pred) const -> DynamicArray {
                     DynamicArray: out;
                     for (unsigned long int: i = 0; i < size(); i++) {
                         if (pred(data()[i])) then {
@@ -1638,8 +2815,8 @@ namespace std {
                     return out;
                 } end function filter
 
-                function remove_if(std::Predicate<T>: pred) -> unsigned long int {
-                    const unsigned long int: kept = std::algorithms::remove_if(data(), data() + size(), pred) - data();
+                unsafe function remove_if(std::Predicate<T>: pred) -> unsigned long int {
+                    const unsigned long int: kept = static_cast<unsigned long int>(std::algorithms::remove_if(data(), data() + size(), pred) - data());
                     const unsigned long int: removed = size() - kept;
                     while (size() > kept) {
                         pop_back();
@@ -1655,7 +2832,7 @@ namespace std {
                     return erase(index);
                 } end function remove_at
 
-                function remove_unordered(unsigned long int: index) -> T {
+                unsafe function remove_unordered(unsigned long int: index) -> T {
                     check(index);
                     const unsigned long int: last_index = size() - 1;
                     if (index != last_index) then {
@@ -1682,7 +2859,7 @@ namespace std {
 
                 function remove_first_unordered(const T&: value) -> bool {
                     const unsigned long int: at = find(value);
-                    if (at == std::npos) then {
+                    if (at is undefined) then {
                         return false;
                     }
                     remove_unordered(at);
@@ -1693,7 +2870,7 @@ namespace std {
                     return remove_if_unordered([&value](const T&: x) -> bool { return x == value; });
                 } end function remove_all_unordered
 
-                function remove_if_unordered(std::Predicate<T>: drop) -> unsigned long int {
+                unsafe function remove_if_unordered(std::Predicate<T>: drop) -> unsigned long int {
                     unsigned long int: removed = 0;
                     unsigned long int: i = 0;
                     while (i < size()) {
@@ -1711,7 +2888,7 @@ namespace std {
                     return remove_if_unordered([&keep](const T&: x) -> bool { return !keep(x); });
                 } end function retain_if_unordered
 
-                function remove_range_unordered(unsigned long int: start, unsigned long int: stop) -> void {
+                unsafe function remove_range_unordered(unsigned long int: start, unsigned long int: stop) -> void {
                     if (start > size()) then {
                         throw detail::out_of_range(start, size());
                     }
@@ -1745,15 +2922,15 @@ namespace std {
 
                 function remove_first(const T&: value) -> bool {
                     const unsigned long int: at = find(value);
-                    if (at == std::npos) then {
+                    if (at is undefined) then {
                         return false;
                     }
                     erase(at);
                     return true;
                 } end function remove_first
 
-                function unique() -> unsigned long int {
-                    const unsigned long int: kept = std::algorithms::unique(data(), data() + size()) - data();
+                unsafe function unique() -> unsigned long int {
+                    const unsigned long int: kept = static_cast<unsigned long int>(std::algorithms::unique(data(), data() + size()) - data());
                     const unsigned long int: removed = size() - kept;
                     while (size() > kept) {
                         pop_back();
@@ -1761,7 +2938,7 @@ namespace std {
                     return removed;
                 } end function unique
 
-                function deduplicate() -> unsigned long int {
+                unsafe function deduplicate() -> unsigned long int {
                     unsigned long int: kept = 0;
                     for (unsigned long int: i = 0; i < size(); i++) {
                         bool: seen = false;
@@ -1791,37 +2968,37 @@ namespace std {
                     return out;
                 } end function distinct
 
-                function replace(const T&: old_value, const T&: new_value) -> unsigned long int {
+                unsafe function replace(const T&: old_value, const T&: new_value) -> unsigned long int {
                     return std::algorithms::replace(data(), data() + size(), old_value, new_value);
                 } end function replace
 
-                function replace_if(std::Predicate<T>: pred, const T&: new_value) -> unsigned long int {
+                unsafe function replace_if(std::Predicate<T>: pred, const T&: new_value) -> unsigned long int {
                     return std::algorithms::replace_if(data(), data() + size(), pred, new_value);
                 } end function replace_if
 
-                function rotate_left(unsigned long int: steps = 1) -> void {
+                unsafe function rotate_left(unsigned long int: steps = 1) -> void {
                     std::algorithms::rotate_left(data(), data() + size(), steps);
                 } end function rotate_left
 
-                function rotate_right(unsigned long int: steps = 1) -> void {
+                unsafe function rotate_right(unsigned long int: steps = 1) -> void {
                     std::algorithms::rotate_right(data(), data() + size(), steps);
                 } end function rotate_right
 
-                function shuffle() -> void {
+                unsafe function shuffle() -> void {
                     std::algorithms::shuffle(data(), data() + size());
                 } end function shuffle
 
-                function swap_items(unsigned long int: a, unsigned long int: b) -> void {
+                unsafe function swap_items(unsigned long int: a, unsigned long int: b) -> void {
                     check(a);
                     check(b);
                     std::algorithms::detail::swap_values(data()[a], data()[b]);
                 } end function swap_items
 
-                function partition(std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function partition(std::Predicate<T>: pred) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::partition(data(), data() + size(), pred) - data());
                 } end function partition
 
-                function stable_partition(std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function stable_partition(std::Predicate<T>: pred) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::stable_partition(data(), data() + size(), pred) - data());
                 } end function stable_partition
 
@@ -1851,7 +3028,7 @@ namespace std {
                     }
                 } end function append_n
 
-                function insert_unordered(unsigned long int: index, const T&: value) -> void {
+                unsafe function insert_unordered(unsigned long int: index, const T&: value) -> void {
                     if (index > size()) then {
                         throw detail::out_of_range(index, size());
                     }
@@ -1862,7 +3039,7 @@ namespace std {
                     }
                 } end function insert_unordered
 
-                function take(unsigned long int: count) const -> DynamicArray {
+                unsafe function take(unsigned long int: count) const -> DynamicArray {
                     DynamicArray: out;
                     for (unsigned long int: i = 0; i < count && i < size(); i++) {
                         out.push_back(data()[i]);
@@ -1870,7 +3047,7 @@ namespace std {
                     return out;
                 } end function take
 
-                function skip(unsigned long int: count) const -> DynamicArray {
+                unsafe function skip(unsigned long int: count) const -> DynamicArray {
                     DynamicArray: out;
                     for (unsigned long int: i = count; i < size(); i++) {
                         out.push_back(data()[i]);
@@ -1878,7 +3055,7 @@ namespace std {
                     return out;
                 } end function skip
 
-                function slice(unsigned long int: start, unsigned long int: stop) const -> DynamicArray {
+                unsafe function slice(unsigned long int: start, unsigned long int: stop) const -> DynamicArray {
                     DynamicArray: out;
                     for (unsigned long int: i = start; i < stop && i < size(); i++) {
                         out.push_back(data()[i]);
@@ -1886,7 +3063,7 @@ namespace std {
                     return out;
                 } end function slice
 
-                function sliced(long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop) const -> DynamicArray {
+                unsafe function sliced(long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop) const -> DynamicArray {
                     if (step == 0) then {
                         throw std::errors::collection_error("a slice's step can't be 0");
                     }
@@ -1910,11 +3087,11 @@ namespace std {
                     return out;
                 } end function sliced
 
-                function starts_with(const DynamicArray&: prefix) const -> bool {
+                unsafe function starts_with(const DynamicArray&: prefix) const -> bool {
                     return std::algorithms::starts_with(data(), data() + size(), prefix.data(), prefix.data() + prefix.size());
                 } end function starts_with
 
-                function ends_with(const DynamicArray&: suffix) const -> bool {
+                unsafe function ends_with(const DynamicArray&: suffix) const -> bool {
                     return std::algorithms::ends_with(data(), data() + size(), suffix.data(), suffix.data() + suffix.size());
                 } end function ends_with
 
@@ -1934,6 +3111,10 @@ namespace std {
                     return WhereQuery<DynamicArray, T>::matching(*this, [](const T&: x) -> bool { return true; });
                 } end function all
 
+                WALNUT_FIZMO_ARRAY_METHODS(DynamicArray)
+
+                WALNUT_PARALLEL_METHODS(DynamicArray)
+
                 function swap(DynamicArray&: other) noexcept -> void;
 
                 operator(==) function(const DynamicArray&: other) const -> bool {
@@ -1945,8 +3126,8 @@ namespace std {
                 }
             } end class DynamicArray
 
-            template <typename T, unsigned int N = 8>
-            class SmallVector as "fizmo::collections::SmallVector" {
+            template <typename T, unsigned int N = 0>
+            class SmallVector as "walnut_rt::coll::small_vector" {
                 function check(unsigned long int: index) const -> void {
                     if (index >= size()) then {
                         throw detail::out_of_range(index, size());
@@ -1954,6 +3135,7 @@ namespace std {
                 } end function check
 
                 function take_back() -> T as "pop_back";
+                function take_front() -> T as "pop_front";
                 function take_at(unsigned long int: index) -> T as "pop";
                 function insert_at(unsigned long int: index, const T&: value) -> void as "insert";
                 function remove_range(unsigned long int: start, unsigned long int: stop) -> void;
@@ -1961,6 +3143,8 @@ namespace std {
                 function grow_with(unsigned long int: count, const T&: value) -> void as "resize";
                 function reserve_more(unsigned long int: count) -> void as "reserve";
                 function sort_native() -> void as "sort";
+                function order_bits() const -> unsigned int as "walnut_rt::coll::order_bits";
+                function remember_order(unsigned int: bits) const -> void as "walnut_rt::coll::remember_order";
 
             public:
                 constructor();
@@ -2001,50 +3185,50 @@ namespace std {
                     return std::iterators::Range<std::iterators::Pointer<const T, true>>(rbegin(), rend());
                 } end function backwards
 
-                operator([]) function(unsigned long int: index) -> T& {
+                unsafe operator([]) function(unsigned long int: index) -> T& {
                     check(index);
                     return data()[index];
                 }
 
-                operator([]) function(unsigned long int: index) const -> const T& {
+                unsafe operator([]) function(unsigned long int: index) const -> const T& {
                     check(index);
                     return data()[index];
                 }
 
                 function hardware_size() const -> std::hardware_int64 as "walnut_rt::coll::hardware_size";
 
-                operator([]) function(std::hardware_int64: index) -> T& {
+                unsafe operator([]) function(std::hardware_int64: index) -> T& {
                     if (index < 0 || index >= hardware_size()) then {
                         check(static_cast<unsigned long int>(index));
                     }
                     return data()[index];
                 }
 
-                operator([]) function(std::hardware_int64: index) const -> const T& {
+                unsafe operator([]) function(std::hardware_int64: index) const -> const T& {
                     if (index < 0 || index >= hardware_size()) then {
                         check(static_cast<unsigned long int>(index));
                     }
                     return data()[index];
                 }
 
-                function at(unsigned long int: index) -> T& {
+                unsafe function at(unsigned long int: index) -> T& {
                     check(index);
                     return data()[index];
                 } end function at
 
-                function at(unsigned long int: index) const -> const T& {
+                unsafe function at(unsigned long int: index) const -> const T& {
                     check(index);
                     return data()[index];
                 } end function at
 
-                function front() -> T& {
+                unsafe function front() -> T& {
                     if (empty()) then {
                         throw detail::empty_error("front()");
                     }
                     return data()[0];
                 } end function front
 
-                function back() -> T& {
+                unsafe function back() -> T& {
                     if (empty()) then {
                         throw detail::empty_error("back()");
                     }
@@ -2059,6 +3243,21 @@ namespace std {
 
                 function push_back(const T&: value) -> void;
                 function push_back(T&&: value) -> void;
+
+                template <typename... Ts>
+                requires std::traits::is_constructible<T, Ts...>
+                function emplace_back(Ts&&...: args) -> T& as "walnut_rt::coll::emplace_back";
+
+                function push_front(const T&: value) -> void;
+
+                function pop_front() -> T {
+                    if (empty()) then {
+                        throw detail::empty_error("pop_front()");
+                    }
+                    return take_front();
+                } end function pop_front
+
+                function fill(const T&: value) -> void;
 
                 function pop_back() -> T {
                     if (empty()) then {
@@ -2106,21 +3305,19 @@ namespace std {
                 } end function contains
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function sort() -> void {
-                    if constexpr (std::traits::is_builtin_number<T> || std::traits::is_string<T> || std::traits::is_enum<T> || std::traits::is_bool<T> || std::traits::is_char<T>) then {
-                        sort_native();
-                    } else then {
-                        detail::sort_range(data(), size());
-                    }
+                unsafe function sort() -> void {
+                    std::algorithms::sort(data(), data() + size());
+                    remember_order(1u);
                 } end function sort
 
-                function sort(std::Compare<T>: comp) -> void {
+                unsafe function sort(std::Compare<T>: comp) -> void {
                     std::algorithms::sort(data(), data() + size(), comp);
                 } end function sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function sort_descending() -> void {
+                unsafe function sort_descending() -> void {
                     std::algorithms::sort_descending(data(), data() + size());
+                    remember_order(2u);
                 } end function sort_descending
 
                 template <typename K>
@@ -2130,12 +3327,20 @@ namespace std {
                     std::algorithms::sort_by(data(), data() + size(), key);
                 } end function sort_by
 
+                template <typename K>
+
+                requires std::traits::has_operator<std::traits::op::less, K>
+                function sort_by_descending(std::Transform<T, K>: key) -> void {
+                    std::algorithms::sort_by_descending(data(), data() + size(), key);
+                } end function sort_by_descending
+
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function stable_sort() -> void {
+                unsafe function stable_sort() -> void {
                     std::algorithms::stable_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function stable_sort
 
-                function stable_sort(std::Compare<T>: comp) -> void {
+                unsafe function stable_sort(std::Compare<T>: comp) -> void {
                     std::algorithms::stable_sort(data(), data() + size(), comp);
                 } end function stable_sort
 
@@ -2147,68 +3352,106 @@ namespace std {
                 } end function stable_sort_by
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function heap_sort() -> void {
+                unsafe function heap_sort() -> void {
                     std::algorithms::heap_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function heap_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function quick_sort() -> void {
+                unsafe function quick_sort() -> void {
                     std::algorithms::quick_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function quick_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function merge_sort() -> void {
+                unsafe function merge_sort() -> void {
                     std::algorithms::merge_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function merge_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function insertion_sort() -> void {
+                unsafe function insertion_sort() -> void {
                     std::algorithms::insertion_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function insertion_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function selection_sort() -> void {
+                unsafe function selection_sort() -> void {
                     std::algorithms::selection_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function selection_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function bubble_sort() -> void {
+                unsafe function bubble_sort() -> void {
                     std::algorithms::bubble_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function bubble_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function shell_sort() -> void {
+                unsafe function shell_sort() -> void {
                     std::algorithms::shell_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function shell_sort
 
                 requires std::traits::is_integer<T> || std::traits::is_char<T>
-                function counting_sort(bool: descending = false) -> void {
+                unsafe function counting_sort(bool: descending = false) -> void {
                     std::algorithms::counting_sort(data(), data() + size(), descending);
+                    remember_order(descending ? 2u : 1u);
                 } end function counting_sort
 
                 requires std::traits::is_integer<T> || std::traits::is_char<T>
-                function radix_sort() -> void {
+                unsafe function radix_sort() -> void {
                     std::algorithms::radix_sort(data(), data() + size());
+                    remember_order(1u);
                 } end function radix_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function partial_sort(unsigned long int: count) -> void {
+                unsafe function partial_sort(unsigned long int: count) -> void {
                     const unsigned long int: k = count < size() ? count : size();
                     std::algorithms::partial_sort(data(), data() + k, data() + size());
                 } end function partial_sort
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function nth_element(unsigned long int: index) -> void {
+                unsafe function nth_element(unsigned long int: index) -> void {
                     check(index);
                     std::algorithms::nth_element(data(), data() + index, data() + size());
                 } end function nth_element
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function is_sorted() const -> bool {
-                    return std::algorithms::is_sorted(data(), data() + size());
+                unsafe function is_sorted() const -> bool {
+                    if ((order_bits() & 1u) != 0u) then {
+                        return true;
+                    }
+                    const bool: sorted = std::algorithms::is_sorted(data(), data() + size());
+                    if (sorted) then {
+                        remember_order(order_bits() | 1u);
+                    }
+                    return sorted;
                 } end function is_sorted
 
-                function is_sorted(std::Compare<T>: comp) const -> bool {
+                requires std::traits::has_operator<std::traits::op::less, T>
+                unsafe function is_sorted_descending() const -> bool {
+                    if ((order_bits() & 2u) != 0u) then {
+                        return true;
+                    }
+                    const bool: sorted = std::algorithms::is_sorted_descending(data(), data() + size());
+                    if (sorted) then {
+                        remember_order(order_bits() | 2u);
+                    }
+                    return sorted;
+                } end function is_sorted_descending
+
+                function known_sorted() const -> bool {
+                    return (order_bits() & 1u) != 0u;
+                } end function known_sorted
+
+                function known_sorted_descending() const -> bool {
+                    return (order_bits() & 2u) != 0u;
+                } end function known_sorted_descending
+
+                function forget_sorted() -> void as "walnut_rt::coll::forget_order";
+
+                unsafe function is_sorted(std::Compare<T>: comp) const -> bool {
                     return std::algorithms::is_sorted(data(), data() + size(), comp);
                 } end function is_sorted
 
@@ -2219,57 +3462,61 @@ namespace std {
                     return out;
                 } end function sorted
 
-                function sorted(std::Compare<T>: comp) const -> SmallVector {
+                unsafe function sorted(std::Compare<T>: comp) const -> SmallVector {
                     SmallVector: out = *this;
                     std::algorithms::sort(out.data(), out.data() + out.size(), comp);
                     return out;
                 } end function sorted
 
-                function reversed() const -> SmallVector {
+                unsafe function reversed() const -> SmallVector {
                     SmallVector: out = *this;
                     std::algorithms::reverse(out.data(), out.data() + out.size());
                     return out;
                 } end function reversed
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function binary_search(const T&: value) const -> bool {
+                unsafe function binary_search(const T&: value) const -> bool {
                     return std::algorithms::binary_search(data(), data() + size(), value);
                 } end function binary_search
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function lower_bound(const T&: value) const -> unsigned long int {
-                    return std::algorithms::lower_bound(data(), data() + size(), value) - data();
+                unsafe function lower_bound(const T&: value) const -> unsigned long int {
+                    return static_cast<unsigned long int>(std::algorithms::lower_bound(data(), data() + size(), value) - data());
                 } end function lower_bound
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function upper_bound(const T&: value) const -> unsigned long int {
-                    return std::algorithms::upper_bound(data(), data() + size(), value) - data();
+                unsafe function upper_bound(const T&: value) const -> unsigned long int {
+                    return static_cast<unsigned long int>(std::algorithms::upper_bound(data(), data() + size(), value) - data());
                 } end function upper_bound
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function binary_find(const T&: value) const -> unsigned long int {
+                unsafe function binary_find(const T&: value) const -> unsigned long int {
                     const T*: it = std::algorithms::binary_find(data(), data() + size(), value);
                     return it == data() + size() ? std::npos : static_cast<unsigned long int>(it - data());
                 } end function binary_find
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function insert_sorted(const T&: value) -> unsigned long int {
+                    const bool: was_sorted = known_sorted();
                     const unsigned long int: at = upper_bound(value);
                     insert(at, value);
+                    if (was_sorted) then {
+                        remember_order(1u);
+                    }
                     return at;
                 } end function insert_sorted
 
-                function insert_sorted(const T&: value, std::Compare<T>: comp) -> unsigned long int {
-                    const unsigned long int: at = std::algorithms::upper_bound(data(), data() + size(), value, comp) - data();
+                unsafe function insert_sorted(const T&: value, std::Compare<T>: comp) -> unsigned long int {
+                    const unsigned long int: at = static_cast<unsigned long int>(std::algorithms::upper_bound(data(), data() + size(), value, comp) - data());
                     insert(at, value);
                     return at;
                 } end function insert_sorted
 
-                function find_if(std::Predicate<T>: pred) const -> unsigned long int {
+                unsafe function find_if(std::Predicate<T>: pred) const -> unsigned long int {
                     return std::algorithms::index_if(data(), data() + size(), pred);
                 } end function find_if
 
-                function find_last(const T&: value) const -> unsigned long int {
+                unsafe function find_last(const T&: value) const -> unsigned long int {
                     for (unsigned long int: i = size(); i > 0;) {
                         i--;
                         if (data()[i] == value) then {
@@ -2279,7 +3526,7 @@ namespace std {
                     return std::npos;
                 } end function find_last
 
-                function find_last_if(std::Predicate<T>: pred) const -> unsigned long int {
+                unsafe function find_last_if(std::Predicate<T>: pred) const -> unsigned long int {
                     for (unsigned long int: i = size(); i > 0;) {
                         i--;
                         if (pred(data()[i])) then {
@@ -2289,7 +3536,7 @@ namespace std {
                     return std::npos;
                 } end function find_last_if
 
-                function find_all(const T&: value) const -> Vector<unsigned long int> {
+                unsafe function find_all(const T&: value) const -> Vector<unsigned long int> {
                     Vector<unsigned long int>: out;
                     for (unsigned long int: i = 0; i < size(); i++) {
                         if (data()[i] == value) then {
@@ -2300,65 +3547,58 @@ namespace std {
                 } end function find_all
 
                 function count(const T&: value) const -> unsigned long int {
-                    return std::algorithms::count(data(), data() + size(), value);
+                    return detail::count_in(data(), size(), value);
                 } end function count
 
-                function count_if(std::Predicate<T>: pred) const -> unsigned long int {
+                unsafe function count_if(std::Predicate<T>: pred) const -> unsigned long int {
                     return std::algorithms::count_if(data(), data() + size(), pred);
                 } end function count_if
 
-                function contains_if(std::Predicate<T>: pred) const -> bool {
+                unsafe function contains_if(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::contains_if(data(), data() + size(), pred);
                 } end function contains_if
 
-                function all_of(std::Predicate<T>: pred) const -> bool {
+                unsafe function all_of(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::all_of(data(), data() + size(), pred);
                 } end function all_of
 
-                function any_of(std::Predicate<T>: pred) const -> bool {
+                unsafe function any_of(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::any_of(data(), data() + size(), pred);
                 } end function any_of
 
-                function none_of(std::Predicate<T>: pred) const -> bool {
+                unsafe function none_of(std::Predicate<T>: pred) const -> bool {
                     return std::algorithms::none_of(data(), data() + size(), pred);
                 } end function none_of
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function min_index() const -> unsigned long int {
-                    return empty() ? std::npos : static_cast<unsigned long int>(std::algorithms::min_element(data(), data() + size()) - data());
+                    return detail::min_index_in(data(), size());
                 } end function min_index
 
                 requires std::traits::has_operator<std::traits::op::less, T>
                 function max_index() const -> unsigned long int {
-                    return empty() ? std::npos : static_cast<unsigned long int>(std::algorithms::max_element(data(), data() + size()) - data());
+                    return detail::max_index_in(data(), size());
                 } end function max_index
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function min() const -> T {
+                unsafe function min() const -> T {
                     if (empty()) then {
                         throw detail::empty_error("min()");
                     }
-                    return *std::algorithms::min_element(data(), data() + size());
+                    return data()[detail::min_index_in(data(), size())];
                 } end function min
 
                 requires std::traits::has_operator<std::traits::op::less, T>
-                function max() const -> T {
+                unsafe function max() const -> T {
                     if (empty()) then {
                         throw detail::empty_error("max()");
                     }
-                    return *std::algorithms::max_element(data(), data() + size());
+                    return data()[detail::max_index_in(data(), size())];
                 } end function max
 
                 requires std::traits::has_operator<std::traits::op::add, T>
                 function sum() const -> T {
-                    if (empty()) then {
-                        return T();
-                    }
-                    T: total = data()[0];
-                    for (unsigned long int: i = 1; i < size(); i++) {
-                        total = total + data()[i];
-                    }
-                    return total;
+                    return detail::sum_in(data(), size());
                 } end function sum
 
                 template <typename U>
@@ -2366,15 +3606,15 @@ namespace std {
                     return std::algorithms::accumulate(data(), data() + size(), init, op);
                 } end function accumulate
 
-                function for_each(std::Action<T>: func) -> void {
+                unsafe function for_each(std::Action<T>: func) -> void {
                     std::algorithms::for_each(data(), data() + size(), func);
                 } end function for_each
 
-                function for_each_indexed(function(unsigned long int, T&) -> void: func) -> void {
+                unsafe function for_each_indexed(function(unsigned long int, T&) -> void: func) -> void {
                     std::algorithms::for_each_indexed(data(), data() + size(), func);
                 } end function for_each_indexed
 
-                function transform(std::Transform<T, T>: func) -> void {
+                unsafe function transform(std::Transform<T, T>: func) -> void {
                     std::algorithms::transform_in_place(data(), data() + size(), func);
                 } end function transform
 
@@ -2388,7 +3628,7 @@ namespace std {
                     return out;
                 } end function map
 
-                function filter(std::Predicate<T>: pred) const -> SmallVector {
+                unsafe function filter(std::Predicate<T>: pred) const -> SmallVector {
                     SmallVector: out;
                     for (unsigned long int: i = 0; i < size(); i++) {
                         if (pred(data()[i])) then {
@@ -2398,8 +3638,8 @@ namespace std {
                     return out;
                 } end function filter
 
-                function remove_if(std::Predicate<T>: pred) -> unsigned long int {
-                    const unsigned long int: kept = std::algorithms::remove_if(data(), data() + size(), pred) - data();
+                unsafe function remove_if(std::Predicate<T>: pred) -> unsigned long int {
+                    const unsigned long int: kept = static_cast<unsigned long int>(std::algorithms::remove_if(data(), data() + size(), pred) - data());
                     const unsigned long int: removed = size() - kept;
                     while (size() > kept) {
                         pop_back();
@@ -2415,7 +3655,7 @@ namespace std {
                     return erase(index);
                 } end function remove_at
 
-                function remove_unordered(unsigned long int: index) -> T {
+                unsafe function remove_unordered(unsigned long int: index) -> T {
                     check(index);
                     const unsigned long int: last_index = size() - 1;
                     if (index != last_index) then {
@@ -2442,7 +3682,7 @@ namespace std {
 
                 function remove_first_unordered(const T&: value) -> bool {
                     const unsigned long int: at = find(value);
-                    if (at == std::npos) then {
+                    if (at is undefined) then {
                         return false;
                     }
                     remove_unordered(at);
@@ -2453,7 +3693,7 @@ namespace std {
                     return remove_if_unordered([&value](const T&: x) -> bool { return x == value; });
                 } end function remove_all_unordered
 
-                function remove_if_unordered(std::Predicate<T>: drop) -> unsigned long int {
+                unsafe function remove_if_unordered(std::Predicate<T>: drop) -> unsigned long int {
                     unsigned long int: removed = 0;
                     unsigned long int: i = 0;
                     while (i < size()) {
@@ -2471,7 +3711,7 @@ namespace std {
                     return remove_if_unordered([&keep](const T&: x) -> bool { return !keep(x); });
                 } end function retain_if_unordered
 
-                function remove_range_unordered(unsigned long int: start, unsigned long int: stop) -> void {
+                unsafe function remove_range_unordered(unsigned long int: start, unsigned long int: stop) -> void {
                     if (start > size()) then {
                         throw detail::out_of_range(start, size());
                     }
@@ -2494,15 +3734,15 @@ namespace std {
 
                 function remove_first(const T&: value) -> bool {
                     const unsigned long int: at = find(value);
-                    if (at == std::npos) then {
+                    if (at is undefined) then {
                         return false;
                     }
                     erase(at);
                     return true;
                 } end function remove_first
 
-                function unique() -> unsigned long int {
-                    const unsigned long int: kept = std::algorithms::unique(data(), data() + size()) - data();
+                unsafe function unique() -> unsigned long int {
+                    const unsigned long int: kept = static_cast<unsigned long int>(std::algorithms::unique(data(), data() + size()) - data());
                     const unsigned long int: removed = size() - kept;
                     while (size() > kept) {
                         pop_back();
@@ -2510,7 +3750,7 @@ namespace std {
                     return removed;
                 } end function unique
 
-                function deduplicate() -> unsigned long int {
+                unsafe function deduplicate() -> unsigned long int {
                     unsigned long int: kept = 0;
                     for (unsigned long int: i = 0; i < size(); i++) {
                         bool: seen = false;
@@ -2540,37 +3780,37 @@ namespace std {
                     return out;
                 } end function distinct
 
-                function replace(const T&: old_value, const T&: new_value) -> unsigned long int {
+                unsafe function replace(const T&: old_value, const T&: new_value) -> unsigned long int {
                     return std::algorithms::replace(data(), data() + size(), old_value, new_value);
                 } end function replace
 
-                function replace_if(std::Predicate<T>: pred, const T&: new_value) -> unsigned long int {
+                unsafe function replace_if(std::Predicate<T>: pred, const T&: new_value) -> unsigned long int {
                     return std::algorithms::replace_if(data(), data() + size(), pred, new_value);
                 } end function replace_if
 
-                function rotate_left(unsigned long int: steps = 1) -> void {
+                unsafe function rotate_left(unsigned long int: steps = 1) -> void {
                     std::algorithms::rotate_left(data(), data() + size(), steps);
                 } end function rotate_left
 
-                function rotate_right(unsigned long int: steps = 1) -> void {
+                unsafe function rotate_right(unsigned long int: steps = 1) -> void {
                     std::algorithms::rotate_right(data(), data() + size(), steps);
                 } end function rotate_right
 
-                function shuffle() -> void {
+                unsafe function shuffle() -> void {
                     std::algorithms::shuffle(data(), data() + size());
                 } end function shuffle
 
-                function swap_items(unsigned long int: a, unsigned long int: b) -> void {
+                unsafe function swap_items(unsigned long int: a, unsigned long int: b) -> void {
                     check(a);
                     check(b);
                     std::algorithms::detail::swap_values(data()[a], data()[b]);
                 } end function swap_items
 
-                function partition(std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function partition(std::Predicate<T>: pred) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::partition(data(), data() + size(), pred) - data());
                 } end function partition
 
-                function stable_partition(std::Predicate<T>: pred) -> unsigned long int {
+                unsafe function stable_partition(std::Predicate<T>: pred) -> unsigned long int {
                     return static_cast<unsigned long int>(std::algorithms::stable_partition(data(), data() + size(), pred) - data());
                 } end function stable_partition
 
@@ -2600,7 +3840,7 @@ namespace std {
                     }
                 } end function append_n
 
-                function insert_unordered(unsigned long int: index, const T&: value) -> void {
+                unsafe function insert_unordered(unsigned long int: index, const T&: value) -> void {
                     if (index > size()) then {
                         throw detail::out_of_range(index, size());
                     }
@@ -2611,7 +3851,7 @@ namespace std {
                     }
                 } end function insert_unordered
 
-                function take(unsigned long int: count) const -> SmallVector {
+                unsafe function take(unsigned long int: count) const -> SmallVector {
                     SmallVector: out;
                     for (unsigned long int: i = 0; i < count && i < size(); i++) {
                         out.push_back(data()[i]);
@@ -2619,7 +3859,7 @@ namespace std {
                     return out;
                 } end function take
 
-                function skip(unsigned long int: count) const -> SmallVector {
+                unsafe function skip(unsigned long int: count) const -> SmallVector {
                     SmallVector: out;
                     for (unsigned long int: i = count; i < size(); i++) {
                         out.push_back(data()[i]);
@@ -2627,7 +3867,7 @@ namespace std {
                     return out;
                 } end function skip
 
-                function slice(unsigned long int: start, unsigned long int: stop) const -> SmallVector {
+                unsafe function slice(unsigned long int: start, unsigned long int: stop) const -> SmallVector {
                     SmallVector: out;
                     for (unsigned long int: i = start; i < stop && i < size(); i++) {
                         out.push_back(data()[i]);
@@ -2635,7 +3875,7 @@ namespace std {
                     return out;
                 } end function slice
 
-                function sliced(long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop) const -> SmallVector {
+                unsafe function sliced(long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop) const -> SmallVector {
                     if (step == 0) then {
                         throw std::errors::collection_error("a slice's step can't be 0");
                     }
@@ -2659,11 +3899,11 @@ namespace std {
                     return out;
                 } end function sliced
 
-                function starts_with(const SmallVector&: prefix) const -> bool {
+                unsafe function starts_with(const SmallVector&: prefix) const -> bool {
                     return std::algorithms::starts_with(data(), data() + size(), prefix.data(), prefix.data() + prefix.size());
                 } end function starts_with
 
-                function ends_with(const SmallVector&: suffix) const -> bool {
+                unsafe function ends_with(const SmallVector&: suffix) const -> bool {
                     return std::algorithms::ends_with(data(), data() + size(), suffix.data(), suffix.data() + suffix.size());
                 } end function ends_with
 
@@ -2683,6 +3923,10 @@ namespace std {
                     return WhereQuery<SmallVector, T>::matching(*this, [](const T&: x) -> bool { return true; });
                 } end function all
 
+                WALNUT_FIZMO_ARRAY_METHODS(SmallVector)
+
+                WALNUT_PARALLEL_METHODS(SmallVector)
+
                 function swap(SmallVector&: other) noexcept -> void;
 
                 operator(==) function(const SmallVector&: other) const -> bool {
@@ -2694,6 +3938,7 @@ namespace std {
                 }
             } end class SmallVector
         } end extern
+        } end safe
 
 
         template <typename T>
@@ -3040,7 +4285,13 @@ namespace std {
 
             requires std::traits::has_operator<std::traits::op::less, T>
             function sort(self&) -> void {
-                self.sort([](const T&: a, const T&: b) -> bool { return a < b; });
+                Vector<T>: items = self.to_vector();
+                std::algorithms::sort(items.data(), items.data() + items.size());
+                unsigned long int: i = 0;
+                for (T&: x in *this) {
+                    x = std::move(items[i]);
+                    i += 1;
+                }
             } end function sort
 
             function stable_sort(self&, std::Compare<T>: comp) -> void {
@@ -3055,7 +4306,13 @@ namespace std {
 
             requires std::traits::has_operator<std::traits::op::less, T>
             function stable_sort(self&) -> void {
-                self.stable_sort([](const T&: a, const T&: b) -> bool { return a < b; });
+                Vector<T>: items = self.to_vector();
+                std::algorithms::stable_sort(items.data(), items.data() + items.size());
+                unsigned long int: i = 0;
+                for (T&: x in *this) {
+                    x = std::move(items[i]);
+                    i += 1;
+                }
             } end function stable_sort
 
             requires std::traits::has_operator<std::traits::op::less, T>
@@ -3407,7 +4664,13 @@ namespace std {
 
             requires std::traits::has_operator<std::traits::op::less, T>
             function sort(self&) -> void {
-                self.sort([](const T&: a, const T&: b) -> bool { return a < b; });
+                Vector<T>: items = self.to_vector();
+                std::algorithms::sort(items.data(), items.data() + items.size());
+                unsigned long int: i = 0;
+                for (T&: x in *this) {
+                    x = std::move(items[i]);
+                    i += 1;
+                }
             } end function sort
 
             function stable_sort(self&, std::Compare<T>: comp) -> void {
@@ -3422,7 +4685,13 @@ namespace std {
 
             requires std::traits::has_operator<std::traits::op::less, T>
             function stable_sort(self&) -> void {
-                self.stable_sort([](const T&: a, const T&: b) -> bool { return a < b; });
+                Vector<T>: items = self.to_vector();
+                std::algorithms::stable_sort(items.data(), items.data() + items.size());
+                unsigned long int: i = 0;
+                for (T&: x in *this) {
+                    x = std::move(items[i]);
+                    i += 1;
+                }
             } end function stable_sort
 
             requires std::traits::has_operator<std::traits::op::less, T>
@@ -5640,12 +6909,22 @@ namespace std {
 
             requires std::traits::has_operator<std::traits::op::less, E>
             function sort(self&) -> WhereQuery& {
-                return self.sort([](const E&: a, const E&: b) -> bool { return a < b; });
+                Vector<E>: picked = self.to_vector();
+                std::algorithms::sort(picked.begin(), picked.end());
+                for (unsigned long int: k = 0; k < self.m_indices.size(); k++) {
+                    (*self.m_items)[self.m_indices[k]] = picked[k];
+                }
+                return *this;
             } end function sort
 
             requires std::traits::has_operator<std::traits::op::less, E>
             function sort_descending(self&) -> WhereQuery& {
-                return self.sort([](const E&: a, const E&: b) -> bool { return b < a; });
+                Vector<E>: picked = self.to_vector();
+                std::algorithms::sort_descending(picked.begin(), picked.end());
+                for (unsigned long int: k = 0; k < self.m_indices.size(); k++) {
+                    (*self.m_items)[self.m_indices[k]] = picked[k];
+                }
+                return *this;
             } end function sort_descending
 
             function stable_sort(self&, std::Compare<E>: comp) -> WhereQuery& {
@@ -5659,15 +6938,37 @@ namespace std {
 
             requires std::traits::has_operator<std::traits::op::less, E>
             function stable_sort(self&) -> WhereQuery& {
-                return self.stable_sort([](const E&: a, const E&: b) -> bool { return a < b; });
+                Vector<E>: picked = self.to_vector();
+                std::algorithms::stable_sort(picked.begin(), picked.end());
+                for (unsigned long int: k = 0; k < self.m_indices.size(); k++) {
+                    (*self.m_items)[self.m_indices[k]] = picked[k];
+                }
+                return *this;
             } end function stable_sort
 
             template <typename K>
 
             requires std::traits::has_operator<std::traits::op::less, K>
             function sort_by(self&, std::Transform<E, K>: key) -> WhereQuery& {
-                return self.sort([&key](const E&: a, const E&: b) -> bool { return key(a) < key(b); });
+                Vector<E>: picked = self.to_vector();
+                std::algorithms::sort_by(picked.begin(), picked.end(), key);
+                for (unsigned long int: k = 0; k < self.m_indices.size(); k++) {
+                    (*self.m_items)[self.m_indices[k]] = picked[k];
+                }
+                return *this;
             } end function sort_by
+
+            template <typename K>
+
+            requires std::traits::has_operator<std::traits::op::less, K>
+            function sort_by_descending(self&, std::Transform<E, K>: key) -> WhereQuery& {
+                Vector<E>: picked = self.to_vector();
+                std::algorithms::sort_by_descending(picked.begin(), picked.end(), key);
+                for (unsigned long int: k = 0; k < self.m_indices.size(); k++) {
+                    (*self.m_items)[self.m_indices[k]] = picked[k];
+                }
+                return *this;
+            } end function sort_by_descending
 
             function reverse(self&) -> WhereQuery& {
                 Vector<E>: picked = self.to_vector();

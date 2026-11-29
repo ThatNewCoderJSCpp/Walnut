@@ -569,8 +569,29 @@ nodes::ASTNode* Parser::parse_record_declaration(const modifiers::RawModifiers& 
         pending_requires = nullptr;
     };
 
+    std::size_t unsafe_member_at = static_cast<std::size_t>(-1);
+    auto attach_unsafe = [&]() {
+        if (unsafe_member_at == static_cast<std::size_t>(-1) || decl->m_members.size() <= unsafe_member_at) return;
+        for (std::size_t i = unsafe_member_at; i < decl->m_members.size(); ++i) {
+            if (decl->m_members[i].node) decl->m_members[i].node->safety = nodes::SafetyUnsafe;
+        }
+        unsafe_member_at = static_cast<std::size_t>(-1);
+    };
+
     while (current_token().kind() != tokenizing::Token::Kind::RightCurly && current_token().kind() != tokenizing::Token::Kind::End) {
         attach_requires();
+        attach_unsafe();
+
+        if (current_token().kind() == tokenizing::Token::Kind::Identifier && current_token().lexeme() == "unsafe"
+            && lookahead().is_one_of(
+                tokenizing::Token::Kind::FunctionKeyword, tokenizing::Token::Kind::OperatorKeyword, tokenizing::Token::Kind::ConstructorKeyword,
+                tokenizing::Token::Kind::DestructorKeyword, tokenizing::Token::Kind::TemplateKeyword, tokenizing::Token::Kind::StaticKeyword,
+                tokenizing::Token::Kind::VirtualKeyword, tokenizing::Token::Kind::InlineKeyword, tokenizing::Token::Kind::ConstexprKeyword,
+                tokenizing::Token::Kind::FriendKeyword)) {
+            advance();
+            unsafe_member_at = decl->m_members.size();
+            continue;
+        }
 
         if (current_token().kind() == tokenizing::Token::Kind::RequiresKeyword && !pending_requires) {
             pending_requires_token = current_token();
@@ -628,8 +649,8 @@ nodes::ASTNode* Parser::parse_record_declaration(const modifiers::RawModifiers& 
                 m_member_template = false;
                 auto* t = nodes::node_cast<nodes::TemplateDeclaration>(member);
                 auto* f = t ? nodes::node_cast<nodes::FunctionDeclaration>(t->m_declaration) : nullptr;
-                if (!f || !f->has_body() || !f->native_name.empty()) {
-                    throw ParserError::invalid_declaration(reporter, member_start, "A C++ class in an extern block can only have template methods written in Walnut, with a body, as in 'template <typename F> function each(F: f) -> void { ... }'");
+                if (!f || f->has_body() == !f->native_name.empty()) {
+                    throw ParserError::invalid_declaration(reporter, member_start, "A template method of a C++ class in an extern block is either written in Walnut, with a body, as in 'template <typename F> function each(F: f) -> void { ... }', or bound to C++ with 'as' and no body, as in 'template <typename... Ts> function emplace_back(self&, Ts&&...: args) -> T& as \"emplace_back\";'");
                 }
                 decl->add_member(access, member);
                 continue;
@@ -682,6 +703,7 @@ nodes::ASTNode* Parser::parse_record_declaration(const modifiers::RawModifiers& 
     }
 
     attach_requires();
+    attach_unsafe();
     if (pending_requires) throw ParserError::invalid_declaration(reporter, pending_requires_token, "This 'requires' clause has no method after it");
 
     if (!match(tokenizing::Token::Kind::RightCurly)) {

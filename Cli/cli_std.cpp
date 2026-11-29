@@ -209,10 +209,11 @@ bool build_std_objects(const Options& o, std::vector<fs::path>& objects, const f
     fs::create_directories(set.root / "std", ec);
     set.tmp = make_temp_dir();
     std::string id = compiler_query(o, "--version");
+    const std::string budget = inline_budget_flags(o, id);
     id = id.substr(0, id.find('\n'));
     set.clang = id.find("clang") != std::string::npos;
     set.id = object_set_id(o, id);
-    set.flags = compile_flags(o);
+    set.flags = compile_flags(o) + budget;
     std::vector<CompileJob> jobs;
     std::vector<PendingUnit> pending;
     if (!prepare_std_units(o, set, jobs, pending)) { discard_std_units(pending); return false; }

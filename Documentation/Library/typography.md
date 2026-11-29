@@ -19,7 +19,7 @@ using std::typography::TextStyle;
 using std::typography::FontWeight;
 
 function main() -> int {
-    TextStyle: title = TextStyle::make(32.0, std::colors::navy);
+    TextStyle: title = TextStyle::make(32.0, std::colors::predefined::navy);
     title.set_font("Georgia");
     title.set_weight(FontWeight::bold);
     title.set_underline();

@@ -1421,6 +1421,9 @@ Here `sum` is `23`, `k` ends at `0`, and `count` is `2`.
 - `for (var: c in v)` loops over a `var` holding a string, giving each character as a `var`. If the `var` holds anything else, the program stops with a runtime error.
 - `for (T: x in {1, 2, 3})` loops over a brace list. With `auto`, the elements must share a common type.
 - `for (auto: [a, b] in pairs)` unpacks each element as it goes.
+- When the loop variable is a copy or a `const` reference (`for (T: x in items)`, `for (const T&: x in items)`, `for (auto: [a, b] in pairs)`), the loop reads the container through `const`, so it uses `const` versions of `begin()` and `end()` when the class has them. That keeps the container's [known order](Documentation/Library/collections.md#known-order). A loop whose variable is a non-`const` reference uses the non-`const` versions.
+- A counting loop such as `for (unsigned long int: i = 0; i < n; i++)` whose body never changes `i` (no assignment, `++`, `&i`, non-`const` reference to it, or lambda capturing everything by reference) steps `i` without the overflow and special-value checks a general `++` makes, since `i < n` already proves the next value fits. Nothing changes in what the loop does.
+- When that loop is `for (unsigned long int: i = 0; i < c.size(); i++)` over a `Vector`, `DynamicArray` or `SmallVector` of numbers, characters, `bool`, enums, pointers or `string`, and the body makes no calls and only uses `c` as `c[...]`, then `c[i]` skips its bounds check (the condition just made it) and the size is read straight from the container. With any call in the body, `c[i]` stays checked, because the call could shrink `c`.
 
 **Loop bodies.** `while`, `do ... while` and `for` can take a single statement instead of a block.
 
@@ -4232,6 +4235,7 @@ Here `a.count()` is `5`, `b.count()` is `12`, `smaller` is `true`, `shown` is `"
 - A method can also have a Walnut body, like `add_twice` above, to add methods the C++ class doesn't have or to check arguments first. A Walnut body can call the other methods, but can't reach the C++ fields.
 - A class with no constructors can be created without arguments. A C++ class can't declare fields, a destructor (the C++ destructor runs on its own), virtual methods or base classes.
 - Only the methods a program calls are generated, so a template can declare methods that only compile for some types, the same as in C++.
+- A method can be a template of its own. With a Walnut body it needs no `as`; without a body it must have one, and the call goes to that C++ name with the arguments forwarded as they came, so a pack keeps its references and moves: `template <typename... Ts> function emplace_back(Ts&&...: args) -> T& as "ns::emplace_back";` calls `ns::emplace_back(object, std::forward<Ts>(args)...)`. Each set of argument types the program uses becomes one C++ method.
 
 **Templates.** A class template becomes a C++ class template with the same arguments: `List<string>` below is `std::vector<std::string>`, and an `int` template parameter passes an integer, as in `SmallVector<T, 8>`.
 
@@ -4417,18 +4421,81 @@ This prints `42`.
 
 `safe` is only special in these places, so it can still be used as a name elsewhere. Lambdas and nested functions follow the code around them.
 
-Code that isn't marked `safe` can already do anything, so there is no `unsafe` keyword. When safe code needs something the rules don't allow, that part goes in a function that isn't marked `safe`, and the safe code calls it.
+Code that isn't marked `safe` can already do anything. When safe code needs something the rules don't allow, mark just that part `unsafe`:
+
+| Written | What it does |
+|---|---|
+| `unsafe function f() -> int { ... }` | One function inside a safe region isn't checked |
+| `unsafe function`, `unsafe operator(...)`, `unsafe constructor`, `unsafe destructor`, `unsafe template <...>` in a class | One member of a safe class isn't checked, including when its body is written outside the class |
+| `unsafe { ... }` inside a function | The statements in the block aren't checked |
+| `unsafe { ... } end unsafe` | Every declaration inside isn't checked, at file or namespace level |
+
+Everything else in the region is still checked, so the code you have to trust stays small and easy to find. `unsafe` has no effect outside safe code, since nothing there is checked anyway; the compiler warns about it there and carries on. A `safe` block inside `unsafe` code is checked again. Like `safe`, `unsafe` is only special in these places, so it can still be used as a name.
+
+```walnut
+import module.io
+
+safe class Buffer {
+    int*: items = nullptr;
+    int: count = 0;
+
+public:
+    constructor(int: n) : items = new int[n], count = n { }
+
+    destructor() {
+        delete[] self.items;
+    }
+
+    unsafe function at(const self&, int: i) -> int& {
+        return self.items[i];
+    } end function at
+
+    function first(const self&) -> int {
+        return self.at(0);
+    } end function first
+} end class Buffer
+
+function main() -> int {
+    Buffer: b(3);
+    b.at(0) = 4;
+    std::io::println(b.first());
+    return 0;
+} end function main
+```
+
+This prints `4`. Indexing `self.items` is only allowed because `at` is `unsafe`; everything else in `Buffer`, including the `new[]` and `delete[]`, is still checked.
+
+**Functions that hand over memory: `owned`.** A pointer returned from a call normally can't be deleted in safe code, because the compiler can't tell whether it's the caller's to free. Writing `owned` before the pointer type says it is:
+
+```walnut
+safe function make_ints(int: n) -> owned[] int* {
+    return new int[n];
+} end function make_ints
+
+safe function main() -> int {
+    int*: p = make_ints(3);
+    delete[] p;
+    return 0;
+} end function main
+```
+
+- `-> owned T*` hands over memory from `new`, and `-> owned[] T*` memory from `new[]`.
+- In safe code, the result of an `owned` call counts as memory from `new` made right there: it has to be deleted (with the matching `delete` or `delete[]`), returned, moved, or stored, exactly once, and throwing the result away is an error.
+- A safe `owned` function is checked too: every `return` has to give memory from `new` (or `new[]`), a local pointer that holds it, the result of another `owned` call of the same kind, or `nullptr`. A function that hands over memory some other way, such as from a field, is marked `unsafe`, and `owned` is then a promise the compiler trusts.
+- `owned` only changes what the compiler checks; the function and its result are the same as without it. C++ bindings can use it too, as in `function release() -> owned[] T*;`.
+
+In the standard library, `release()` on `DynamicArray`, `SmallVector`, `UniquePtr` and `UniqueArray` returns `owned` memory, so safe code can take it and free it.
 
 **The rules.** Breaking one is a compile error that says what to do instead.
 
 - **Methods name their object.** Every method that isn't `static` takes a [receiver](#receivers), conversion operators included (`operator(bool) function(const self&)`), and fields and methods are reached through `self` or `this->`, in constructors too. In a class template this is checked where the template is written, so a method that is missing its receiver is reported even if no program uses it yet.
-- **Raw pointers only where the compiler can follow them.** `*p` and `p->x` work when `p` is a local pointer variable that holds memory from `new` made in the same function and not deleted yet, or the address of a local variable that still exists. On any other pointer (a parameter, a global, a field, the result of a call) they are errors, and so are `p[i]`, pointer arithmetic, and `++`/`--` on a pointer. `this->x` and `self` are fine, and so are references, `std::memory::UniquePtr` and `SharedPtr` (`make_unique`, `make_shared`), `std::optional::Optional`, and the containers in `std::collections`. Taking an address with `&x` is allowed, and the pointer can be passed on.
+- **Raw pointers only where the compiler can follow them.** `*p` and `p->x` work when `p` is a local pointer variable that holds memory from `new` made in the same function and not deleted yet, or the address of a local variable that still exists. On any other pointer (a parameter, a global, a field, the result of a call) they are errors (except inside `unsafe` code), and so are `p[i]`, pointer arithmetic, and `++`/`--` on a pointer. `this->x` and `self` are fine, and so are references, `std::memory::UniquePtr` and `SharedPtr` (`make_unique`, `make_shared`), `std::optional::Optional`, and the containers in `std::collections`. Taking an address with `&x` is allowed, and the pointer can be passed on.
 - **`new` and `delete` are tracked.** Memory from `new` has to end up in exactly one place on every path through the function: deleted once, returned, moved away with `std::move`, or stored in a field or container (`self.p = q;`, `list.push_back(q)`). Passing the pointer to a function only lends it, so the memory still has to be deleted afterwards. These are errors:
   - memory from `new` that is never deleted, or deleted on only some paths (`if (c) then { delete p; }`)
   - deleting twice, including through a copy (`int*: q = p; delete q; delete p;`), and deleting on some paths before deleting again
   - using a pointer after its memory was deleted, even just to read or pass the pointer, until it's given a new value
   - `delete` on memory made with `new[]`, or `delete[]` on memory made with `new`
-  - `delete` on a pointer the compiler didn't see come from `new` (a parameter, the result of a call, `&x`); deleting a pointer that is `nullptr` on some paths is fine
+  - `delete` on a pointer the compiler didn't see come from `new` (a parameter, the result of a call that isn't [`owned`](#safe-code), `&x`); deleting a pointer that is `nullptr` on some paths is fine
   - `new` outside a function, such as a global `int*: p = new int(1);` (a field's default value is fine)
 
   Fields can be deleted too, as in a destructor's `delete this->p;`. Within one function, deleting the same field twice, or using it after deleting it, is an error until it's given a new value (`self.p = nullptr;`).
@@ -4520,11 +4587,11 @@ The parts that can't be safe, because they are built directly on raw pointers, a
 | Module | Left outside the safe regions |
 |---|---|
 | `algorithms` | The algorithms that step through an iterator range themselves with `++`, `[]` or pointer arithmetic (`find`, `copy`, `fill`, `transform`, `merge`, the heap functions, the searches and so on), since the iterators are usually raw pointers. The ones that only call other algorithms, and the versions that take a whole container, are safe |
-| `collections` | `Vector`, `DynamicArray`, `SmallVector`, `Span`, `LinkedList`, `Deque`, `UnorderedMap`, `Map`, `Set`, `OrderedMap`, `DefaultMap`, `Cache`, `Trie`, `TrieMap` and `WhereQuery`, which keep raw pointers to their storage or hand them out (`find` returns a pointer), and the tree and hashing helpers under them. `Stack`, `Queue`, `PriorityQueue`, `UnorderedSet`, `OrderedSet`, `Counter` and the rest are safe |
+| `collections` | `Span`, `LinkedList`, `Deque`, `UnorderedMap`, `Map`, `Set`, `OrderedMap`, `DefaultMap`, `Cache`, `Trie`, `TrieMap` and `WhereQuery`, which keep raw pointers to their storage or hand them out (`find` returns a pointer), and the tree and hashing helpers under them. `Vector`, `DynamicArray` and `SmallVector` are in safe regions, with only the methods that index or step through their storage pointer marked `unsafe` (element access, the sorts and searches, and the methods that loop over `data()`). `Stack`, `Queue`, `PriorityQueue`, `UnorderedSet`, `OrderedSet`, `Counter` and the rest are safe |
 | `io` | `ios_base`, `ios`, `ostream`, `istream`, `iostream`, `spanbuf` and `syncbuf`, which hold a pointer to their buffer |
 | `iterators` | The pointer, index, linked-node, tree and sparse-slot iterators, and the buffer `zip` uses |
 | `linalg` | One helper that gives the end pointer of a fixed-size vector |
-| `memory` | `UniquePtr`, `SharedPtr`, `WeakPtr`, `EnableSharedFromThis` and their reference counting |
+| `memory` | `UniquePtr`, `UniqueArray`, `SharedPtr`, `SharedArray`, `WeakPtr`, `EnableSharedFromThis` and their reference counting. `make_unique_array`, `make_shared_array`, `unique_array_from` and `shared_array_from` are safe |
 | `optional` | The `?.` and `?` helpers for raw pointers and pointer-like objects |
 | `threading` | The spin lock guard |
 
@@ -4556,7 +4623,10 @@ The files can be `.wal` files, C and C++ source files (`.c`, `.cpp`, `.cc`, `.cx
 | Option | Meaning |
 |---|---|
 | `-o <path>` | Output path; with `build` on Windows, `.exe` is added when the path has no extension |
-| `-O0`, `-O1`, `-O2`, `-O3`, `-Os` | Optimization (default `-O2`) |
+| `-O0`, `-O1`, `-O2`, `-O3`, `-Os` | Optimization (default `-O2`). With GCC, every level except `-O0` also gets `--param inline-unit-growth=150`: the generated C++ is made of many small functions, and GCC's default limit stops inlining them partway through a large file, which can make loops and container calls two to three times slower. Clang doesn't have this limit, so it gets no extra flag |
+| `--lto` | Optimizes the whole program at link time (`-flto`), so small functions from one part of the program can be inlined into another. Builds take longer; programs that call many small methods across modules run faster |
+| `--native` | Compiles for the CPU of the computer doing the build (`-march=native`), so SIMD searches and sorts use every instruction it has. The program may not start on an older CPU |
+| `--release` | `-O2` with `--lto`. That's usually faster than `-O3`: on the container benchmarks, `-O3` made loops over Walnut integers three to six times slower than `-O2` with GCC 13 |
 | `-I <dir>` | Folder for `#include` |
 | `-D <name>[=value]` | Defines a macro |
 | `-M <dir>`, `--module-dir <dir>` | Folder searched by `import module.<name>` |

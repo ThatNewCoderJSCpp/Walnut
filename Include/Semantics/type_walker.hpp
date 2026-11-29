@@ -398,6 +398,7 @@ private:
     void check_template_receivers(nodes::ASTNode* decl);
     static void mark_safe_subtree(nodes::ASTNode* n);
     static void mark_safe_subtree(nodes::ASTNode* n, std::uint8_t level);
+    static void promote_unsafe_subtree(nodes::ASTNode* n);
     static bool is_lazy_field(const Symbol* s);
     std::string lazy_write_problem(nodes::ASTNode* target);
     bool lazy_blocked(const Symbol* s, bool object_const);
@@ -405,6 +406,8 @@ private:
     Type* add_const(Type* t);
 
     static bool is_const_method(const Symbol* fn);
+    bool iterates_read_only(nodes::ForEachStatement* s);
+    bool has_const_overload(Scope* members, std::string_view name);
 
     bool is_member_function(const Symbol* fn) const;
     nodes::VariableDeclaration* pack_field_group(nodes::ASTNode* e);

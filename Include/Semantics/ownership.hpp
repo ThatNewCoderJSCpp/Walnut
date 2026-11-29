@@ -102,6 +102,8 @@ private:
     std::vector<Jump> m_jumps;
     bool             m_returns_ref = false;
     bool             m_returns_ptr = false;
+    bool             m_returns_owned = false;
+    bool             m_owned_array = false;
     bool             m_gave_up = false;
     bool             m_every_function = true;
     bool             m_here_safe = false;
@@ -172,6 +174,9 @@ private:
     static Flow join(const std::vector<Flow>& flows);
 
     void error(std::uint32_t line, std::string message);
+    static const nodes::FunctionDeclaration* owned_callee(const nodes::ASTNode* e);
+    static std::string callee_text(const nodes::FunctionDeclaration* f);
+    void check_owned_return(nodes::ReturnStatement* r);
     void warn(std::uint32_t line, std::string message);
     void error(std::uint32_t line, std::string message, bool safe_cause);
     void warn(std::uint32_t line, std::string message, bool safe_cause);

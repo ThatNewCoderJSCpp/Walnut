@@ -2050,6 +2050,21 @@ bool TypeWalker::is_async_function(const Symbol* fn) {
     return false;
 }
 
+bool TypeWalker::iterates_read_only(nodes::ForEachStatement* s) {
+    const bool loop_const = s->m_modifiers.has(modifiers::RawModifiers::Const) || s->m_element_type.modifiers.has(modifiers::RawModifiers::Const);
+    if (s->is_structured_binding()) return !s->binding_by_ref || loop_const;
+    Type* declared = m_types.canonicalize(s->m_element_type);
+    if (!declared || declared->is_error()) return false;
+    return !declared->is_reference() || loop_const;
+}
+
+bool TypeWalker::has_const_overload(Scope* members, std::string_view name) {
+    for (Symbol* f = members ? members->find_member(name) : nullptr; f; f = f->next_overload) {
+        if (is_member_function(f) && is_const_method(f)) return true;
+    }
+    return false;
+}
+
 Type* TypeWalker::record_iteration(nodes::ForEachStatement* s, Type* container) {
     if (!m_inst) return nullptr;
     Type* c = container;
@@ -2061,7 +2076,9 @@ Type* TypeWalker::record_iteration(nodes::ForEachStatement* s, Type* container) 
     static long long counter = 0;
     const std::string id = std::to_string(counter++);
     const std::uint32_t line = s->line;
-    s->range_sym = synthetic_symbol("walnut_range_" + id, m_types.reference(c, is_lvalue(s->m_container) ? RefQual::LValue : RefQual::RValue), s);
+    Type* view = c;
+    if (!c->cv().is_const && iterates_read_only(s) && has_const_overload(ms, "begin") && has_const_overload(ms, "end")) view = add_const(c);
+    s->range_sym = synthetic_symbol("walnut_range_" + id, m_types.reference(view, is_lvalue(s->m_container) ? RefQual::LValue : RefQual::RValue), s);
 
     auto member_call = [&](std::string_view name) -> nodes::ASTNode* {
         auto* m = make_in<nodes::MemberAccessExpression>(m_inst->arena(), ident_for(s->range_sym, line), name, nodes::MemberAccessExpression::Op::Dot, line);
@@ -2094,6 +2111,7 @@ Type* TypeWalker::record_iteration(nodes::ForEachStatement* s, Type* container) 
     walk_expr(s->iter_get);
     Type* el = type_of(s->iter_get);
     if (el && el->is_reference()) el = static_cast<ReferenceType*>(el)->referent();
+    if (el && view != c) el = m_types.strip_cv(el);
     return el ? el : m_types.error_();
 }
 

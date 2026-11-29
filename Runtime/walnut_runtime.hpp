@@ -33,6 +33,14 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
+
+#if defined(__GNUC__) || defined(__clang__)
+#define WALNUT_LIKELY(x) __builtin_expect(!!(x), 1)
+#define WALNUT_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#else
+#define WALNUT_LIKELY(x) (x)
+#define WALNUT_UNLIKELY(x) (x)
+#endif
 #include <vector>
 
 #if defined(__cpp_impl_coroutine) && __cpp_impl_coroutine >= 201902L
@@ -42,10 +50,13 @@
 
 #if defined(__GNUC__) || defined(__clang__)
 #define WALNUT_FORCE_INLINE [[gnu::always_inline]] inline
+#define WALNUT_COLD [[gnu::noinline, gnu::cold]] inline
 #elif defined(_MSC_VER)
 #define WALNUT_FORCE_INLINE __forceinline
+#define WALNUT_COLD __declspec(noinline) inline
 #else
 #define WALNUT_FORCE_INLINE inline
+#define WALNUT_COLD inline
 #endif
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -118,6 +129,23 @@ private:
 } // namespace walnut_rt
 
 #include "walnut_safety.hpp"
+
+namespace walnut_rt {
+
+namespace read_only_detail {
+
+template <typename T>
+inline auto pick(T& x, int) -> decltype(std::as_const(x).begin(), std::as_const(x).end(), std::as_const(x)) { return std::as_const(x); }
+
+template <typename T>
+inline T& pick(T& x, long) { return x; }
+
+}  // namespace read_only_detail
+
+template <typename T>
+inline decltype(auto) read_only(T& x) { return read_only_detail::pick(x, 0); }
+
+}  // namespace walnut_rt
 
 namespace walnut_rt {
 
@@ -992,14 +1020,14 @@ inline bool truthy(const T& v) {
 }
 
 template <typename T>
-inline T special_add(const T& a, const T& b) {
+inline T special_add(T a, T b) {
     if (a.is_unordered() || b.is_unordered()) return T::from_kind(unordered_of(a.kind(), b.kind()));
     if (a.is_infinite() && b.is_infinite()) return a.kind() == b.kind() ? a : T::indeterminate();
     return a.is_infinite() ? a : b;
 }
 
 template <typename T>
-inline T special_sub(const T& a, const T& b) {
+inline T special_sub(T a, T b) {
     if (a.is_unordered() || b.is_unordered()) return T::from_kind(unordered_of(a.kind(), b.kind()));
     if (a.is_infinite() && b.is_infinite()) return a.kind() == b.kind() ? T::indeterminate() : a;
     if (a.is_infinite()) return a;
@@ -1007,14 +1035,14 @@ inline T special_sub(const T& a, const T& b) {
 }
 
 template <typename T>
-inline T special_mul(const T& a, const T& b) {
+inline T special_mul(T a, T b) {
     if (a.is_unordered() || b.is_unordered()) return T::from_kind(unordered_of(a.kind(), b.kind()));
     if (a.is_zero() || b.is_zero()) return T::indeterminate();
     return T::infinity(a.is_negative() != b.is_negative());
 }
 
 template <typename T>
-inline T special_div(const T& a, const T& b) {
+inline T special_div(T a, T b) {
     if (a.is_unordered() || b.is_unordered()) return T::from_kind(unordered_of(a.kind(), b.kind()));
     if (b.is_zero()) return a.is_zero() ? T::indeterminate() : T::undefined();
     if (a.is_infinite() && b.is_infinite()) return T::indeterminate();
@@ -1098,7 +1126,7 @@ inline bool mag_mul_overflow(const mp::umag<B>& a, const mp::umag<B>& b, mp::uma
 }
 
 template <typename T>
-inline int_outcome<T> int_add_parts(const T& a, const T& b, bool negate_b = false) noexcept {
+WALNUT_FORCE_INLINE int_outcome<T> int_add_parts(const T& a, const T& b, bool negate_b = false) noexcept {
     int_outcome<T> o;
     const auto& ma = a.magnitude();
     const auto& mb = b.magnitude();
@@ -1163,8 +1191,7 @@ template <typename T>
 }
 
 template <typename T, overflow_mode M = default_overflow_mode>
-inline T int_finish(const int_outcome<T>& o, const char* op) {
-    if (o.over == int_overflow::none) return T::from_magnitude(o.mag, o.neg);
+inline T int_overflowed(const int_outcome<T>& o, const char* op) {
     if constexpr (M == overflow_mode::to_infinity) {
         (void)op;
         if (o.over == int_overflow::below) return T();
@@ -1172,6 +1199,12 @@ inline T int_finish(const int_outcome<T>& o, const char* op) {
     } else {
         fail_int_overflow<T>(o.over, op, M == overflow_mode::fail_safe);
     }
+}
+
+template <typename T, overflow_mode M = default_overflow_mode>
+WALNUT_FORCE_INLINE T int_finish(const int_outcome<T>& o, const char* op) {
+    if (WALNUT_LIKELY(o.over == int_overflow::none)) return T::from_magnitude(o.mag, o.neg);
+    return int_overflowed<T, M>(o, op);
 }
 
 template <typename T, overflow_mode M = default_overflow_mode>
@@ -1202,15 +1235,26 @@ inline T int_pow(const T& a, const T& b) {
 template <typename T>
 inline T hw_wrap(unsigned long long v) { return static_cast<T>(static_cast<std::make_unsigned_t<T>>(v)); }
 
-template <typename T> inline T op_add(const T& a, const T& b) {
+template <typename T, overflow_mode M>
+[[gnu::noinline]] inline T int_add_wide(const T& a, const T& b, bool negate_b) {
+    return int_finish<T, M>(int_add_parts(a, b, negate_b), negate_b ? "-" : "+");
+}
+
+template <typename T, overflow_mode M = default_overflow_mode>
+WALNUT_FORCE_INLINE T int_add_any(const T& a, const T& b, bool negate_b) {
+    if constexpr (int_info<T>::bits <= 128) return int_finish<T, M>(int_add_parts(a, b, negate_b), negate_b ? "-" : "+");
+    else return int_add_wide<T, M>(a, b, negate_b);
+}
+
+template <typename T> WALNUT_FORCE_INLINE T op_add(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) return hw_wrap<T>(static_cast<unsigned long long>(a) + static_cast<unsigned long long>(b));
-    else if constexpr (is_int_v<T>) { if (a.is_special() || b.is_special()) return special_add(a, b); return int_finish<T>(int_add_parts(a, b), "+"); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_add(a, b); return int_add_any<T>(a, b, false); }
     else return a + b;
 }
 
-template <typename T> inline T op_sub(const T& a, const T& b) {
+template <typename T> WALNUT_FORCE_INLINE T op_sub(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) return hw_wrap<T>(static_cast<unsigned long long>(a) - static_cast<unsigned long long>(b));
-    else if constexpr (is_int_v<T>) { if (a.is_special() || b.is_special()) return special_sub(a, b); return int_finish<T>(int_add_parts(a, b, true), "-"); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_sub(a, b); return int_add_any<T>(a, b, true); }
     else return a - b;
 }
 
@@ -1515,10 +1559,30 @@ constexpr bool operator> (const special_value& a, const special_value& b) noexce
 constexpr bool operator<=(const special_value& a, const special_value& b) noexcept { return special_ordered(a, b) && special_rank(a.kind) <= special_rank(b.kind); }
 constexpr bool operator>=(const special_value& a, const special_value& b) noexcept { return special_ordered(a, b) && special_rank(a.kind) >= special_rank(b.kind); }
 
-template <typename T> inline T& pre_inc(T& x)  { x = op_add(x, T(1)); return x; }
-template <typename T> inline T& pre_dec(T& x)  { x = op_sub(x, T(1)); return x; }
-template <typename T> inline T  post_inc(T& x) { T old = x; x = op_add(x, T(1)); return old; }
-template <typename T> inline T  post_dec(T& x) { T old = x; x = op_sub(x, T(1)); return old; }
+template <typename T>
+WALNUT_FORCE_INLINE bool loop_step(T& x) {
+    if constexpr (is_int_v<T>) {
+        if constexpr (int_info<T>::bits <= 64) {
+            if (WALNUT_LIKELY(!x.is_special() && !x.is_negative())) {
+                const std::uint64_t m = x.magnitude().to_u64();
+                constexpr std::uint64_t top = int_info<T>::bits >= 64 ? ~std::uint64_t(0) : (std::uint64_t(1) << int_info<T>::bits) - 1u;
+                if (WALNUT_LIKELY(m < top)) {
+                    x = T::from_magnitude(typename T::mag_type(m + 1u), false);
+                    return true;
+                }
+            }
+        }
+        return false;
+    } else {
+        (void)x;
+        return false;
+    }
+}
+
+template <typename T> WALNUT_FORCE_INLINE T& pre_inc(T& x)  { x = op_add(x, T(1)); return x; }
+template <typename T> WALNUT_FORCE_INLINE T& pre_dec(T& x)  { x = op_sub(x, T(1)); return x; }
+template <typename T> WALNUT_FORCE_INLINE T  post_inc(T& x) { T old = x; x = op_add(x, T(1)); return old; }
+template <typename T> WALNUT_FORCE_INLINE T  post_dec(T& x) { T old = x; x = op_sub(x, T(1)); return old; }
 
 inline char32_t& pre_inc(char32_t& x)  { ++x; return x; }
 inline char32_t& pre_dec(char32_t& x)  { --x; return x; }
@@ -1546,15 +1610,15 @@ inline T hardware_overflow(const char* op) {
     fail(std::string("integer overflow in safe code: the result of ") + op + " doesn't fit in " + (std::is_signed_v<T> ? "a signed " : "an unsigned ") + std::to_string(sizeof(T) * 8) + "-bit hardware integer");
 }
 
-template <typename T> inline T op_add(const T& a, const T& b) {
+template <typename T> WALNUT_FORCE_INLINE T op_add(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) { T r; if (__builtin_add_overflow(a, b, &r)) return hardware_overflow<T>("+"); return r; }
-    else if constexpr (is_int_v<T>) { if (a.is_special() || b.is_special()) return special_add(a, b); return int_finish<T, overflow_mode::fail_safe>(int_add_parts(a, b), "+"); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_add(a, b); return int_add_any<T, overflow_mode::fail_safe>(a, b, false); }
     else return walnut_rt::op_add(a, b);
 }
 
-template <typename T> inline T op_sub(const T& a, const T& b) {
+template <typename T> WALNUT_FORCE_INLINE T op_sub(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) { T r; if (__builtin_sub_overflow(a, b, &r)) return hardware_overflow<T>("-"); return r; }
-    else if constexpr (is_int_v<T>) { if (a.is_special() || b.is_special()) return special_sub(a, b); return int_finish<T, overflow_mode::fail_safe>(int_add_parts(a, b, true), "-"); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_sub(a, b); return int_add_any<T, overflow_mode::fail_safe>(a, b, true); }
     else return walnut_rt::op_sub(a, b);
 }
 

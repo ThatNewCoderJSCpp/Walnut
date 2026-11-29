@@ -346,6 +346,19 @@ namespace std {
                         self.object = nullptr;
                     } end function destroy
                 } end class BlockFor
+
+                template <typename T>
+                class BlockForArray inherits Block {
+                public:
+                    T*: items;
+
+                    constructor(T*: p) : items = p { }
+
+                    function destroy(self&) override noexcept -> void {
+                        delete[] self.items;
+                        self.items = nullptr;
+                    } end function destroy
+                } end class BlockForArray
             } end safe
 
             function release_strong(Block*: block) noexcept -> void {
@@ -395,6 +408,13 @@ namespace std {
                 function empty_pointer(const string&: kind) -> std::errors::pointer_error {
                     return std::errors::pointer_error(kind + " is empty");
                 } end function empty_pointer
+
+                function bad_index(const string&: kind, unsigned long int: index, unsigned long int: count) -> std::errors::pointer_error {
+                    if (count == 0) then {
+                        return std::errors::pointer_error(kind + " is empty");
+                    }
+                    return std::errors::pointer_error(static_cast<string>(`${kind} index ${index} is out of range for size ${count}`));
+                } end function bad_index
             } end safe
         } end namespace detail
 
@@ -439,7 +459,7 @@ namespace std {
                 return self.ptr;
             } end function get
 
-            function release(self&) noexcept -> T* {
+            function release(self&) noexcept -> owned T* {
                 T*: p = self.ptr;
                 self.ptr = nullptr;
                 return p;
@@ -499,6 +519,137 @@ namespace std {
                 return self.ptr == other.ptr;
             }
         } end class UniquePtr
+
+        template <typename T>
+        class UniqueArray {
+            T*: items = nullptr;
+            unsigned long int: count = 0;
+
+        public:
+            constructor() { }
+
+            constructor(T*: p, unsigned long int: n) explicit : items = p, count = p == nullptr ? 0ul : n { }
+
+            constructor(const UniqueArray&: other) = delete;
+
+            constructor(UniqueArray&&: other) noexcept : items = other.items, count = other.count {
+                other.items = nullptr;
+                other.count = 0;
+            }
+
+            destructor() noexcept {
+                delete[] items;
+            }
+
+            operator(=) function(self&, const UniqueArray&: other) -> UniqueArray& = delete;
+
+            operator(=) function(self&, UniqueArray&&: other) noexcept -> UniqueArray& {
+                if (&other != this) then {
+                    const unsigned long int: n = other.count;
+                    self.reset(other.release(), n);
+                }
+                return self;
+            }
+
+            function release(self&) noexcept -> owned[] T* {
+                T*: p = self.items;
+                self.items = nullptr;
+                self.count = 0;
+                return p;
+            } end function release
+
+            function reset(self&) -> void {
+                T*: old = self.items;
+                self.items = nullptr;
+                self.count = 0;
+                delete[] old;
+            } end function reset
+
+            function reset(self&, T*: p, unsigned long int: n) -> void {
+                T*: old = self.items;
+                self.items = p;
+                self.count = p == nullptr ? 0ul : n;
+                if (old != p) then {
+                    delete[] old;
+                }
+            } end function reset
+
+            function swap(self&, UniqueArray&: other) noexcept -> void {
+                T*: p = self.items;
+                self.items = other.items;
+                other.items = p;
+                const unsigned long int: n = self.count;
+                self.count = other.count;
+                other.count = n;
+            } end function swap
+
+            function get(const self&) noexcept -> T* {
+                return self.items;
+            } end function get
+
+            function data(const self&) noexcept -> T* {
+                return self.items;
+            } end function data
+
+            function size(const self&) noexcept -> unsigned long int {
+                return self.count;
+            } end function size
+
+            function empty(const self&) noexcept -> bool {
+                return self.count == 0;
+            } end function empty
+
+            function valid(const self&) noexcept -> bool {
+                return self.items != nullptr;
+            } end function valid
+
+            function at(const self&, unsigned long int: index) -> T& {
+                if (index >= self.count) then {
+                    throw detail::bad_index("UniqueArray", index, self.count);
+                }
+                return self.items[index];
+            } end function at
+
+            function front(const self&) -> T& {
+                return self.at(0);
+            } end function front
+
+            function back(const self&) -> T& {
+                if (self.count == 0) then {
+                    throw detail::empty_pointer("UniqueArray");
+                }
+                return self.items[self.count - 1];
+            } end function back
+
+            function begin(const self&) noexcept -> T* {
+                return self.items;
+            } end function begin
+
+            function end(const self&) noexcept -> T* {
+                return self.items + self.count;
+            } end function end
+
+            function to_vector(const self&) -> std::collections::Vector<T> {
+                std::collections::Vector<T>: out;
+                out.reserve(self.count);
+                for (unsigned long int: i = 0; i < self.count; i++) {
+                    out.push_back(self.items[i]);
+                }
+                return out;
+            } end function to_vector
+
+            operator([]) function(const self&, unsigned long int: index) -> T& {
+                return self.at(index);
+            }
+
+            operator(bool) function() const explicit {
+                return items != nullptr;
+            }
+
+            operator(==) function(const self&, const UniqueArray&: other) -> bool {
+                return self.items == other.items;
+            }
+        } end class UniqueArray
 
         safe(compile) {
             template <typename T>
@@ -676,6 +827,169 @@ namespace std {
         } end class SharedPtr
 
         template <typename T>
+        class SharedArray {
+            T*: items = nullptr;
+            unsigned long int: count = 0;
+            detail::Block*: block = nullptr;
+
+            function adopt(self&, T*: p, unsigned long int: n) -> void {
+                if (p == nullptr) then {
+                    return;
+                }
+                self.items = p;
+                self.count = n;
+                self.block = new detail::BlockForArray<T>(p);
+            } end function adopt
+
+        public:
+            constructor() { }
+
+            constructor(T*: p, unsigned long int: n) explicit {
+                adopt(p, n);
+            }
+
+            constructor(UniqueArray<T>&&: owner) explicit {
+                const unsigned long int: n = owner.size();
+                adopt(owner.release(), n);
+            }
+
+            constructor(const SharedArray&: other) : items = other.items, count = other.count, block = other.block {
+                if (block != nullptr) then {
+                    block->counts.add_strong();
+                }
+            }
+
+            constructor(SharedArray&&: other) noexcept : items = other.items, count = other.count, block = other.block {
+                other.items = nullptr;
+                other.count = 0;
+                other.block = nullptr;
+            }
+
+            destructor() noexcept {
+                detail::release_strong(block);
+            }
+
+            operator(=) function(self&, const SharedArray&: other) -> SharedArray& {
+                SharedArray: copy = other;
+                self.swap(copy);
+                return self;
+            }
+
+            operator(=) function(self&, SharedArray&&: other) noexcept -> SharedArray& {
+                if (&other != this) then {
+                    detail::release_strong(self.block);
+                    self.items = other.items;
+                    self.count = other.count;
+                    self.block = other.block;
+                    other.items = nullptr;
+                    other.count = 0;
+                    other.block = nullptr;
+                }
+                return self;
+            }
+
+            function reset(self&) -> void {
+                SharedArray: none;
+                self.swap(none);
+            } end function reset
+
+            function reset(self&, T*: p, unsigned long int: n) -> void {
+                SharedArray: fresh(p, n);
+                self.swap(fresh);
+            } end function reset
+
+            function swap(self&, SharedArray&: other) noexcept -> void {
+                T*: p = self.items;
+                self.items = other.items;
+                other.items = p;
+                const unsigned long int: n = self.count;
+                self.count = other.count;
+                other.count = n;
+                detail::Block*: b = self.block;
+                self.block = other.block;
+                other.block = b;
+            } end function swap
+
+            function use_count(const self&) noexcept -> unsigned long int {
+                if (self.block == nullptr) then {
+                    return 0;
+                }
+                return self.block->counts.strong_count();
+            } end function use_count
+
+            function unique(const self&) noexcept -> bool {
+                return self.use_count() == 1;
+            } end function unique
+
+            function get(const self&) noexcept -> T* {
+                return self.items;
+            } end function get
+
+            function data(const self&) noexcept -> T* {
+                return self.items;
+            } end function data
+
+            function size(const self&) noexcept -> unsigned long int {
+                return self.count;
+            } end function size
+
+            function empty(const self&) noexcept -> bool {
+                return self.count == 0;
+            } end function empty
+
+            function valid(const self&) noexcept -> bool {
+                return self.items != nullptr;
+            } end function valid
+
+            function at(const self&, unsigned long int: index) -> T& {
+                if (index >= self.count) then {
+                    throw detail::bad_index("SharedArray", index, self.count);
+                }
+                return self.items[index];
+            } end function at
+
+            function front(const self&) -> T& {
+                return self.at(0);
+            } end function front
+
+            function back(const self&) -> T& {
+                if (self.count == 0) then {
+                    throw detail::empty_pointer("SharedArray");
+                }
+                return self.items[self.count - 1];
+            } end function back
+
+            function begin(const self&) noexcept -> T* {
+                return self.items;
+            } end function begin
+
+            function end(const self&) noexcept -> T* {
+                return self.items + self.count;
+            } end function end
+
+            function to_vector(const self&) -> std::collections::Vector<T> {
+                std::collections::Vector<T>: out;
+                out.reserve(self.count);
+                for (unsigned long int: i = 0; i < self.count; i++) {
+                    out.push_back(self.items[i]);
+                }
+                return out;
+            } end function to_vector
+
+            operator([]) function(const self&, unsigned long int: index) -> T& {
+                return self.at(index);
+            }
+
+            operator(bool) function() const explicit {
+                return items != nullptr;
+            }
+
+            operator(==) function(const self&, const SharedArray&: other) -> bool {
+                return self.items == other.items;
+            }
+        } end class SharedArray
+
+        template <typename T>
         class WeakPtr {
             T*: ptr = nullptr;
             detail::Block*: block = nullptr;
@@ -798,6 +1112,90 @@ namespace std {
             function make_shared(Ts&&...: args) -> SharedPtr<T> {
                 return SharedPtr<T>(new T(std::forward<Ts>(args)...));
             } end function make_shared
+
+            template <typename T>
+            function make_unique_array(unsigned long int: count) -> UniqueArray<T> {
+                if (count == 0) then {
+                    return UniqueArray<T>();
+                }
+                UniqueArray<T>: out(new T[count], count);
+                if constexpr (std::traits::is_hardware<T> || std::traits::is_pointer<T>) then {
+                    for (unsigned long int: i = 0; i < count; i++) {
+                        out[i] = T();
+                    }
+                }
+                return out;
+            } end function make_unique_array
+
+            template <typename T>
+            function make_unique_array(unsigned long int: count, const T&: fill) -> UniqueArray<T> {
+                UniqueArray<T>: out = make_unique_array<T>(count);
+                for (unsigned long int: i = 0; i < count; i++) {
+                    out[i] = fill;
+                }
+                return out;
+            } end function make_unique_array
+
+            template <typename T>
+            function make_unique_array(const std::collections::Vector<T>&: values) -> UniqueArray<T> {
+                UniqueArray<T>: out = make_unique_array<T>(values.size());
+                for (unsigned long int: i = 0; i < values.size(); i++) {
+                    out[i] = values[i];
+                }
+                return out;
+            } end function make_unique_array
+
+            template <typename T>
+            function make_shared_array(unsigned long int: count) -> SharedArray<T> {
+                return SharedArray<T>(make_unique_array<T>(count));
+            } end function make_shared_array
+
+            template <typename T>
+            function make_shared_array(unsigned long int: count, const T&: fill) -> SharedArray<T> {
+                return SharedArray<T>(make_unique_array<T>(count, fill));
+            } end function make_shared_array
+
+            template <typename T>
+            function make_shared_array(const std::collections::Vector<T>&: values) -> SharedArray<T> {
+                return SharedArray<T>(make_unique_array<T>(values));
+            } end function make_shared_array
+
+            template <typename T>
+            function unique_array_from(std::collections::DynamicArray<T>&: source) -> UniqueArray<T> {
+                const unsigned long int: n = source.size();
+                return UniqueArray<T>(source.release(), n);
+            } end function unique_array_from
+
+            template <typename T, unsigned int N>
+            function unique_array_from(std::collections::SmallVector<T, N>&: source) -> UniqueArray<T> {
+                const unsigned long int: n = source.size();
+                return UniqueArray<T>(source.release(), n);
+            } end function unique_array_from
+
+            template <typename T>
+            function unique_array_from(std::collections::Vector<T>&: source) -> UniqueArray<T> {
+                UniqueArray<T>: out = make_unique_array<T>(source.size());
+                for (unsigned long int: i = 0; i < source.size(); i++) {
+                    out[i] = std::move(source[i]);
+                }
+                source.clear();
+                return out;
+            } end function unique_array_from
+
+            template <typename T>
+            function shared_array_from(std::collections::DynamicArray<T>&: source) -> SharedArray<T> {
+                return SharedArray<T>(unique_array_from(source));
+            } end function shared_array_from
+
+            template <typename T, unsigned int N>
+            function shared_array_from(std::collections::SmallVector<T, N>&: source) -> SharedArray<T> {
+                return SharedArray<T>(unique_array_from(source));
+            } end function shared_array_from
+
+            template <typename T>
+            function shared_array_from(std::collections::Vector<T>&: source) -> SharedArray<T> {
+                return SharedArray<T>(unique_array_from(source));
+            } end function shared_array_from
 
             template <typename U, typename T>
             function static_pointer_cast(const SharedPtr<T>&: p) -> SharedPtr<U> {

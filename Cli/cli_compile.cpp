@@ -10,6 +10,10 @@ bool compile_cpp(const Options& o, const fs::path& cpp_path, const fs::path& exe
 
     const std::string opt = (o.debug != DebugMode::None && !o.opt_set) ? "-O0" : o.opt;
     std::string cmd = cxx_cmd(o) + (g_needs_cpp20 ? " -std=c++20 " : " -std=c++17 ") + opt + (o.debug != DebugMode::None ? " -g" : "") + " -w";
+    {
+        const std::string version = compiler_query(o, "--version");
+        cmd += inline_budget_flags(o, version) + tuning_flags(o, version);
+    }
     cmd += " -I" + quote(o.runtime_dir);
     for (const std::string& inc : split_list(o.extra_includes)) cmd += " -I" + quote(inc);
     for (const std::string& f : o.cxx_flags) cmd += " " + f;
@@ -223,6 +227,31 @@ bool write_line_map(const Options& o, const std::string& cpp_name, const std::ve
 
 std::string cxx_cmd(const Options& o) {
     return quote(o.cxx);
+}
+
+std::string inline_budget_flags(const Options& o, const std::string& version) {
+    const std::string opt = (o.debug != DebugMode::None && !o.opt_set) ? "-O0" : o.opt;
+    const bool gcc = version.find("Free Software Foundation") != std::string::npos && version.find("clang") == std::string::npos;
+    if (!gcc || opt == "-O0") return "";
+    return " --param inline-unit-growth=150";
+}
+
+std::string tuning_flags(const Options& o, const std::string& version) {
+    const std::string opt = (o.debug != DebugMode::None && !o.opt_set) ? "-O0" : o.opt;
+    const bool clang = version.find("clang") != std::string::npos;
+    std::string flags;
+    if (o.native_cpu) flags += " -march=native";
+    if (o.lto && opt != "-O0") flags += clang ? " -flto=thin" : " -flto=auto";
+    return flags;
+}
+
+std::string lto_link_flags(const Options& o) {
+    const std::string opt = (o.debug != DebugMode::None && !o.opt_set) ? "-O0" : o.opt;
+    if (!o.lto || opt == "-O0") return "";
+    const std::string version = compiler_query(o, "--version");
+    std::string flags = " " + opt + tuning_flags(o, version);
+    if (version.find("Free Software Foundation") != std::string::npos && version.find("clang") == std::string::npos) flags += " --param inline-unit-growth=150";
+    return flags;
 }
 
 std::string compile_flags(const Options& o) {
@@ -478,10 +507,11 @@ bool compile_objects(const Options& o, const walnut::codegen::SplitProgram& prog
 
     set.tmp = make_temp_dir();
     std::string id = compiler_query(o, "--version");
+    const std::string budget = inline_budget_flags(o, id) + tuning_flags(o, id);
     id = id.substr(0, id.find('\n'));
     set.clang = id.find("clang") != std::string::npos;
     set.id = object_set_id(o, id);
-    set.flags = compile_flags(o);
+    set.flags = compile_flags(o) + budget;
     const std::string& flags = set.flags;
     const fs::path& root = set.root;
     const fs::path& tmp = set.tmp;
@@ -798,7 +828,8 @@ bool build_with_cache(const Options& o, const walnut::codegen::SplitProgram& pro
     if (resource == "!") return false;
     if (!resource.empty()) extra_args += " " + quote(resource);
 #endif
-    std::string link_key = "link\n" + set.id + "\n" + libs.args + "\n" + extra_args + "\n" + o.lib_dir;
+    const std::string lto_link = lto_link_flags(o);
+    std::string link_key = "link\n" + set.id + "\n" + libs.args + "\n" + extra_args + "\n" + o.lib_dir + "\n" + lto_link;
     for (const std::string& k : set.object_keys) link_key += "\n" + k;
     for (const fs::path& p : set.link_inputs) link_key += "\n" + p.string();
     for (const fs::path& p : set.std_objects) link_key += "\n" + p.string();
@@ -817,7 +848,7 @@ bool build_with_cache(const Options& o, const walnut::codegen::SplitProgram& pro
 
     if (!wb::is_fresh(exe, exe_meta)) {
         const fs::path part = tmp / ("program.part" + exe.extension().string());
-        std::string cmd = cxx_cmd(o) + (g_needs_cpp20 ? " -std=c++20" : " -std=c++17") + (o.debug != DebugMode::None ? " -g" : "");
+        std::string cmd = cxx_cmd(o) + (g_needs_cpp20 ? " -std=c++20" : " -std=c++17") + (o.debug != DebugMode::None ? " -g" : "") + lto_link;
         for (const fs::path& obj : set.objects) cmd += " " + quote(obj.string());
         for (const fs::path& obj : set.std_objects) cmd += " " + quote(obj.string());
         for (const fs::path& in : set.link_inputs) cmd += " " + quote(in.string());
@@ -974,7 +1005,7 @@ bool build_library(const Options& o, const walnut::codegen::SplitProgram& prog) 
     } else {
         m.kind = "shared";
         const LinkLibs libs = link_libraries(o);
-        std::string cmd = cxx_cmd(o) + (g_needs_cpp20 ? " -std=c++20" : " -std=c++17") + (o.debug != DebugMode::None ? " -g" : "");
+        std::string cmd = cxx_cmd(o) + (g_needs_cpp20 ? " -std=c++20" : " -std=c++17") + (o.debug != DebugMode::None ? " -g" : "") + lto_link_flags(o);
 #if defined(__APPLE__)
         cmd += " -dynamiclib -Wl,-install_name,@rpath/" + out_abs.filename().string();
 #else

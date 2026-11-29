@@ -49,6 +49,10 @@ void print_usage(std::ostream& os) {
           "  -L <dir>, -l <lib> library search path and library to link: a Walnut library, or one for extern \"C\"/\"C++\" code\n"
           "  -D <name>[=value]  define a preprocessor macro\n"
           "  -O0 -O1 -O2 -O3    optimization level for the C++ compiler (default -O2, or -O0 with -g)\n"
+          "  --lto              optimize across the whole program at link time (-flto); slower to build, faster to run\n"
+          "  --native           compile for this computer's CPU (-march=native), using every instruction it has;\n"
+          "                     the program may not run on an older CPU\n"
+          "  --release          -O2 with --lto, the fastest combination for most programs\n"
           "  -g                 build for a debugger that steps through the .wal lines\n"
           "  -u, --unbuffered   make the program flush cout and clog after every write (like python -u);\n"
           "                     setting WALNUT_UNBUFFERED=1 when the program runs does the same\n"
@@ -351,6 +355,9 @@ bool parse_args(int argc, char** argv, Options& o, int& exit_code) {
             else o.defines.emplace_back(def.substr(0, eq), def.substr(eq + 1));
         }
         else if (a == "-O0" || a == "-O1" || a == "-O2" || a == "-O3" || a == "-Os") { o.opt = a; o.opt_set = true; }
+        else if (a == "--lto")         o.lto = true;
+        else if (a == "--native")      o.native_cpu = true;
+        else if (a == "--release")     { o.opt = "-O2"; o.opt_set = true; o.lto = true; }
         else if (a == "-g")            o.debug = DebugMode::Walnut;
         else if (a == "-u" || a == "--unbuffered") o.unbuffered = true;
         else if (a == "--stdin")       o.from_stdin = true;

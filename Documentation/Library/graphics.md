@@ -23,14 +23,14 @@ using std::colors::Color;
 function main() -> int {
     std::windows::Window: win = std::windows::Window::open("Shapes", 320, 240);
     Renderer: r = Renderer::make(win);
-    std::typography::TextStyle: style = std::typography::TextStyle::make(20.0, std::colors::white);
+    std::typography::TextStyle: style = std::typography::TextStyle::make(20.0, std::colors::predefined::white);
     while (win.poll()) {
         r.begin_frame();
-        r.clear(std::colors::midnight_blue);
-        r.fill_rect(20, 20, 100, 60, std::colors::tomato);
-        r.draw_circle(220, 70, 40, Paint::fill_and_stroke(std::colors::gold, std::colors::white, 3));
+        r.clear(std::colors::predefined::midnight_blue);
+        r.fill_rect(20, 20, 100, 60, std::colors::predefined::tomato);
+        r.draw_circle(220, 70, 40, Paint::fill_and_stroke(std::colors::predefined::gold, std::colors::predefined::white, 3));
         std::collections::Vector<Point>: tri = {Point(40, 200), Point(140, 200), Point(90, 120)};
-        r.draw_polygon(tri, Paint::fill(std::colors::lime_green));
+        r.draw_polygon(tri, Paint::fill(std::colors::predefined::lime_green));
         r.draw_text(170, 180, "Walnut", style);
         r.present();
         std::images::Image: shot = r.capture();
@@ -167,11 +167,11 @@ function main() -> int {
     Renderer: r = Renderer::make(win);
     Camera3D: cam = Camera3D::at(0.0, 2.0, 6.0);
     cam.look_at(Vec3(0.0, 0.0, 0.0));
-    Mesh: cube = Mesh::cube(1.5, std::colors::tomato);
-    Mesh: floor = Mesh::plane(10.0, 10.0, std::colors::gray);
+    Mesh: cube = Mesh::cube(1.5, std::colors::predefined::tomato);
+    Mesh: floor = Mesh::plane(10.0, 10.0, std::colors::predefined::gray);
     if (win.poll()) then {
         r.begin_frame();
-        r.clear(std::colors::midnight_blue);
+        r.clear(std::colors::predefined::midnight_blue);
         r.begin_3d(cam);
         r.set_light(Vec3(-0.4, -1.0, -0.6));
         r.draw_mesh(floor, Transform3D::at(0.0, -1.0, 0.0));
@@ -309,9 +309,9 @@ using std::graphics::Texture;
 using std::images::Image;
 
 function main() -> int {
-    Image: sheet = Image::make(32, 16, std::colors::white);
-    sheet.fill_rect(0, 0, 16, 16, std::colors::forest_green);
-    sheet.fill_rect(16, 0, 16, 16, std::colors::saddle_brown);
+    Image: sheet = Image::make(32, 16, std::colors::predefined::white);
+    sheet.fill_rect(0, 0, 16, 16, std::colors::predefined::forest_green);
+    sheet.fill_rect(16, 0, 16, 16, std::colors::predefined::saddle_brown);
     TileMap: map = TileMap(16, 16);
     const unsigned long int: first = map.add_tileset(Texture::from_image(sheet), 16, 16);
     const unsigned long int: ground = map.add_layer("ground", 20, 15);

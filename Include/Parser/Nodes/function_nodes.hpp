@@ -154,6 +154,8 @@ struct FunctionDeclaration : ASTNode {
     bool                                         variable_template = false;
     const ASTNode*                               pending_body = nullptr;
     std::string_view                             native_name;
+    bool                                         returns_owned = false;
+    bool                                         owned_array = false;
     semantics::Symbol* symbol = nullptr; 
 
     FunctionDeclaration(

@@ -315,7 +315,7 @@ function main() -> int {
             shown = Image::from_rgba(p.value().width(), p.value().height(), p.value().pixels());
         }
         r.begin_frame();
-        r.clear(std::colors::black);
+        r.clear(std::colors::predefined::black);
         if (!shown.is_empty()) then {
             r.draw_image(shown, 0.0, 0.0);
         }

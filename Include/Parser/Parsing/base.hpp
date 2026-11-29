@@ -295,7 +295,7 @@ private:
     void                          apply_receiver(nodes::FunctionParameters* params, modifiers::FunctionQualifiers& quals, const tokenizing::Token& at);
     void                          reject_receiver(nodes::FunctionParameters* params, const char* what);
     void                          add_receiver_copy(nodes::FunctionParameters* params, nodes::ASTNode* body);
-    nodes::ASTNode*               parse_safety_region(bool declaration_level, bool list_level, bool injected_candidate, bool nested_hoist, nodes::TemplateDeclaration* owner_template);
+    nodes::ASTNode*               parse_safety_region(bool declaration_level, bool list_level, bool injected_candidate, bool nested_hoist, nodes::TemplateDeclaration* owner_template, bool unsafe = false);
     void                          mark_safety(nodes::ASTNode* n, std::uint8_t inherited);
     nodes::ASTNode*               make_library_call(std::initializer_list<std::string_view> path, std::vector<nodes::ASTNode*> args, std::uint32_t line);
     bool                          comprehension_ahead();

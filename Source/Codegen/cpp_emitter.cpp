@@ -580,7 +580,8 @@ void CppEmitter::collect(const std::vector<CodegenUnit>& units) {
         } else if (I->decl->kind == K::FunctionDeclaration) {
             auto* f = static_cast<nodes::FunctionDeclaration*>(I->decl);
             if (signature_failed(I->type)) continue;
-            if (f->has_body() && I->sym) m_functions.push_back(FuncInfo{ I->decl, I->sym, I, owner_record_of(I->sym) });
+            const bool bound = !f->has_body() && !f->native_name.empty() && owner_record_of(I->sym) && owner_record_of(I->sym)->native;
+            if ((f->has_body() || bound) && I->sym) m_functions.push_back(FuncInfo{ I->decl, I->sym, I, owner_record_of(I->sym) });
         } else if (I->decl->kind == K::ConstructorDeclaration) {
             if (signature_failed(I->type) || !I->sym || !owner_record_of(I->sym)) continue;
             if (static_cast<nodes::ConstructorDeclaration*>(I->decl)->m_special != nodes::ConstructorDeclaration::Special::None) continue;
@@ -1871,6 +1872,219 @@ bool CppEmitter::has_effects(const nodes::ASTNode* n) {
     }
 }
 
+bool CppEmitter::argument_by_value(const Sym* fn, std::size_t index, std::size_t arg_count) {
+    if (!fn) return false;
+    const std::vector<Type*> params = param_types_of(fn);
+    std::size_t at = index;
+    if (params.size() == arg_count + 1) at = index + 1;
+    else if (params.size() != arg_count) return false;
+    Type* t = params[at];
+    if (!t) return false;
+    if (!t->is_reference()) return true;
+    Type* inner = static_cast<semantics::ReferenceType*>(t)->referent();
+    return inner && inner->cv().is_const;
+}
+
+bool CppEmitter::counter_use_ok(const nodes::ASTNode* use, const nodes::ASTNode* parent) {
+    if (!parent) return false;
+    switch (parent->kind) {
+        case K::BinaryExpression: {
+            auto* b = static_cast<const nodes::BinaryExpression*>(parent);
+            if (b->resolved) return false;
+            if (walnut::is_assignment_op(b->op) && b->left == use) return false;
+            return true;
+        }
+        case K::UnaryExpression: {
+            auto* u = static_cast<const nodes::UnaryExpression*>(parent);
+            return !u->resolved && u->op != TK::DoublePlus && u->op != TK::DoubleMinus;
+        }
+        case K::SubscriptExpression: {
+            auto* sx = static_cast<const nodes::SubscriptExpression*>(parent);
+            if (sx->m_index != use) return false;
+            return !sx->resolved || argument_by_value(sx->resolved, 1, 2) || argument_by_value(sx->resolved, 0, 1);
+        }
+        case K::CallExpression: {
+            auto* c = static_cast<const nodes::CallExpression*>(parent);
+            if (c->m_callee == use) return false;
+            for (std::size_t k = 0; k < c->m_arguments.size(); ++k) {
+                if (c->m_arguments[k] == use) return argument_by_value(c->resolved, k, c->m_arguments.size());
+            }
+            return false;
+        }
+        case K::VariableDeclaration: {
+            auto* vd = static_cast<const nodes::VariableDeclaration*>(parent);
+            if (vd->m_initializer != use) return false;
+            Type* vt = m_types.canonicalize(vd->get_type_info());
+            return vt && !vt->is_reference();
+        }
+        case K::CastExpression:
+        case K::TernaryExpression:
+        case K::ExpressionStatement:
+        case K::ReturnStatement:
+        case K::IfStatement:
+        case K::WhileStatement:
+        case K::DoWhileStatement:
+        case K::BraceInitializerList:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool CppEmitter::counter_read_only(nodes::ASTNode* n, const Sym* counter) {
+    bool ok = true;
+    std::function<void(nodes::ASTNode*, nodes::ASTNode*)> walk = [&](nodes::ASTNode* x, nodes::ASTNode* parent) {
+        if (!x || !ok) return;
+        if (x->kind == K::Identifier) {
+            if (static_cast<nodes::Identifier*>(x)->resolved == counter && !counter_use_ok(x, parent)) ok = false;
+            return;
+        }
+        if (x->kind == K::LambdaExpression) {
+            auto* l = static_cast<nodes::LambdaExpression*>(x);
+            if (l->m_captures) {
+                for (const auto& cap : l->m_captures->m_captures) {
+                    if (cap.mode == nodes::LambdaCaptureItem::Mode::AllByReference) { ok = false; return; }
+                    if (cap.mode == nodes::LambdaCaptureItem::Mode::ByReference && cap.name == counter->name) { ok = false; return; }
+                }
+            }
+        }
+        nodes::for_each_child<true>(x, [&](nodes::ASTNode* c) { walk(c, x); });
+    };
+    walk(n, nullptr);
+    return ok;
+}
+
+bool CppEmitter::fast_container_type(Type* t) {
+    t = value_type(t);
+    if (!t || !t->is_record()) return false;
+    RecordInfo* r = record_info_of(t);
+    if (!r || !r->native || !r->sym) return false;
+    const std::string q = qualified_name(r->sym);
+    if (q != "std::collections::Vector" && q != "std::collections::DynamicArray" && q != "std::collections::SmallVector") return false;
+    auto* rt = static_cast<semantics::RecordType*>(m_types.strip_cv(t));
+    if (rt->args().empty() || !rt->args()[0].type) return false;
+    Type* e = m_types.strip_cv(rt->args()[0].type);
+    return e && (e->is_builtin() || e->is_enum() || e->is_pointer());
+}
+
+bool CppEmitter::unchecked_body_ok(nodes::ASTNode* n, const Sym* container, const Sym* counter, std::vector<const nodes::SubscriptExpression*>& found) {
+    bool ok = true;
+    std::function<void(nodes::ASTNode*, nodes::ASTNode*)> walk = [&](nodes::ASTNode* x, nodes::ASTNode* parent) {
+        if (!x || !ok) return;
+        switch (x->kind) {
+            case K::CallExpression:
+            case K::LambdaExpression:
+            case K::NewExpression:
+            case K::DeleteExpression:
+            case K::AwaitExpression:
+            case K::CoYieldExpression:
+            case K::ForEachStatement:
+            case K::FunctionDeclaration:
+            case K::OperatorFunctionDeclaration:
+            case K::TryCatchStatement:
+            case K::NativeCodeBlock:
+            case K::InvalidateStatement:
+            case K::FoldExpression:
+            case K::BraceConstructExpression:
+                ok = false;
+                return;
+            case K::BinaryExpression:
+                if (static_cast<nodes::BinaryExpression*>(x)->resolved) { ok = false; return; }
+                break;
+            case K::UnaryExpression:
+                if (static_cast<nodes::UnaryExpression*>(x)->resolved) { ok = false; return; }
+                break;
+            case K::DereferenceExpression:
+                if (static_cast<nodes::DereferenceExpression*>(x)->resolved) { ok = false; return; }
+                break;
+            case K::CastExpression:
+                if (static_cast<nodes::CastExpression*>(x)->conversion) { ok = false; return; }
+                break;
+            case K::MemberAccessExpression: {
+                auto* m = static_cast<nodes::MemberAccessExpression*>(x);
+                if (!m->resolved || m->resolved->kind != SK::Variable || is_lazy_field(m->resolved)) { ok = false; return; }
+                break;
+            }
+            case K::VariableDeclaration: {
+                auto* vd = static_cast<nodes::VariableDeclaration*>(x);
+                Type* vt = m_types.canonicalize(vd->get_type_info());
+                if (!vt || vt->is_reference()) { ok = false; return; }
+                vt = m_types.strip_cv(vt);
+                if (!(vt->is_builtin() || vt->is_enum() || vt->is_pointer())) { ok = false; return; }
+                break;
+            }
+            case K::SubscriptExpression: {
+                auto* sx = static_cast<nodes::SubscriptExpression*>(x);
+                const nodes::ASTNode* arr = sx->m_array;
+                const bool on_container = arr && arr->kind == K::Identifier && static_cast<const nodes::Identifier*>(arr)->resolved == container;
+                if (sx->resolved && !on_container && !fast_container_type(type_of(arr))) { ok = false; return; }
+                if (on_container && sx->m_index && sx->m_index->kind == K::Identifier && static_cast<const nodes::Identifier*>(sx->m_index)->resolved == counter) {
+                    found.push_back(sx);
+                    walk(sx->m_index, x);
+                    return;
+                }
+                if (on_container) {
+                    walk(sx->m_index, x);
+                    return;
+                }
+                break;
+            }
+            case K::Identifier:
+                if (static_cast<nodes::Identifier*>(x)->resolved == container) { ok = false; return; }
+                return;
+            default:
+                break;
+        }
+        nodes::for_each_child<true>(x, [&](nodes::ASTNode* c) { walk(c, x); });
+    };
+    walk(n, nullptr);
+    return ok;
+}
+
+CppEmitter::FastLoop CppEmitter::plan_fast_loop(nodes::ForStatement* f) {
+    FastLoop plan;
+    if (!f->has_var_init || !f->var_init || f->var_init->kind != K::VariableDeclaration || !f->condition || !f->increment) return plan;
+    auto* vd = static_cast<nodes::VariableDeclaration*>(f->var_init);
+    if (!vd->symbol || !vd->m_initializer || vd->m_initializer->kind != K::Literal || !vd->binding_symbols.empty()) return plan;
+    Type* vt = m_types.canonicalize(vd->get_type_info());
+    if (!vt || !m_types.strip_cv(vt)->is_builtin() || vt->is_reference()) return plan;
+    const Sym* iv = vd->symbol;
+
+    const nodes::Identifier* counter = nullptr;
+    if (f->increment->kind == K::UnaryExpression) {
+        auto* u = static_cast<nodes::UnaryExpression*>(f->increment);
+        if (u->resolved || u->op != TK::DoublePlus || !u->operand || u->operand->kind != K::Identifier) return plan;
+        counter = static_cast<const nodes::Identifier*>(u->operand);
+    } else {
+        return plan;
+    }
+    if (counter->resolved != iv) return plan;
+
+    if (f->condition->kind != K::BinaryExpression) return plan;
+    auto* cond = static_cast<nodes::BinaryExpression*>(f->condition);
+    if (cond->resolved || cond->op != TK::LessThan || !cond->left || cond->left->kind != K::Identifier || static_cast<const nodes::Identifier*>(cond->left)->resolved != iv) return plan;
+    if (!counter_read_only(cond->right, iv) || !counter_read_only(f->body, iv)) return plan;
+    plan.counter = counter;
+
+    const std::string_view init = static_cast<const nodes::Literal*>(vd->m_initializer)->value;
+    const bool zero = init == "0" || init == "0u" || init == "0ul" || init == "0l" || init == "0U" || init == "0UL";
+    if (!zero || !cond->right || cond->right->kind != K::CallExpression) return plan;
+    auto* call = static_cast<nodes::CallExpression*>(cond->right);
+    if (!call->m_arguments.empty() || !call->m_callee || call->m_callee->kind != K::MemberAccessExpression) return plan;
+    auto* ma = static_cast<nodes::MemberAccessExpression*>(call->m_callee);
+    if (ma->m_op != nodes::MemberAccessExpression::Op::Dot || ma->m_member != "size" || !ma->m_object || ma->m_object->kind != K::Identifier) return plan;
+    auto* cont = static_cast<const nodes::Identifier*>(ma->m_object);
+    if (!cont->resolved || !fast_container_type(type_of(cont))) return plan;
+    std::vector<const nodes::SubscriptExpression*> found;
+    if (!unchecked_body_ok(f->body, cont->resolved, iv, found) || found.empty()) return plan;
+    for (const nodes::SubscriptExpression* sx : found) m_unchecked_subscripts.insert(sx);
+    plan.container = cont;
+    plan.unchecked = true;
+    Type* ct = value_type(type_of(cont));
+    plan.touch = !(ct && ct->cv().is_const);
+    return plan;
+}
+
 bool CppEmitter::is_temporary_value(nodes::ASTNode* e) {
     if (!e) return false;
     if (e->kind != K::CallExpression && e->kind != K::BinaryExpression && e->kind != K::CastExpression) return false;
@@ -2170,6 +2384,7 @@ std::string CppEmitter::subscript(nodes::SubscriptExpression* s) {
         if (s->m_array && s->m_array->kind == K::MemberAccessExpression) return member_object(static_cast<nodes::MemberAccessExpression*>(s->m_array)) + local_name(s->pack_element->name);
         return symbol_ref(s->pack_element, s);
     }
+    if (m_unchecked_subscripts.count(s)) return "walnut_rt::coll::fast_at(" + expr(s->m_array) + ".native, " + expr(s->m_index) + ")";
     if (s->resolved) return call_operator_symbol(s->resolved, { s->m_array, s->m_index }, s);
     Type* at = value_type(type_of(s->m_array));
     if (is_string_t(at)) return "walnut_rt::char_at(" + expr(s->m_array) + ", " + expr(s->m_index) + ")";
@@ -3198,14 +3413,18 @@ void CppEmitter::statement_body(CodeBuffer& os, nodes::ASTNode* s) {
 
         case K::ForStatement: {
             auto* f = static_cast<nodes::ForStatement*>(s);
+            const FastLoop plan = plan_fast_loop(f);
             const std::string counter = open_loop_guard(os, s);
+            if (plan.unchecked && plan.touch) os << pad() << "walnut_rt::coll::touch_if_nonempty(" << expr(const_cast<nodes::Identifier*>(plan.container)) << ".native);\n";
             os << pad() << "for (";
             if (f->has_var_init && f->var_init && f->var_init->kind == K::VariableDeclaration) os << local_decl(static_cast<nodes::VariableDeclaration*>(f->var_init), false);
             else if (f->initializer) os << expr(f->initializer);
             os << "; ";
-            if (f->condition) os << truthy(f->condition);
+            if (plan.unchecked) os << "walnut_rt::coll::below_size(" << expr(const_cast<nodes::Identifier*>(plan.counter)) << ", " << expr(const_cast<nodes::Identifier*>(plan.container)) << ".native)";
+            else if (f->condition) os << truthy(f->condition);
             os << "; ";
-            if (f->increment) os << expr(f->increment);
+            if (plan.counter) os << "(walnut_rt::loop_step(" << expr(const_cast<nodes::Identifier*>(plan.counter)) << ") ? void() : void(" << expr(f->increment) << "))";
+            else if (f->increment) os << expr(f->increment);
             os << ") ";
             loop_body(os, f->body);
             os << "\n";
@@ -3223,7 +3442,10 @@ void CppEmitter::statement_body(CodeBuffer& os, nodes::ASTNode* s) {
                 Type* el = value_type(type_of(f->iter_get));
                 os << pad() << "{\n";
                 ++m_indent;
-                os << pad() << "auto&& " << local_name(f->range_sym->name) << " = " << expr(f->m_container) << ";\n";
+                Type* range_t = f->range_sym->bound_type;
+                if (range_t && range_t->is_reference()) range_t = static_cast<semantics::ReferenceType*>(range_t)->referent();
+                const bool const_view = range_t && range_t->cv().is_const && !(value_type(type_of(f->m_container)) && value_type(type_of(f->m_container))->cv().is_const);
+                os << pad() << (const_view ? "const auto& " : "auto&& ") << local_name(f->range_sym->name) << " = " << expr(f->m_container) << ";\n";
                 os << pad() << "auto " << local_name(f->it_sym->name) << " = " << expr(f->begin_call) << ";\n";
                 os << pad() << "auto " << local_name(f->end_sym->name) << " = " << expr(f->end_call) << ";\n";
                 os << pad() << "for (; " << truthy(f->iter_cond) << "; " << expr(f->iter_next) << ") {\n";
@@ -3260,28 +3482,34 @@ void CppEmitter::statement_body(CodeBuffer& os, nodes::ASTNode* s) {
                 : expr(f->m_container);
             if (is_string_t(cont)) { range = "walnut_rt::decode_utf8(" + range + ")"; el = m_types.builtin(BK::Char); }
             else if (is_dynamic(cont)) { range = "walnut_rt::dynamic_items(" + range + ")"; el = m_types.dynamic_(); }
+            const bool loop_const = f->m_modifiers.has(RM::Const) || f->m_element_type.modifiers.has(RM::Const);
+            const bool read_only = f->is_structured_binding() ? (!f->binding_by_ref || loop_const) : (!by_ref || loop_const);
+            if (read_only) {
+                const std::string held = "walnut_range_" + std::to_string(m_temp++);
+                os << pad() << "{\n";
+                ++m_indent;
+                os << pad() << "auto&& " << held << " = " << range << ";\n";
+                range = "walnut_rt::read_only(" + held + ")";
+            }
             os << pad() << "for (auto&& " << tmp << " : " << range << ") {\n";
             ++m_indent;
 
             if (f->is_structured_binding()) {
-                const bool is_const = f->m_modifiers.has(RM::Const) || f->m_element_type.modifiers.has(RM::Const);
-                os << pad() << binding_block(f->binding_source, f->binding_by_ref, is_const, tmp, f->binding_symbols, f) << "\n";
-                os << pad();
-                loop_body(os, f->m_body);
-                os << "\n";
-                --m_indent;
-                os << pad() << "}\n";
-                break;
+                os << pad() << binding_block(f->binding_source, f->binding_by_ref, loop_const, tmp, f->binding_symbols, f) << "\n";
+            } else {
+                if (!et) et = el;
+                if (by_ref) os << pad() << cpp_type(et, f) << " " << local_name(f->m_var_name) << " = " << tmp << ";\n";
+                else os << pad() << cpp_type(et, f) << " " << local_name(f->m_var_name) << " = " << (el ? convert(tmp, el, et, f) : tmp) << ";\n";
             }
-
-            if (!et) et = el;
-            if (by_ref) os << pad() << cpp_type(et, f) << " " << local_name(f->m_var_name) << " = " << tmp << ";\n";
-            else os << pad() << cpp_type(et, f) << " " << local_name(f->m_var_name) << " = " << (el ? convert(tmp, el, et, f) : tmp) << ";\n";
             os << pad();
             loop_body(os, f->m_body);
             os << "\n";
             --m_indent;
             os << pad() << "}\n";
+            if (read_only) {
+                --m_indent;
+                os << pad() << "}\n";
+            }
             break;
         }
 
@@ -3728,8 +3956,15 @@ void CppEmitter::collect_last_uses(const nodes::FunctionParameters* params, Span
     }
 }
 
+bool CppEmitter::is_bound_template_instance(const FuncInfo& f) const {
+    if (!f.inst || !f.decl || f.decl->kind != K::FunctionDeclaration) return false;
+    auto* fd = static_cast<nodes::FunctionDeclaration*>(f.decl);
+    return !fd->has_body() && !fd->native_name.empty();
+}
+
 void CppEmitter::emit_function_body(CodeBuffer& os, const FuncInfo& f) {
     if (skips_function_definition(f)) return;
+    if (is_bound_template_instance(f)) return;
     if (!claim_definition((f.owner ? f.owner->cname + "::" : std::string()) + function_name(f.sym))) return;
     const bool shared = !needs_header_body(f) && shares_function_definition(f);
     EnvScope outer(m_types, outer_env(f));
@@ -3978,7 +4213,11 @@ std::string CppEmitter::native_args(const nodes::FunctionParameters* ps) {
 
     for (const nodes::FunctionParameter* p : ps->m_params) {
         if (p->expanded_pack) {
-            for (Sym* es : p->pack_symbols) { if (!out.empty()) out += ", "; out += local_name(es->name); }
+            for (Sym* es : p->pack_symbols) {
+                if (!out.empty()) out += ", ";
+                const std::string pack_name = local_name(es->name);
+                out += "std::forward<decltype(" + pack_name + ")>(" + pack_name + ")";
+            }
             continue;
         }
 
@@ -4101,11 +4340,16 @@ void CppEmitter::emit_native_record(CodeBuffer& os, RecordInfo* r) {
         const bool used = n->kind == K::FunctionDeclaration ? static_cast<nodes::FunctionDeclaration*>(n)->native_used : (static_cast<nodes::OperatorFunctionDeclaration*>(n)->native_used || static_cast<nodes::OperatorFunctionDeclaration*>(n)->is_conversion());
         if (has_body) os << "    " << function_header(f, false, true) << ";\n";
         else if (!used) continue;
-        else os << "    template <int W_ = 0> " << function_header(f, false, true) << " { " << native_body(f, nt) << " }\n";
+        else os << "    template <int W_ = 0> WALNUT_FORCE_INLINE " << function_header(f, false, true) << " { " << native_body(f, nt) << " }\n";
     }
 
     for (const FuncInfo& f : m_functions) {
         if (f.owner != r || !f.inst || f.inst->sym != f.sym || f.inst == r->env) continue;
+        if (is_bound_template_instance(f)) {
+            EnvScope env(m_types, &f.inst->env);
+            os << "    template <int W_ = 0> WALNUT_FORCE_INLINE " << function_header(f, false, true) << " { " << native_body(f, nt) << " }\n";
+            continue;
+        }
         os << "    " << function_header(f, false, true) << ";\n";
     }
 
@@ -4114,9 +4358,55 @@ void CppEmitter::emit_native_record(CodeBuffer& os, RecordInfo* r) {
     m_current_record = saved;
 }
 
+void CppEmitter::plan_relocation(RecordInfo* r) {
+    nodes::RecordDeclaration* rd = r->decl;
+    if (!rd || rd->is_union() || !rd->all_bases().empty()) return;
+    std::vector<std::string> parts;
+    for (const auto& member : rd->get_members()) {
+        nodes::ASTNode* n = member.node;
+        if (!n) continue;
+        switch (n->kind) {
+            case K::DestructorDeclaration:
+            case K::ArrayDeclaration:
+                return;
+            case K::ConstructorDeclaration: {
+                auto* c = static_cast<nodes::ConstructorDeclaration*>(n);
+                if (c->m_parameters && c->m_parameters->m_params.size() == 1) {
+                    Type* pt = m_types.canonicalize(c->m_parameters->m_params[0]->m_type);
+                    if (pt && pt->is_reference()) return;
+                }
+                break;
+            }
+            case K::FunctionDeclaration:
+                if (static_cast<nodes::FunctionDeclaration*>(n)->qualifiers().has_any(FQ::Virtual | FQ::Override)) return;
+                break;
+            case K::VariableDeclaration: {
+                auto* v = static_cast<nodes::VariableDeclaration*>(n);
+                if (v->get_type_info().modifiers.has(RM::Static)) break;
+                if (is_lazy_decl(v)) return;
+                Type* t = m_types.canonicalize(v->get_type_info());
+                if (!t || t->is_reference()) return;
+                parts.push_back("fizmo::is_trivially_relocatable<" + cpp_type(m_types.strip_cv(t), v) + ">::value");
+                break;
+            }
+            default:
+                break;
+        }
+    }
+    if (parts.empty()) return;
+    std::string all;
+    for (const std::string& p : parts) all += (all.empty() ? "" : " && ") + p;
+    m_relocation_specs.emplace_back(r->cname, "(" + all + ")");
+}
+
 void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
-    if (r->native) { emit_native_record(os, r); return; }
+    if (r->native) {
+        emit_native_record(os, r);
+        m_relocation_specs.emplace_back(r->cname, "fizmo::is_trivially_relocatable<std::remove_reference_t<decltype(std::declval<" + r->cname + "&>().native)>>::value");
+        return;
+    }
     EnvScope env(m_types, r->env ? &r->env->env : nullptr);
+    plan_relocation(r);
     RecordInfo* saved = m_current_record;
     m_current_record = r;
     long long struct_align = r->decl->m_alignment ? r->decl->m_alignment->align_value : 0;

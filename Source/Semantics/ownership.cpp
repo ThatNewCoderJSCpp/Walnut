@@ -89,9 +89,54 @@ void OwnershipChecker::find(nodes::ASTNode* n) {
 
 void OwnershipChecker::check_function(const nodes::ASTNode* fn, nodes::FunctionParameters* params, nodes::ASTNode* body, const parser_types::TypeInfo* ret) {
     const bool saved = m_here_safe;
+    const bool saved_owned = m_returns_owned;
+    const bool saved_array = m_owned_array;
     m_here_safe = nodes::in_safe_code(fn);
+    const auto* fd = fn && fn->kind == K::FunctionDeclaration ? static_cast<const nodes::FunctionDeclaration*>(fn) : nullptr;
+    m_returns_owned = fd && fd->returns_owned;
+    m_owned_array = fd && fd->owned_array;
     check_function(params, body, ret);
     m_here_safe = saved;
+    m_returns_owned = saved_owned;
+    m_owned_array = saved_array;
+}
+
+const nodes::FunctionDeclaration* OwnershipChecker::owned_callee(const nodes::ASTNode* e) {
+    if (!e || e->kind != K::CallExpression) return nullptr;
+    const Symbol* sym = static_cast<const nodes::CallExpression*>(e)->resolved;
+    const nodes::ASTNode* d = sym ? sym->decl : nullptr;
+    if (d && d->kind == K::TemplateDeclaration) d = static_cast<const nodes::TemplateDeclaration*>(d)->m_declaration;
+    if (!d || d->kind != K::FunctionDeclaration) return nullptr;
+    const auto* f = static_cast<const nodes::FunctionDeclaration*>(d);
+    return f->returns_owned ? f : nullptr;
+}
+
+std::string OwnershipChecker::callee_text(const nodes::FunctionDeclaration* f) {
+    if (!f || f->m_name_parts.empty()) return "this call";
+    return "'" + std::string(f->m_name_parts.back()) + "()'";
+}
+
+void OwnershipChecker::check_owned_return(nodes::ReturnStatement* r) {
+    nodes::ASTNode* value = r->m_value;
+    const char* want = m_owned_array ? "memory from 'new[]'" : "memory from 'new'";
+    if (!value || is_null(value)) return;
+    if (value->kind == K::NewExpression) {
+        if (static_cast<nodes::NewExpression*>(value)->is_array != m_owned_array) {
+            error(r->line, std::string("this function returns 'owned") + (m_owned_array ? "[]" : "") + "', so it has to return " + want + (m_owned_array ? ", not 'new'" : ", not 'new[]'; write '-> owned[]' for an array"));
+        }
+        return;
+    }
+    if (const nodes::FunctionDeclaration* f = owned_callee(value)) {
+        if (f->owned_array != m_owned_array) error(r->line, callee_text(f) + " returns " + (f->owned_array ? "an owned array" : "owned memory that isn't an array") + ", but this function returns 'owned" + (m_owned_array ? "[]" : "") + "'");
+        return;
+    }
+    if (Symbol* direct = symbol_of(value)) {
+        if (Var* v = var(direct); v && v->pointer && v->from_new && v->life == Life::Live) {
+            if (v->new_array != m_owned_array) error(r->line, quoted(direct->name) + (v->new_array ? " holds memory from 'new[]'" : " holds memory from 'new'") + ", but this function returns 'owned" + (m_owned_array ? "[]" : "") + "'");
+            return;
+        }
+    }
+    error(r->line, std::string("this function returns 'owned") + (m_owned_array ? "[]" : "") + "', so in safe code every 'return' has to give " + want + " that the compiler can follow (a 'new' expression, a local pointer that holds it, a call to another 'owned' function, or 'nullptr'); mark the function 'unsafe' if it hands over memory some other way");
 }
 
 void OwnershipChecker::check_function(nodes::FunctionParameters* params, nodes::ASTNode* body, const parser_types::TypeInfo* ret) {
@@ -114,12 +159,12 @@ void OwnershipChecker::check_function(nodes::FunctionParameters* params, nodes::
 
     if (body->kind == K::BlockStatement) {
         const bool saved = m_here_safe;
-        m_here_safe = m_here_safe || nodes::in_safe_code(body);
+        m_here_safe = nodes::is_unsafe_marked(body) ? false : (m_here_safe || nodes::in_safe_code(body));
         for (nodes::ASTNode* s : static_cast<nodes::BlockStatement*>(body)->statements) statement(s);
         m_here_safe = saved;
     } else {
         const bool saved = m_here_safe;
-        m_here_safe = m_here_safe || nodes::in_safe_code(body);
+        m_here_safe = nodes::is_unsafe_marked(body) ? false : (m_here_safe || nodes::in_safe_code(body));
         expr(body, Use::Escape);
         m_here_safe = saved;
     }
@@ -182,7 +227,7 @@ void OwnershipChecker::block(nodes::BlockStatement* b) {
 void OwnershipChecker::statement(nodes::ASTNode* s) {
     if (!s || !m_flow.live) return;
     const bool saved = m_here_safe;
-    m_here_safe = m_here_safe || nodes::in_safe_code(s);
+    m_here_safe = nodes::is_unsafe_marked(s) ? false : (m_here_safe || nodes::in_safe_code(s));
     statement_in_place(s);
     m_here_safe = saved;
 }
@@ -193,6 +238,12 @@ void OwnershipChecker::statement_in_place(nodes::ASTNode* s) {
             block(static_cast<nodes::BlockStatement*>(s));
             break;
         case K::ExpressionStatement:
+            if (m_here_safe) {
+                if (const nodes::FunctionDeclaration* f = owned_callee(static_cast<nodes::ExpressionStatement*>(s)->expr)) {
+                    nodes::ASTNode* call = static_cast<nodes::ExpressionStatement*>(s)->expr;
+                    error(s->line ? s->line : call->line, callee_text(f) + " hands over memory that the caller must " + (f->owned_array ? "delete[]" : "delete") + ", and the result is thrown away here, so it leaks; keep it in a variable and " + (f->owned_array ? "'delete[]'" : "'delete'") + " it, or pass it to an owner such as " + (f->owned_array ? "std::memory::UniqueArray" : "std::memory::UniquePtr"));
+                }
+            }
             expr(static_cast<nodes::ExpressionStatement*>(s)->expr, Use::Read);
             break;
         case K::VariableDeclaration:
@@ -422,6 +473,7 @@ void OwnershipChecker::jump(nodes::SingleStatement* s) {
 void OwnershipChecker::return_statement(nodes::ReturnStatement* r) {
     nodes::ASTNode* value = r->m_value;
     Symbol* keep = nullptr;
+    if (m_returns_owned && m_here_safe) check_owned_return(r);
     if (value) {
         Symbol* direct = symbol_of(value);
         if (m_returns_ref && direct) {
@@ -661,6 +713,10 @@ void OwnershipChecker::initialize(Symbol* sym, nodes::ASTNode* right, std::uint3
         expr(right, Use::Read);
         from_new = true;
         new_array = static_cast<nodes::NewExpression*>(right)->is_array;
+    } else if (const nodes::FunctionDeclaration* owner = owned_callee(right)) {
+        expr(right, Use::Read);
+        from_new = true;
+        new_array = owner->owned_array;
     } else if (right && right->kind == K::ReferenceExpression) {
         nodes::ASTNode* operand = static_cast<nodes::ReferenceExpression*>(right)->operand;
         Symbol* t = symbol_of(operand);

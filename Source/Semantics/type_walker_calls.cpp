@@ -1714,12 +1714,22 @@ bool TypeWalker::is_object_member(const Symbol* s) {
     return false;
 }
 
+void TypeWalker::promote_unsafe_subtree(nodes::ASTNode* n) {
+    if (!n || n->safety != nodes::SafetyUnsafeOutside) return;
+    n->safety = nodes::SafetyUnsafe;
+    nodes::for_each_child(n, [](nodes::ASTNode* c) { promote_unsafe_subtree(c); });
+}
+
 void TypeWalker::mark_safe_subtree(nodes::ASTNode* n) {
     mark_safe_subtree(n, nodes::SafetySafe);
 }
 
 void TypeWalker::mark_safe_subtree(nodes::ASTNode* n, std::uint8_t level) {
     if (!n) return;
+    if (nodes::is_unsafe_marked(n)) {
+        promote_unsafe_subtree(n);
+        return;
+    }
     n->safety = level;
     nodes::for_each_child(n, [level](nodes::ASTNode* c) { mark_safe_subtree(c, level); });
 }
@@ -1738,6 +1748,7 @@ TypeWalker::SelfRules TypeWalker::enter_self_rules(nodes::ASTNode* fn, Symbol* s
                       || (fn->kind == K::OperatorFunctionDeclaration && static_cast<nodes::OperatorFunctionDeclaration*>(fn)->hoisted_friend);
     const bool member = rec && !hoisted;
     if (member && nodes::in_safe_code(rec) && fn->safety == nodes::SafetyNone) mark_safe_subtree(fn, rec->safety);
+    if (member && nodes::in_safe_code(rec) && fn->safety == nodes::SafetyUnsafeOutside) promote_unsafe_subtree(fn);
 
     const bool is_static = fn->kind == K::FunctionDeclaration && static_cast<nodes::FunctionDeclaration*>(fn)->get_modifiers().has(modifiers::RawModifiers::Static);
     const bool has_receiver = params && params->has_receiver();
@@ -1832,7 +1843,7 @@ void TypeWalker::safety_error(const nodes::ASTNode* at, std::uint32_t line, cons
 }
 
 void TypeWalker::not_safe(nodes::ASTNode* at, const std::string& what) {
-    safety_error(at, at->line, what + " isn't allowed in safe code; move it into a function that isn't marked 'safe' and call that");
+    safety_error(at, at->line, what + " isn't allowed in safe code; mark the function or a block around it 'unsafe', or move it into a function that isn't marked 'safe'");
 }
 
 void TypeWalker::check_safe_expression(nodes::ASTNode* e) {

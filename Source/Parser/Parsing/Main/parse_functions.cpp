@@ -386,9 +386,27 @@ nodes::ASTNode* Parser::parse_function_declaration(
     bool has_arrow = match(tokenizing::Token::Kind::SingleRightArrow) || match(tokenizing::Token::Kind::DoubleRightArrow);
 
     std::string_view native_as;
+    bool returns_owned = false;
+    bool owned_array = false;
 
     if (has_arrow) {
-        return_type = parse_return_type();
+        if (current_token().kind() == tokenizing::Token::Kind::Identifier && current_token().lexeme() == "owned"
+            && (lookahead().kind() != tokenizing::Token::Kind::LeftCurly && lookahead().kind() != tokenizing::Token::Kind::Semicolon && lookahead().kind() != tokenizing::Token::Kind::AsKeyword)) {
+            const tokenizing::Token owned_token = current_token();
+            advance();
+            returns_owned = true;
+            if (current_token().kind() == tokenizing::Token::Kind::LeftSquare && lookahead().kind() == tokenizing::Token::Kind::RightSquare) {
+                advance();
+                advance();
+                owned_array = true;
+            }
+            return_type = parse_return_type();
+            if (!return_type.has_pointer() || return_type.has_reference()) {
+                throw ParserError::invalid_declaration(reporter, owned_token, "'owned' marks a pointer the caller must delete, so it goes before a pointer type, as in '-> owned T*' (or '-> owned[] T*' for memory from 'new[]')");
+            }
+        } else {
+            return_type = parse_return_type();
+        }
         if (m_native_record_depth > 0 && match(tokenizing::Token::Kind::AsKeyword)) native_as = parse_native_name("Expected the name of the C++ method or function in quotes after 'as'");
 
         if (concrete_match(tokenizing::Token::Kind::LeftCurly)) {
@@ -512,6 +530,8 @@ nodes::ASTNode* Parser::parse_function_declaration(
 
         if (is_specialization) { decl->set_specialization(std::move(spec_args)); }
         decl->native_name = native_as;
+        decl->returns_owned = returns_owned;
+        decl->owned_array = owned_array;
         return decl;
     }
 

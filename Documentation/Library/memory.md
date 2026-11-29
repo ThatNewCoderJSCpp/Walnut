@@ -1,6 +1,6 @@
 # memory
 
-`memory` has the smart pointers `UniquePtr`, `SharedPtr` and `WeakPtr`, which own objects made with `new` and delete them when they're no longer used, and `Arena`, a fast allocator for many objects that are thrown away together, such as the nodes of a tree built for one frame or one request. Making an object in an arena is a bump of a pointer, and `reset()` frees everything at once; it's Fizmo's `fizmo::Arena`.
+`memory` has the smart pointers `UniquePtr`, `SharedPtr` and `WeakPtr`, which own objects made with `new` and delete them when they're no longer used, their array forms `UniqueArray` and `SharedArray`, and `Arena`, a fast allocator for many objects that are thrown away together, such as the nodes of a tree built for one frame or one request. Making an object in an arena is a bump of a pointer, and `reset()` frees everything at once; it's Fizmo's `fizmo::Arena`.
 
 ```walnut
 import module.memory
@@ -13,12 +13,13 @@ Everything is in the namespace `std::memory`.
 1. [Smart pointers](#smart-pointers)
 2. [UniquePtr](#uniqueptr)
 3. [SharedPtr](#sharedptr)
-4. [WeakPtr](#weakptr)
-5. [EnableSharedFromThis](#enablesharedfromthis)
-6. [Arenas](#arenas)
-7. [Tracking memory](#tracking-memory)
-8. [Copying and moving items](#copying-and-moving-items)
-9. [Errors](#errors)
+4. [UniqueArray and SharedArray](#uniquearray-and-sharedarray)
+5. [WeakPtr](#weakptr)
+6. [EnableSharedFromThis](#enablesharedfromthis)
+7. [Arenas](#arenas)
+8. [Tracking memory](#tracking-memory)
+9. [Copying and moving items](#copying-and-moving-items)
+10. [Errors](#errors)
 
 ## Smart pointers
 
@@ -70,7 +71,7 @@ This prints `circle 0`, `circle 2 3` and `1 0`. Both circles are deleted on the 
 - **Base classes.** A smart pointer to a class converts to a smart pointer to one of its base classes, as above. Deleting through a base class pointer runs the right destructor, because a class with virtual methods has a virtual destructor. `static_pointer_cast<U>(p)` and `dynamic_pointer_cast<U>(p)` convert a `SharedPtr` to a derived class; `dynamic_pointer_cast` checks the object's real type and gives an empty pointer when it doesn't match.
 - **Checked.** `*p` and `p->` on an empty smart pointer throw a [`std::errors::pointer_error`](#errors) instead of crashing.
 - **Threads.** The counts that `SharedPtr` and `WeakPtr` keep are atomic, so copies of one `SharedPtr` can be made, dropped and locked from several threads at once. The object itself isn't protected; use a [`Mutex`](threading.md) for that.
-- **Arrays.** For many objects, use a [`Vector`](collections.md) inside a smart pointer, as in `SharedPtr<Vector<int>>`, or a `Vector` of smart pointers.
+- **Arrays.** [`UniqueArray<T>` and `SharedArray<T>`](#uniquearray-and-sharedarray) own an array made with `new T[n]` and free it with `delete[]`. An [`Arena`](#arenas) makes arrays too, with `make_array`. For an array that grows, use a [`Vector`](collections.md).
 
 ## UniquePtr
 
@@ -83,7 +84,7 @@ This prints `circle 0`, `circle 2 3` and `1 0`. Both circles are deleted on the 
 | `UniquePtr<Base>: b = std::move(p);` | Moves ownership into a pointer to a base class. A named `UniquePtr` has to be moved; a temporary such as `make_unique<Derived>()` converts on its own |
 | `*p`, `p->member`, `p.value()` | The object |
 | `get()` | The plain `T*`, or `nullptr`. It still belongs to the `UniquePtr` |
-| `release()` | Gives up ownership and returns the `T*`, which the caller must now delete |
+| `release()` | Gives up ownership and returns the `T*` as [`owned T*`](../../documentation.md#safe-code), which the caller must now delete (safe code can) |
 | `reset()`, `reset(raw)` | Deletes the object, and takes over `raw` if given |
 | `swap(other)` | Swaps the two objects |
 | `valid()`, `empty()`, `if (p)` | Whether it points to an object |
@@ -107,6 +108,56 @@ This prints `circle 0`, `circle 2 3` and `1 0`. Both circles are deleted on the 
 | `swap(other)`, `valid()`, `empty()`, `if (p)`, `==` | As for `UniquePtr` |
 | `same_owner(other)`, `owner_before(other)` | Whether two pointers share ownership of the same object, and an order on owners for sorting |
 | `static_pointer_cast<U>(p)`, `dynamic_pointer_cast<U>(p)` | `p` as a `SharedPtr<U>`, sharing ownership with `p` |
+
+## UniqueArray and SharedArray
+
+`UniqueArray<T>` and `SharedArray<T>` are `UniquePtr` and `SharedPtr` for an array: they own memory made with `new T[n]`, remember its size, check every index, and free it with `delete[]`. A `UniqueArray` has one owner and can only be moved; copies of a `SharedArray` share the array, which is freed when the last copy is gone. Their counts are atomic, as for `SharedPtr`.
+
+```walnut
+import module.memory
+import module.collections
+import module.io
+
+using namespace std::memory;
+
+safe function main() -> int {
+    UniqueArray<int>: a = make_unique_array<int>(4, 7);
+    a[1] = 3;
+    int: sum = 0;
+    for (int: x in a) {
+        sum += x;
+    }
+    SharedArray<string>: names = make_shared_array<string>(2, static_cast<string>("hi"));
+    SharedArray<string>: also = names;
+    also[1] = "yo";
+    std::collections::DynamicArray<int>: d;
+    d.push_back(5);
+    UniqueArray<int>: taken = unique_array_from(d);
+    std::io::println(sum, " ", names[1], " ", names.use_count(), " ", taken[0], " ", d.size());
+    return 0;
+} end function main
+```
+
+This prints `24 yo 2 5 0`. It's all [safe code](../../documentation.md#safe-code): nothing has to be freed by hand.
+
+| Written | Does |
+|---|---|
+| `make_unique_array<T>(n)`, `make_shared_array<T>(n)` | `n` elements made with `T()` (numbers start at 0) |
+| `make_unique_array<T>(n, fill)`, `make_shared_array<T>(n, fill)` | `n` copies of `fill` |
+| `make_unique_array<T>(vector)`, `make_shared_array<T>(vector)` | A copy of a `Vector`'s elements |
+| `unique_array_from(c)`, `shared_array_from(c)` | Takes the elements of a `DynamicArray`, `SmallVector` or `Vector` and leaves it empty. For the first two it is [`release()`](collections.md#fizmo-array-extras) with the result put straight into an owner, so safe code can use it |
+| `UniqueArray<T>(raw, n)`, `SharedArray<T>(raw, n)` | Take over `n` elements made with `new T[n]` |
+| `SharedArray<T>(std::move(unique))` | Takes over a `UniqueArray<T>` |
+| `a[i]`, `at(i)`, `front()`, `back()` | An element; an index outside the array throws a [`pointer_error`](#errors) |
+| `size()`, `empty()`, `valid()`, `if (a)` | The element count, whether it is 0, and whether it owns an array |
+| `for (x in a)`, `begin()`, `end()`, `data()`, `get()` | The elements, or the plain `T*` (which still belongs to the owner) |
+| `to_vector()` | A copy as a `Vector` |
+| `release()` (`UniqueArray`) | Gives up ownership and returns the `T*` as `owned[] T*`, which the caller must free with `delete[]` (safe code can) |
+| `reset()`, `reset(raw, n)` | Frees the array (for `SharedArray`, stops sharing it), and takes over `raw` if given |
+| `swap(other)`, `==` | Swaps two owners; whether two owners hold the same array |
+| `use_count()`, `unique()` (`SharedArray`) | How many `SharedArray`s share the array, and whether this is the only one |
+
+There is no weak form of `SharedArray`; use `SharedPtr<Vector<T>>` with a `WeakPtr` when something needs to watch an array without keeping it alive.
 
 ## WeakPtr
 

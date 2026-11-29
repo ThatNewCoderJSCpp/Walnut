@@ -147,6 +147,8 @@ struct Options {
     bool                                             no_cache = false;
     std::string                                      random_seed;
     bool                                             opt_set = false;
+    bool                                             lto = false;
+    bool                                             native_cpu = false;
     DebugMode                                        debug = DebugMode::None;
     bool                                             line_map = false;
     std::string                                      line_map_path;
@@ -315,6 +317,9 @@ std::string finalize_cpp(const std::string& raw, const Options& o, const std::st
 bool write_line_map(const Options& o, const std::string& cpp_name, const std::vector<LineMapEntry>& map);
 std::string cxx_cmd(const Options& o);
 std::string compile_flags(const Options& o);
+std::string inline_budget_flags(const Options& o, const std::string& version);
+std::string tuning_flags(const Options& o, const std::string& version);
+std::string lto_link_flags(const Options& o);
 std::string c_flags(const Options& o);
 LinkLibs link_libraries(const Options& o);
 void report_compile_failure(const Options& o, const LinkLibs& libs, const fs::path& kept);

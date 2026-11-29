@@ -75,7 +75,7 @@ This prints `apple fig fig pear pear` and `pears: 2, kinds: 3`.
 | Container | Is | Good at |
 |---|---|---|
 | `Vector<T>` | A growable array (C++'s `std::vector`) | The default choice: fast indexing, fast adding and removing at the end |
-| `DynamicArray<T>` | Fizmo's growable array | Like `Vector`, plus adding and removing at the front |
+| `DynamicArray<T>` | Fizmo's growable array | Like `Vector`, plus adding and removing at the front, constant-time unordered removal and the [Fizmo extras](#fizmo-array-extras); measured faster than `Vector` at copying, resizing, and inserting or removing `string`s near the front (`Tools/benchmarks/containers.wal`) |
 | `SmallVector<T, N>` | Fizmo's array that keeps its first `N` elements inside itself | Many small lists, without allocating memory for each |
 | `Span<T>` | A view of elements stored somewhere else | Passing part or all of an array to a function without copying |
 | `LinkedList<T>` | A doubly linked list | Adding and removing at both ends; elements never move |
@@ -129,6 +129,16 @@ function main() -> int {
 
 Here `last` is `1`, `v` holds `3 5 7 9`, `where` is `3`, `has` is `false` and `zeros` holds three `0`s.
 
+`emplace_back` builds the element where it will live instead of building it first and copying or moving it in. The arguments go straight to `T`'s constructor; a class with no matching constructor but public fields is built from them in order, as with `T{a, b}`. It gives back a reference to the new element, so it can be filled in further:
+
+```walnut
+std::collections::Vector<Person>: people;
+Person&: p = people.emplace_back("Ada", 36);
+people.emplace_back();
+```
+
+`DynamicArray` and `SmallVector` have the same `emplace_back`. Because the reference it gives back can change the element, `emplace_back` forgets any [known order](#known-order), the same as taking `back()`; use `push_back` to keep it when the new value still fits.
+
 A `Vector<T>` is a C++ `std::vector`, so it grows and moves its elements the same way. The one difference is `Vector<bool>`, which stores one byte per element instead of packing bits like C++'s `std::vector<bool>`, so `v[i]` gives a real `bool&`.
 
 | Method | Does |
@@ -138,12 +148,13 @@ A `Vector<T>` is a C++ `std::vector`, so it grows and moves its elements the sam
 | `v[i]`, `at(i)` | The element at `i` |
 | `front()`, `back()` | The first and last elements |
 | `push_back(value)`, `pop_back()` | Add at the end, or remove the last element and give it back |
+| `emplace_back(args...)` | Build a new last element in place from `args` and give a reference to it |
 | `insert(i, value)`, `erase(i)` | Add before position `i`, or remove the element at `i` and give it back |
 | `remove(value)` | Remove every element equal to `value`; gives how many were removed |
 | `resize(n)`, `resize(n, value)` | Grow (filling with `T()` or `value`) or shrink to `n` elements |
 | `reserve(n)`, `capacity()`, `shrink_to_fit()` | Control how much memory is set aside |
 | `extend(other)` | Append all of another vector |
-| `reverse()`, `sort()` | Reverse, or sort from smallest to largest with `<` |
+| `reverse()`, `sort()` | Reverse, or sort from smallest to largest with `<`, picking the fastest method for the element type |
 | `swap(other)` | Exchange contents with another vector |
 | `data()`, `begin()`, `end()` | Pointers to the elements |
 | `==`, `!=` | Compare element by element |
@@ -172,10 +183,11 @@ Here `first` is `9` and `grid` ends as `-1 -1 5 -1 0 0`.
 - `DynamicArray<T>: a(n)` makes `n` elements of `T()`, and `a(n, value)` makes `n` copies of `value`. `DynamicArray<T>::of(a, b, c)` makes one from values.
 - It has the methods of [`Vector`](#vector) except `filled` and `extend`, plus `push_front(value)`, `pop_front()` and `fill(value)`.
 - `as_span()` gives a [`Span`](#span) over its elements.
+- It also has the extra Fizmo methods listed in [Fizmo array extras](#fizmo-array-extras), and the [parallel methods](#parallel-methods).
 
 ## SmallVector
 
-`SmallVector<T, N>` is Fizmo's `fizmo::collections::SmallVector`. It works like `Vector<T>`, but its first `N` elements live inside the object itself, so a short list needs no memory allocation. Past `N`, it moves everything to the heap and grows like a `Vector`. `N` is `8` when it's left out.
+`SmallVector<T, N>` is Fizmo's `fizmo::collections::SmallVector`. It works like `Vector<T>`, but its first `N` elements live inside the object itself, so a short list needs no memory allocation. Past `N`, it moves everything to the heap and grows like a `Vector`. When `N` is left out (or `0`), it's picked from the element's size: as many as fit in 128 bytes, but at least 4 and at most 64, so 8 `int`s, 4 `string`s or 32 `char`s.
 
 ```walnut
 import module.collections
@@ -192,7 +204,126 @@ function main() -> int {
 
 Here `before` is `true` and `after` is `false`.
 
-It has the methods of [`Vector`](#vector) except `filled` and `extend`, plus `is_inline()`, which is `true` while the elements still fit inside the object.
+It has the methods of [`Vector`](#vector) except `filled` and `extend`, plus `is_inline()`, which is `true` while the elements still fit inside the object, `push_front(value)`, `pop_front()` and `fill(value)`. It also has the [Fizmo array extras](#fizmo-array-extras) and the [parallel methods](#parallel-methods).
+
+### Fizmo array extras
+
+`DynamicArray` and `SmallVector` have these methods on top of the `Vector` ones. Indexes are checked the same way, so an index or range outside the array throws a [`collection_error`](#errors).
+
+| Method | Does |
+|---|---|
+| `remaining_capacity()`, `memory_usage()`, `max_size()` | Free slots before the next allocation, bytes the array uses, and the most elements it can hold |
+| `needs_reallocation()`, `needs_reallocation(n)` | Whether adding 1 (or `n`) elements would allocate |
+| `try_reserve(n)` | Reserve room for `n` elements; `false` instead of an error when memory runs out |
+| `ensure_capacity(n)`, `shrink()`, `deallocate()` | Grow capacity to at least `n` (rounding up like `push_back` does), give back unused room, or free everything |
+| `DynamicArray<T>::with_capacity(n)` | An empty array with room for `n` elements |
+| `assign(n, value)` | Replace everything with `n` copies of `value` |
+| `resize_uninit(n)` | Resize without filling new elements; only for [hardware types](../../documentation.md#hardware-numbers), whose new elements hold whatever was in memory |
+| `is_valid_index(i)`, `get(i)`, `checked(i)`, `get_or(i, fallback)` | Check an index, read with a check, or read with a fallback for a missing index |
+| `middle()`, `middle_index()` | The element at `size() / 2`, and that index |
+| `cbegin()`, `cend()`, `crbegin()`, `crend()` | Read-only iterators |
+| `span()`, `span(start, stop)` | A [`Span`](#span) over all or part of the array |
+| `to_array()`, `copy()`, `copy_from(other)`, `move_from(other)` | Copies, or take over another array's elements (leaving it empty) |
+| `emplace(i, args...)`, `emplace_front(args...)` | Build an element in place at `i` or at the front |
+| `pop(i)`, `pop_at(i)` | The same as `erase(i)` |
+| `pop_back_count(n)`, `pop_front_count(n)` | Remove the last or first `n` elements and give them back as an array |
+| `remove_back()`, `remove_back(n)`, `remove_front()`, `remove_front(n)` | Remove elements without giving them back |
+| `pop_unordered(i)`, `pop_at_unordered(i)` | Remove element `i` in O(1) by moving the last element into its place |
+| `pop_unordered(start, stop)` | Remove a range in O(range) by filling the hole from the end, and give the removed elements back |
+| `pop_if(pred)`, `pop_if_unordered(pred)` | Remove every element `pred` accepts and give them back, keeping the rest in order (or not) |
+| `pop_by_value(v)`, `pop_by_value_unordered(v)` | The same for elements equal to `v` |
+| `remove_by_value(v)`, `remove_by_value_unordered(v)` | Remove every element equal to `v`; gives how many |
+| `take_range(source, start, stop)` | Move `source`'s elements in `[start, stop)` to the end of this array |
+| `replace_at(indices, value)`, `replace_by_value(old, new)` | Set the listed elements, or replace every `old` |
+| `copy_within(from, count, to)`, `move_within(from, count, to)` | Copy or move `count` elements inside the array; the ranges may overlap |
+| `swap_ranges(a, b, count)` | Swap two ranges that don't overlap |
+| `reset()`, `deep_reset()` | Set every element to `T()` |
+| `generate(make)`, `generate(start, stop, make)` | Set elements to `make()` |
+| `iota(start)`, `iota(start, step)` | Set elements to `start`, `start + step`, and so on |
+| `transform_in_place(f)`, `transform_in_place(start, stop, f)` | `transform`, optionally on a range |
+| `partition_in_place(pred)`, `stable_partition_in_place(pred)`, `unsecure_shuffle()` | The same as `partition`, `stable_partition` and `shuffle` |
+| `count_value(v)`, `count_value(v, start, stop)`, `index_of(v)` | Count matches (in a range), or find the first one. Fizmo calls the first `count_of`; `count_of` is a Walnut keyword |
+| `find_indices(v)`, `find_indices_if(pred)` | Every matching index, as a `Vector<unsigned long int>` |
+| `find_subsequence(needle)`, `find_last_subsequence(needle)`, `contains_subsequence(needle)`, `count_subsequence(needle)` | Look for a run of elements (another array of the same kind); `undefined` when it isn't there, like `find` |
+| `min_max()`, `min_max_index()`, `min_element_index()`, `max_element_index()` | Smallest and largest elements or their indexes, as a [`Pair`](#pair) |
+| `equal_range(v)`, `exponential_search(v)`, `fibonacci_search(v)` | Searches for a sorted array; the two searches give `undefined` when `v` isn't there |
+| `mean()`, `product()` | The average (as a `double`) and the product |
+| `frequency()` | Each distinct element with how often it appears, as `Vector<Pair<T, unsigned long int>>` in order of first appearance |
+| `hash()`, `equals(other)`, `equals(other, same)`, `compare(other)` | A hash of all elements, equality (optionally with your own test), and lexicographic order (`-1`, `0` or `1`) |
+| `accumulate_if(init, pred, op)`, `reduce(op)`, `reduce(init, op)`, `fold_right(init, op)`, `fold_right(op)` | Folds; `reduce(op)` and `fold_right(op)` start from an element and throw on an empty array |
+| `scan(init, op)`, `scan(op)`, `prefix_sum()` | Running results, one per element |
+| `map_indexed(f)`, `filter_indexed(pred)`, `flat_map(f)`, `zip_with(other, f)` | `map` and `filter` that also get the index, mapping to many, and combining two arrays element by element |
+| `take_while(pred)`, `drop_while(pred)` | The leading run that passes, or everything after it |
+| `group_by(key)` | Elements grouped by `key(element)`, in order of each key's first appearance, as `Vector<DynamicArray<T>>` |
+| `chunks(n)`, `windows(n)` | Spans over consecutive pieces of `n` elements, or every run of `n`; they look at the array, so don't resize it while you use them |
+| `split(delimiter, keep_empty = true)`, `split_if(pred, keep_empty = true)` | Pieces between delimiters |
+| `concat(other)`, `union_with(other)`, `intersect(other)`, `difference(other)` | Joined, or set-like combinations that keep this array's order |
+| `stable_sorted()`, `stable_sorted(comp)` | A stably sorted copy |
+| `counting_sort_desc()`, `radix_sort_lsd()`, `radix_sort_msd()`, `radix_sort_lsd_desc()`, `radix_sort_msd_desc()` | Names Fizmo uses for `counting_sort(true)` and `radix_sort()` (which already picks LSD or MSD by key width), and their descending forms |
+
+`release()` hands the elements over as a plain C++ array and leaves the array empty, the way `std::unique_ptr::release` gives up what it owns. The array is a new allocation made with `new T[size()]`, with the elements moved into it, so read `size()` first if you need the count, and free the array with `delete[]` when you're done. It gives `nullptr` for an empty array (and `delete[] nullptr` does nothing).
+
+```walnut
+import module.collections
+import module.io
+
+function main() -> int {
+    std::collections::DynamicArray<int>: d;
+    d.push_back(4);
+    d.push_back(2);
+    const unsigned long int: count = d.size();
+    int*: raw = d.release();
+    std::io::println(count, " ", raw[0] + raw[1], " ", d.size());
+    delete[] raw;
+    return 0;
+} end function main
+```
+
+This prints `2 6 0`. Nothing frees the array for you. `release()` returns [`owned[] T*`](../../documentation.md#safe-code), so safe code can take the pointer and has to `delete[]` it (or hand it on) exactly once; dropping the result is an error there. Safe code still can't index the pointer outside an `unsafe` block, so to use the elements, use [`std::memory::unique_array_from(array)`](memory.md#uniquearray-and-sharedarray) instead, which does the same and gives the elements back in a `UniqueArray` that frees itself. Fizmo's `set_size_unchecked()` isn't offered, because it makes elements that were never built.
+
+### Parallel methods
+
+`Vector`, `DynamicArray` and `SmallVector` can spread work over several threads. Every method takes an optional `threads` count; `0` (the default) means "decide": short arrays run on the calling thread, and longer ones use up to one thread per core. `std::collections::set_parallel_threads(n)` caps how many threads the automatic choice uses (`0` puts it back to one per core), and `std::collections::parallel_threads()` tells you the current cap.
+
+```walnut
+import module.collections
+import module.io
+
+function main() -> int {
+    std::collections::DynamicArray<int>: v;
+    for (int: i = 0; i < 1000000; i++) {
+        v.push_back(i % 1000);
+    }
+    v.parallel_for_each([](int&: x) -> void { x = x * 2; });
+    std::io::println(v.parallel_count(10), " ", v.parallel_count_if([](const int&: x) -> bool { return x > 1990; }));
+    v.parallel_sort();
+    std::io::println(v[0], " ", v.parallel_max());
+    return 0;
+} end function main
+```
+
+This prints `1000 4000` and then `0 1998`.
+
+| Method | Does |
+|---|---|
+| `parallel_for_each(f)`, `parallel_for_each_indexed(f)` | Call `f(element)` (or `f(index, element)`) for every element; each element goes to exactly one thread |
+| `parallel_transform(f)` | Replace every element with `f(element)` |
+| `parallel_sort()`, `parallel_stable_sort()` | Sort in the same order as `sort()`; for numbers, characters, `bool` and `string` |
+| `parallel_sort(comp)`, `parallel_stable_sort(comp)` | Sort with your own comparison; `comp` is called from several threads at once |
+| `parallel_count(v)`, `parallel_find(v)`, `parallel_contains(v)` | Count, find the first index of (`undefined` when missing, like `find`), or look for a value |
+| `parallel_count_if(pred)`, `parallel_find_if(pred)`, `parallel_any_of(pred)`, `parallel_all_of(pred)`, `parallel_none_of(pred)` | The same with a test; searches stop early once an answer is known |
+| `parallel_min()`, `parallel_max()`, `parallel_min_index()`, `parallel_max_index()`, `parallel_sum()` | Smallest, largest and total; `min` and `max` use the same order as `sort()`, so special values like `nan` sort last |
+| `parallel_reduce(init, combine)` | Combine all elements with `combine`, which must be associative because the pieces are combined in a different grouping |
+
+**Safety.** While a parallel method runs, the collection is marked as busy, and these mistakes stop the program with a `collection error` that names what happened, instead of corrupting memory:
+
+- changing the collection's size or order (adding, removing, sorting, clearing, swapping and so on) from any thread, including from inside the callback;
+- reaching its elements through the collection itself (`v[i]`, `v.data()`, a `for` loop over `v`) while a parallel method is changing them;
+- starting a parallel method that changes the elements while another parallel method is still reading the collection, or the other way round. Several parallel reads at once are fine.
+
+A parallel method called from inside another parallel callback runs on the calling thread, so threads never multiply. An exception thrown by a callback stops the other threads early and is rethrown on the calling thread once they've all finished. Each thread gets its own copy of the callback, so a lambda that captures by value (`[=]`) has private copies of its captured variables; anything captured by reference (`[&]`) is shared by all threads, so protect it with an [`Atomic`](threading.md#atomic) or a [`Mutex`](threading.md#mutexes). `parallel_sum` and `parallel_reduce` add in a different order than `sum()`, so floating-point totals can differ in the last digits, and an integer total that overflows to `inf` partway through can come out differently.
+
+Searching doesn't need the `parallel_` methods to be fast: `contains`, `find` and `count` on numbers, characters, `bool` and `string` run as compiled C++ (with SIMD for [hardware types](../../documentation.md#hardware-numbers)), and switch to threads by themselves on arrays of about half a million elements or more. `min`, `max`, `min_index`, `max_index` and `sum` also run as compiled C++ for those types.
 
 ## Span
 
@@ -754,15 +885,19 @@ Here `slot` is `3`, `big` is `3`, `dropped` is `2` (the `4` and the `8`), `repea
 
 | Method | Does |
 |---|---|
-| `sort()`, `sort(comp)` | Sorts, smallest first or by `comp` |
+| `sort()`, `sort(comp)` | Sorts, smallest first or by `comp`. `sort()` picks the fastest method for the element type, such as radix sort for numbers (see [How sort chooses](algorithms.md#how-sort-chooses)) |
 | `sort_descending()` | Sorts largest first |
-| `sort_by(key)`, `stable_sort_by(key)` | Sorts by `key(element)` |
+| `sort_by(key)`, `stable_sort_by(key)` | Sorts by `key(element)`, working out each key once; equal keys keep their order |
+| `sort_by_descending(key)` | Sorts by `key(element)`, largest first |
 | `stable_sort()`, `stable_sort(comp)` | Sorts, keeping equal elements in their order |
 | `heap_sort()`, `quick_sort()`, `merge_sort()`, `insertion_sort()`, `selection_sort()`, `bubble_sort()`, `shell_sort()` | Sorts with the named algorithm |
 | `counting_sort()`, `counting_sort(true)`, `radix_sort()` | Sorts integers or characters without comparing them; `true` sorts largest first |
 | `partial_sort(n)` | Puts the `n` smallest elements, in order, at the front |
 | `nth_element(i)` | Puts the element that belongs at `i` there, smaller ones before and larger ones after |
 | `is_sorted()`, `is_sorted(comp)` | Whether it is in order |
+| `is_sorted_descending()` | Whether it is in order from largest to smallest |
+| `known_sorted()`, `known_sorted_descending()` | Whether the container already knows it is in order, without looking at the elements (see [Known order](#known-order)) |
+| `forget_sorted()` | Makes the container forget its order |
 | `sorted()`, `sorted(comp)`, `reversed()` | A sorted or reversed copy |
 | `shuffle()` | Random order |
 | `rotate_left(n)`, `rotate_right(n)` | Rotates by `n` places (`1` if left out) |
@@ -818,6 +953,39 @@ Here `slot` is `3`, `big` is `3`, `dropped` is `2` (the `4` and the `8`), `repea
 
 `LinkedList` and `Deque` have the methods that don't need random access: `count`, `count_if`, `find_if`, `contains_if`, `all_of`, `any_of`, `none_of`, `for_each`, `transform`, `sort`, `stable_sort`, `is_sorted`, `min`, `max`, `to_vector` and `where`.
 
+### Known order
+
+`Vector`, `DynamicArray` and `SmallVector` remember when they are in order, so `is_sorted()` can answer without reading the elements, and `known_sorted()` gives what they remember.
+
+```walnut
+import module.collections
+import module.io
+
+function main() -> int {
+    std::collections::Vector<int>: v{4, 1, 3};
+    bool: before = v.known_sorted();
+    v.sort();
+    bool: after = v.known_sorted();
+    v.push_back(9);
+    bool: still = v.is_sorted();
+    v[0] = 100;
+    bool: changed = v.known_sorted();
+    std::io::println(before, " ", after, " ", still, " ", changed);
+    return 0;
+} end function main
+```
+
+This prints `0 1 1 0`: sorting sets the flag, adding `9` at the end keeps it because `9` is not smaller than the last element, and writing through `v[0]` clears it.
+
+- An empty container knows it is in order both ways. One made from items (`Vector<int>: v{4, 1, 3}`) or with a size and value starts unknown, and a copy keeps the original's order.
+- `sort()`, `stable_sort()`, `radix_sort()`, `counting_sort()`, `heap_sort()`, `quick_sort()`, `merge_sort()`, `insertion_sort()`, `selection_sort()`, `bubble_sort()` and `shell_sort()` set it to smallest first, and `sort_descending()` and `counting_sort(true)` to largest first. A sort with a `comp` or a `key` doesn't set it, since that order is a different one.
+- `is_sorted()` and `is_sorted_descending()` remember a `true` answer.
+- `push_back` keeps the order when the new element doesn't break it, and `DynamicArray`'s `push_front` does the same at the front. `insert_sorted(value)` keeps it smallest first.
+- Removing elements (`pop_back`, `remove_at`, `erase`, `truncate`, a smaller `resize`, and `pop_front` on a `DynamicArray`) keeps it, `clear()` and `DynamicArray`'s `fill(value)` make it known both ways, and `reverse()` turns smallest first into largest first.
+- Everything else that can change an element clears it: `v[i]` on a container that isn't `const`, `data()`, `begin()` and `end()` that aren't `const`, `insert`, `assign`, a bigger `resize`, and a `for` loop whose variable is a non-`const` reference. Reading through a `const` container, or a loop whose variable is a copy or a `const` reference, keeps it.
+- Writing through a pointer, iterator, reference or `Span` taken before the container was sorted isn't seen. Call `forget_sorted()` after writing that way.
+- The flag lives in the object itself, so threads can call `is_sorted()` on the same `const` container at once.
+
 ## WhereQuery
 
 `where(...)` picks out some of a container's elements and gives a `WhereQuery`, which remembers which positions were picked. A query can be narrowed further, read, or used to change or remove just those elements. It is a port of Fizmo's `where` proxy, and works on `Vector`, `DynamicArray`, `SmallVector`, `LinkedList` and `Deque`, and on `string` and `text` through the [strings](strings.md#wherequery-on-strings) library.
@@ -846,7 +1014,7 @@ Here `how_many` is `4` (`12 7 30 18`), `first` is `1`, `largest` is `30`, the ev
 
 **Reading**: `count()`, `size()`, `empty()`, `index(k)` and `indices()` (positions in the container), `first_index()` and `last_index()` (`std::npos` when empty), `contains_index(i)`, `q[k]`, `at(k)`, `first_value()`, `last_value()`, `values()` (a container of the same kind), `to_vector()`, `count_if(pred)`, `all_of(pred)`, `any_of(pred)`, `none_of(pred)`, `sum()`, `min_index()`, `max_index()`, `min_value()`, `max_value()` and `map(func)`.
 
-**Changing** the picked elements in their places: `for_each(func)`, `for_each_indexed(func)`, `transform(func)`, `replace(value)`, `fill(value)`, `sort()`, `sort(comp)`, `sort_descending()`, `stable_sort()`, `sort_by(key)`, `reverse()`, `rotate_left(n)`, `rotate_right(n)` and `shuffle()`. Sorting a query sorts only the picked elements, among the positions they already have.
+**Changing** the picked elements in their places: `for_each(func)`, `for_each_indexed(func)`, `transform(func)`, `replace(value)`, `fill(value)`, `sort()`, `sort(comp)`, `sort_descending()`, `stable_sort()`, `sort_by(key)`, `sort_by_descending(key)`, `reverse()`, `rotate_left(n)`, `rotate_right(n)` and `shuffle()`. Sorting a query sorts only the picked elements, among the positions they already have.
 
 **Removing and moving**: `remove()` takes the picked elements out of the container and gives how many; `pop()` and `extract()` do the same and give back a container of them; `copy_to(dest)` and `move_to(dest)` add them to the end of another container; `insert_before(value)` and `insert_after(value)` put `value` next to each one.
 

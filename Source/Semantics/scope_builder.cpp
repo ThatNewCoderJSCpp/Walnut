@@ -895,7 +895,12 @@ void ScopeBuilder::build_template(nodes::TemplateDeclaration* tmpl) {
     if (deferred_body) {
         switch (decl->kind) {
             case K::RecordDeclaration:   build_record_body  (static_cast<nodes::RecordDeclaration*>(decl),   entity); break;
-            case K::FunctionDeclaration: build_function_body(static_cast<nodes::FunctionDeclaration*>(decl), entity); break;
+            case K::FunctionDeclaration: {
+                auto* fn = static_cast<nodes::FunctionDeclaration*>(decl);
+                if (fn->has_body()) build_function_body(fn, entity);
+                else if (!fn->native_name.empty()) build_callable_scope(entity, fn->get_parameters(), nullptr);
+                break;
+            }
             case K::ConstructorDeclaration: {
                 auto* ctor = static_cast<nodes::ConstructorDeclaration*>(decl);
                 if (ctor->has_body()) build_callable_scope(entity, ctor->get_parameters(), const_cast<nodes::ASTNode*>(ctor->get_body()), &ctor->get_init_list());
