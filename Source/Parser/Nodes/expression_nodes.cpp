@@ -167,6 +167,7 @@ const char* CastExpression::cast_name() const {
         case CastKind::Bit:         return "bit_cast";
         case CastKind::Is:          return "is";
         case CastKind::As:          return "as";
+        case CastKind::Can:         return "can";
     }
     return "unknown_cast";
 }
@@ -181,7 +182,7 @@ void CastExpression::print(std::ostream& os, std::size_t indent) const {
     print_node(operand, os, indent + 2);
 }
 
-ASTNode* CastExpression::clone_into(Arena& a) const { auto* c = make_in<CastExpression>(a, cast_kind, target.clone_into(a), clone_child(operand, a), line); c->special_test = special_test; c->interpolation = interpolation; copy_base_to(c); return c; }
+ASTNode* CastExpression::clone_into(Arena& a) const { auto* c = make_in<CastExpression>(a, cast_kind, target.clone_into(a), clone_child(operand, a), line); c->special_test = special_test; c->interpolation = interpolation; c->strict = strict; copy_base_to(c); return c; }
 
 void TemplateInstantiation::print(std::ostream& os, std::size_t indent) const {
     print_indent(os, indent);

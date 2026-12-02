@@ -284,7 +284,8 @@ struct MemberAccessExpression : ASTNode {
 };
 
 struct CastExpression : ASTNode {
-    enum class CastKind : std::uint8_t { Static = 0, Dynamic, Reinterpret, Const, Bit, Is, As };
+    enum class CastKind : std::uint8_t { Static = 0, Dynamic, Reinterpret, Const, Bit, Is, As, Can };
+    enum class TestPlan : std::uint8_t { Strict = 0, Constant, Convert, Variant, Dynamic, Object };
 
     CastKind                        cast_kind;
     parser_types::TypeInfo          target;   
@@ -292,6 +293,11 @@ struct CastExpression : ASTNode {
     semantics::Symbol*              conversion = nullptr;
     std::uint8_t                    special_test = 0;
     bool                            interpolation = false;
+    bool                            strict = false;
+    TestPlan                        plan = TestPlan::Strict;
+    bool                            constant = false;
+    std::vector<std::uint8_t>       alternatives;
+    std::vector<semantics::Symbol*> alternative_conversions;
 
     CastExpression(CastKind ck, const parser_types::TypeInfo& tgt, ASTNode* op, std::uint32_t ln = 0) : ASTNode(Kind::CastExpression, ln), cast_kind(ck), target(tgt), operand(op) {}
 

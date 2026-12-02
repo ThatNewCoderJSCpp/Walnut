@@ -1558,7 +1558,7 @@ std::string CppEmitter::expr_unwrapped(nodes::ASTNode* e) {
             auto* c = static_cast<nodes::CastExpression*>(e);
             Type* to = type_of(e);
             using CK = nodes::CastExpression::CastKind;
-            if (c->cast_kind == CK::Is || c->cast_kind == CK::As) return type_test(c);
+            if (c->cast_kind == CK::Is || c->cast_kind == CK::As || c->cast_kind == CK::Can) return type_test(c);
             if (c->interpolation) return interpolated_text(c);
             if (c->cast_kind == CK::Reinterpret) {
                 Type* from_t = value_type(type_of(c->operand));
@@ -4985,7 +4985,9 @@ std::string CppEmitter::interpolated_text(nodes::CastExpression* c) {
 }
 
 std::string CppEmitter::type_test(nodes::CastExpression* c) {
-    const bool is_test = c->cast_kind == nodes::CastExpression::CastKind::Is;
+    using Plan = nodes::CastExpression::TestPlan;
+    const bool is_test = c->cast_kind != nodes::CastExpression::CastKind::As;
+    const bool can_test = c->cast_kind == nodes::CastExpression::CastKind::Can;
     Type* src = value_type(type_of(c->operand));
 
     if (c->special_test) {
@@ -4997,6 +4999,45 @@ std::string CppEmitter::type_test(nodes::CastExpression* c) {
     if (!src || !tv) { fail_at(c, "type test without types"); return "false"; }
     const std::string v = expr(c->operand);
     const std::string name = cpp_string_literal(type_text(tv));
+
+    switch (c->plan) {
+        case Plan::Constant:
+            return "(static_cast<void>(" + v + "), " + (c->constant ? "true" : "false") + ")";
+        case Plan::Convert:
+            if (c->conversion) return "(" + v + ")." + function_name(c->conversion) + "()";
+            return convert(v, type_of(c->operand), tv, c, true);
+        case Plan::Variant: {
+            const std::vector<Type*>& alts = src->kind() == semantics::TypeKind::Variant ? static_cast<semantics::VariantType*>(src)->alternatives() : std::vector<Type*>{};
+            if (can_test) {
+                std::string list;
+                for (std::size_t i = 0; i < c->alternatives.size(); ++i) {
+                    if (!c->alternatives[i]) continue;
+                    list += (list.empty() ? "" : ", ") + std::to_string(i) + "u";
+                }
+                return "walnut_rt::index_in((" + v + ").index(), {" + list + "})";
+            }
+            const std::string tc = cpp_type(tv, c);
+            std::string body = "[](const auto& walnut_held) -> " + tc + " { switch (walnut_held.index()) { ";
+            for (std::size_t i = 0; i < c->alternatives.size() && i < alts.size(); ++i) {
+                if (!c->alternatives[i]) continue;
+                const std::string held = "std::get<" + std::to_string(i) + ">(walnut_held)";
+                std::string made;
+                if (c->alternatives[i] == 2) made = held;
+                else if (i < c->alternative_conversions.size() && c->alternative_conversions[i]) made = "(" + held + ")." + function_name(c->alternative_conversions[i]) + "()";
+                else made = convert(held, m_types.strip_cv(alts[i]), tv, c, true);
+                body += "case " + std::to_string(i) + ": return " + made + "; ";
+            }
+            body += "default: break; } walnut_rt::fail(std::string(\"this variant holds a value that can't become '\") + " + name + " + \"'\"); }(" + v + ")";
+            return body;
+        }
+        case Plan::Dynamic: {
+            const std::string tc = cpp_type(tv, c);
+            return can_test ? "walnut_rt::dynamic_can<" + tc + ">(" + v + ")" : "walnut_rt::dynamic_convert<" + tc + ">(" + v + ", " + name + ")";
+        }
+        case Plan::Object:
+        case Plan::Strict:
+            break;
+    }
 
     if (semantics::special_held_type(src) && !is_test) {
         return "walnut_rt::special_as<" + cpp_type(tv, c) + ">(" + v + ", " + name + ")";

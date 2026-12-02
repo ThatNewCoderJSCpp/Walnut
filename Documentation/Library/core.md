@@ -304,7 +304,7 @@ Every `bool` trait comes in two parts: the value `std::traits::is_integer<T>` th
 |---|---|
 | `is_same<A, B>` | `A` and `B` are the same type |
 | `is_same_ignoring_cv<A, B>`, `is_same_decayed<A, B>` | They are the same once `const` and `volatile` are removed, or once both are [decayed](#type-operations) |
-| `is_convertible<From, To>` | A `From` converts to a `To` without a cast |
+| `is_convertible<From, To>` | A `From` converts to a `To` without a cast (for a value, `value can To` asks whether it converts with or without a cast; see [is, as and can](../../documentation.md#checking-types-with-is-as-and-can)) |
 | `is_base_of<Base, Derived>`, `is_derived_from<Derived, Base>` | `Base` is `Derived` or one of its base classes |
 
 **Numbers about types.** These are `int`s, not `bool`s:
@@ -313,6 +313,7 @@ Every `bool` trait comes in two parts: the value `std::traits::is_integer<T>` th
 |---|---|
 | `integer_bits<T>`, `float_bits<T>` | How many bits an integer or float type has |
 | `float_mantissa_bits<T>`, `float_exponent_bits<T>` | How the bits of a float type are split |
+| `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>` | A float type's decimal precision and exponent range, the same as in [float_traits](#integer_traits-float_traits-and-numeric_traits) |
 | `integer_rank<T>`, `float_rank<T>` | The width step of an integer or float type, where `int` and `float` are `0`, each wider type adds one and each narrower one takes one away |
 | `array_extent<T>` | The number of elements of a fixed-size array type |
 | `enum_min<E>`, `enum_max<E>` | The smallest and largest value of an enum's enumerators, in the enum's underlying type |
@@ -412,7 +413,7 @@ function main() -> int {
 } end function main
 ```
 
-Here `biggest` is `4294967295`, `smallest` is `-18446744073709551615`, `bits` is `64`, `precise` is `15` and `eps` is about `1.1e-16` (Walnut floats keep one more mantissa bit than IEEE `double`).
+Here `biggest` is `4294967295`, `smallest` is `-18446744073709551615`, `bits` is `64`, `precise` is `16` and `eps` is about `1.1e-16` (Walnut floats keep one more mantissa bit than IEEE `double`).
 
 **`integer_traits<T>`**, all `static constexpr`:
 
@@ -447,6 +448,8 @@ Here `biggest` is `4294967295`, `smallest` is `-18446744073709551615`, `bits` is
 | `infinity()`, `nan()` | Infinity and NaN |
 | `round_error()` | `0.5` |
 
+**Where the numbers come from.** Walnut's own floats are Fizmo's multiprecision floats, so for them `float_traits` gives what Fizmo's own `fizmo_float_traits` says: `digits10` is the whole decimal digits in `digits` binary digits (counting the hidden bit), `max_exponent` is the exponent bias and `min_exponent` is `1 - exponent_bias`, all in powers of 2 of a value written as `1.xxx`, and the values come from Fizmo's functions. The hardware floats are C++'s own `float` and `double`, so for them every member is what C++'s `std::numeric_limits` gives: `float_traits<std::hardware_float>::digits10` is `6`, `max_exponent` is `128` and `min_exponent` is `-125`. `max_exponent10` and `min_exponent10` are the largest and smallest powers of 10 that stay finite and normal for both kinds.
+
 **`numeric_traits<T>`** works for both kinds, like C++'s `std::numeric_limits`, which is handy in a template that takes either an integer or a float. It has the same names for both: the sizes (`bits`, `bytes`, `digits`, `digits10`, `max_digits10`, `radix`, the exponent ranges), the `bool`s (`is_signed`, `is_integer`, `is_exact`, `is_bounded`, `has_infinity`, `has_nan`, `has_subnormals`, `has_special_values`), and the values as functions: `max()`, `min()`, `lowest()`, `epsilon()`, `round_error()`, `subnormal_min()`, `infinity()` and `nan()`.
 
 ```walnut
@@ -467,7 +470,7 @@ function main() -> int {
 } end function main
 ```
 
-This prints `-32768 to 32767, 4 digits` and `-1.7976931348623158e+308 to 1.7976931348623158e+308, 15 digits`.
+This prints `-65535 to 65535, 4 digits` and `-1.7976931348623158e+308 to 1.7976931348623158e+308, 16 digits`.
 
 - As in C++, `min()` is the most negative value for an integer but the smallest positive normal value for a float; use `lowest()` for the most negative value of either.
 - For an integer, the functions are `constexpr`; `epsilon()`, `round_error()` and `subnormal_min()` are `0`, and `infinity()` and `nan()` give those special values, which Walnut integers can hold. For a float, the functions run while the program runs, as in `float_traits`.

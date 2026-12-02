@@ -158,7 +158,12 @@ enum class TypeTrait : std::uint8_t {
     IsFunctionLike,
     CanForEach,
     HasOperator,
-    OverloadsOperator
+    OverloadsOperator,
+    FloatDigits10,
+    FloatMaxDigits10,
+    FloatExponentBias,
+    FloatMaxExponent,
+    FloatMinExponent
 };
 
 struct TypeTraitInfo {
@@ -215,6 +220,11 @@ inline constexpr TypeTraitInfo kTypeTraits[] = {
     { "float_bits",     TypeTrait::FloatBits,     1, true, OverloadPolicy::Allowed },
     { "float_mantissa_bits", TypeTrait::FloatMantissaBits, 1, true, OverloadPolicy::Allowed },
     { "float_exponent_bits", TypeTrait::FloatExponentBits, 1, true, OverloadPolicy::Allowed },
+    { "float_digits10", TypeTrait::FloatDigits10, 1, true, OverloadPolicy::Allowed },
+    { "float_max_digits10", TypeTrait::FloatMaxDigits10, 1, true, OverloadPolicy::Allowed },
+    { "float_exponent_bias", TypeTrait::FloatExponentBias, 1, true, OverloadPolicy::Allowed },
+    { "float_max_exponent", TypeTrait::FloatMaxExponent, 1, true, OverloadPolicy::Allowed },
+    { "float_min_exponent", TypeTrait::FloatMinExponent, 1, true, OverloadPolicy::Allowed },
     { "array_extent",   TypeTrait::ArrayExtent,   1, true },
     { "is_constructible",           TypeTrait::IsConstructible,          -1 },
     { "is_nothrow_constructible",   TypeTrait::IsNothrowConstructible,   -1 },

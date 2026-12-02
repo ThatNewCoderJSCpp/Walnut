@@ -521,7 +521,7 @@ struct KeywordDoc {
 constexpr KeywordDoc k_keyword_docs[] = {
     { TK::ArrayKeyword, "keyword", "array[3] int: values = {7, 8, 9};", "Declares a fixed-size array; the size is part of the type, written `array[N] T`. `[]` or `[...]` takes the size from the initializer, and multiple dimensions nest the keyword (`array[2] array[3] int`)." },
     { TK::AsyncKeyword, "keyword", "function compute(int: x) async -> int { ... } end function compute", "Function qualifier, written after the parameter list, that makes the function a coroutine returning `task<T>`. The task starts running when it is awaited; `main` can't be `async`." },
-    { TK::AsKeyword, "operator", "v as int", "Gives a variant's current alternative, a `var`'s value converted to `T`, or a polymorphic object as a reference or pointer to a derived class. Stops the program with a runtime error if the value isn't a `T`, so check with `is` first." },
+    { TK::AsKeyword, "operator", "v as int", "Gives the value as a `T`: a variant's alternative or a `var`'s value converted to `T`, a polymorphic object as a reference or pointer to a derived class, or any other value converted as by `static_cast`. Stops the program with a runtime error if the value can't become a `T`, so check with `can` first. `as strict T` needs the value to be a `T` already, like `is`." },
     { TK::AwaitKeyword, "operator", "int: a = await compute(x);", "Waits for a `task<T>` and gives its result. It can be used in any function, including `main`." },
     { TK::AlignofKeyword, "operator", "alignof(T)", "Gives the alignment of a type in bytes, evaluated at compile time. Also usable as a method: `x.alignof()`." },
     { TK::AlignasKeyword, "keyword", "alignas(16) int: shared = 0;", "Places a variable, field, array or struct at an address that is a multiple of `N` bytes. `N` must be a power of two, given as a number, a constant or a type; on an array it goes right after `array`." },
@@ -580,7 +580,7 @@ constexpr KeywordDoc k_keyword_docs[] = {
     { TK::SpecialKeyword, "keyword", "special(string): name = lookup(-1);", "`special(T)` holds either a `T` or one of the special values (`inf`, `nan`, `undefined`, `indeterminate`), for types that can't hold them themselves. `T` can't be a number type, `var`, a reference, `void` or another `special`." },
     { TK::ImplicitKeyword, "keyword", "", "Reserved keyword; not described in the documentation. It can still be used as a function or method name." },
     { TK::InheritsKeyword, "keyword", "class Square inherits Shape { ... } end class Square", "Names the base classes in a class heading, separated by commas. All bases are public." },
-    { TK::IsKeyword, "operator", "v is int", "Tests at run time whether a variant, `var` or polymorphic object currently holds or is a `T`. It also checks special values: `x is nan`, `is undefined`, `is indeterminate`, `is inf`." },
+    { TK::IsKeyword, "operator", "v is int", "Tests at run time whether a variant, `var` or polymorphic object currently holds or is exactly a `T`; `can` is the looser check for whether it converts. It also checks special values: `x is nan`, `is undefined`, `is indeterminate`, `is inf`." },
     { TK::LocalKeyword, "keyword", "local int: count = 0;", "Visibility for a top-level or namespace-level declaration: usable in its own file and reachable with `extern` from other files, but not imported." },
     { TK::MutableKeyword, "keyword", "mutable int: reads;", "Lets a class field change inside `const` methods. On a lambda, it lets the lambda change its own captured copies." },
     { TK::LazyKeyword, "keyword", "lazy float: area = compute_area();", "A class field computed from its initializer the first time it is read, then kept. `invalidate` discards the kept value so the next read recomputes it." },
@@ -1788,6 +1788,10 @@ public:
                 }
             } else if (w.text == "has" && i > 0 && (value_end(i - 1) || prev == "!" || prev == "not") && next != "(" && next != ":" && next != "=" && next != ";" && next != "," && next != ")") {
                 note(w.text, "items has x", "**Walnut builtin operator.** `true` when `items` holds a value equal to `x`, the same test as `x in items` written the other way round. `items !has x` and `items not has x` are its opposite.", 0);
+            } else if (w.text == "can" && i > 0 && value_end(i - 1) && next != "(" && next != ":" && next != "=" && next != ";" && next != "," && next != ")" && next != ".") {
+                note(w.text, "v can float", "**Walnut builtin operator.** `true` when `v as T` would work: the value is a `T` or converts to one, implicitly or with `static_cast`. For variants, `var` values and polymorphic objects it checks what the value holds while the program runs; for anything else it is decided while compiling. `is` is the strict check.", 0);
+            } else if (w.text == "strict" && i > 0 && kind_at(i - 1) == TK::AsKeyword) {
+                note(w.text, "(v as strict int) = 9", "**Walnut keyword.** Makes `as` strict: the value must already be a `T`, as `is` checks, and a variant's alternative or a `var`'s object is given itself, so it can be assigned to.", 0);
             } else if (w.text == "not" && (kind_at(i + 1) == TK::InKeyword || next == "has")) {
                 note(w.text, next == "has" ? "items not has x" : "x not in items", "**Walnut builtin operator.** The opposite of `in` or `has`; also written `!in` and `!has`.", 0);
             } else if (w.text == "match" && next == "(") {

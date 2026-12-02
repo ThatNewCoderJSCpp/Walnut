@@ -18,7 +18,7 @@ This file describes the language itself. Walnut's library is documented separate
 8. [Enums, aliases, variants and unions](#enums-aliases-variants-and-unions)
 9. [Operators](#operators)
 10. [Conversions and casts](#conversions-and-casts)
-11. [Checking types with is and as](#checking-types-with-is-and-as)
+11. [Checking types with is, as and can](#checking-types-with-is-as-and-can)
 12. [Control flow](#control-flow)
 13. [Functions](#functions)
 14. [Exceptions](#exceptions)
@@ -459,7 +459,7 @@ function main() -> int {
 
 A `var` is 16 bytes. Values of 8 bytes or less are kept inside it: `bool`, `char`, pointers, enums, small objects, and every integer whose value fits in 64 bits, whatever its declared width. Anything bigger (strings, floats, larger objects, and integers too big for 64 bits) is kept on the heap and freed when the `var` changes or goes away. Integer arithmetic between two `var`s that both fit in 64 bits runs on 64-bit numbers and only moves to wider ones when the result doesn't fit, so a `var` counter is as cheap as a plain one.
 
-`x is int` and `x as int` check and read what a `var` currently holds; see [Checking types with is and as](#checking-types-with-is-and-as).
+`x is int`, `x as int` and `x can int` check, read and convert what a `var` currently holds; see [Checking types with is, as and can](#checking-types-with-is-as-and-can).
 
 ## Variables
 
@@ -950,8 +950,8 @@ function main() -> int {
 
 `variant(T1, T2, ...)` holds one value of one of the listed types at a time.
 - Assigning a value picks the alternative of exactly that type, or the only alternative the value converts to.
-- `v is T` tells which type it holds right now, and `v as T` gives that value.
-- `as` on the wrong type stops the program with a runtime error, so check with `is` first when you aren't sure.
+- `v is T` tells which type it holds right now, and `v as T` gives that value, converted to `T` if it holds another type that converts to `T`.
+- `as` stops the program with a runtime error when the value it holds can't become a `T`, so check with `can` (or `is`, for the exact type) first when you aren't sure. See [Checking types with is, as and can](#checking-types-with-is-as-and-can) for when `as` can be assigned to.
 
 ```walnut
 function main() -> int {
@@ -1019,7 +1019,7 @@ From lowest to highest precedence:
 | `^` | Bitwise xor |
 | `&` | Bitwise and |
 | `== !=` | Also written `===` and `!==` |
-| `< <= > >=`, `in`, `not in`, `has`, `is`, `as` | Comparison, [membership](#in-and-not-in) and [type checks](#checking-types-with-is-and-as) |
+| `< <= > >=`, `in`, `not in`, `has`, `is`, `as`, `can` | Comparison, [membership](#in-and-not-in) and [type checks](#checking-types-with-is-as-and-can) |
 | `<< >>` | Shifts |
 | `+ -` | |
 | `* / %` | |
@@ -1293,15 +1293,16 @@ A cast to an integer type that can't hold the value gives the nearest value it c
 
 `static_cast<T&&>(x)` lets `x` be moved from, so a move constructor or move assignment is chosen instead of a copy. The core library wraps this as `std::move(x)`. See [Copying and moving](#copying-and-moving).
 
-## Checking types with is and as
+## Checking types with is, as and can
 
-`value is T` is `true` when the value's type, while the program runs, is `T`. `value as T` gives the value as a `T`, and stops the program with a runtime error when it isn't one. They work on three kinds of values:
+`value is T` is `true` when the value's type, while the program runs, is exactly `T`. `value as T` gives the value as a `T`: the value itself when it is one, and otherwise the value converted to `T`, as long as it converts implicitly or with `static_cast`. It stops the program with a runtime error when it can't. `value can T` is `true` when `value as T` would work, so `is` is the strict check and `can` the loose one.
 
-| Value | `is` checks | `as` gives |
-|---|---|---|
-| A [variant](#variants) | Which alternative it holds now | That alternative, which can be assigned to |
-| A `var` | Whether it holds a number of that kind, a `bool`, a `char` or a string | The value, converted to `T` |
-| An object of a class with virtual functions, or a pointer to one | Whether the object's real type is `T` or derives from it | A reference (or pointer) to it as a `T` |
+| Value | `is` checks | `as` gives | `can` checks |
+|---|---|---|---|
+| A [variant](#variants) | Which alternative it holds now | The value it holds, converted to `T` | Whether the alternative it holds now converts to `T` |
+| A `var` | Whether it holds a number of that kind (any integer for an integer type, any float for a float type), a `bool`, a `char`, a string or an object of type `T` | The value, converted to `T`: any number becomes any integer or float type and a `char` becomes an integer; an object only as its own type, which can be changed through it | Whether `as` would work; for a hardware integer that also means the value isn't `inf`, `nan`, `undefined` or `indeterminate` |
+| An object of a class with virtual functions, or a pointer to one | Whether the object's real type is `T` or derives from it | A reference (or pointer) to it as a `T` | The same as `is` |
+| Any other value | (an error: `is` only checks values whose type can change while the program runs) | The value converted to `T`, the same as `static_cast<T>` | Decided while compiling: `true` or `false` |
 
 ```walnut
 class Shape {
@@ -1327,18 +1328,27 @@ function main() -> int {
     int: side = (s as Square).side;
     var d = 2.5;
     bool: d_is_float = d is float;
-    float: f = d as float;
+    bool: d_is_int = d is int;
+    bool: d_can_int = d can int;
+    int: whole = d as int;
+    variant(int, string): v = 5;
+    bool: v_can_float = v can float;
+    double: wide = v as double;
+    int: plain = 42;
+    bool: plain_can_string = plain can string;
     return 0;
 } end function main
 ```
 
-Here `s_is_square` is `true`, `p_is_square` is `false`, `side` is `3`, `d_is_float` is `true` and `f` is `2.5`.
+Here `s_is_square` is `true`, `p_is_square` is `false`, `side` is `3`, `d_is_float` is `true`, `d_is_int` is `false`, `d_can_int` is `true`, `whole` is `2`, `v_can_float` is `true`, `wide` is `5.0` and `plain_can_string` is `false`.
+
+**as strict.** `value as strict T` is the strict form of `as`: it needs the value to be a `T` already, just as `is` does, and gives the variant's alternative or the `var`'s value itself. On a variant, plain `as` also gives the alternative itself, which can be assigned to, when `T` is one of the variant's types and none of its other types converts to `T`: `v as int = 9` works on a `variant(int, string)`. When other types do convert, as in a `variant(int, float)`, `as int` gives a converted copy, so write `(v as strict int) = 9` to assign to the variant's own `int`.
 
 `is` also checks for special values: `x is nan`, `x is undefined`, `x is indeterminate` and `x is inf`; see [Special values](#special-values).
 
-Walnut rejects a check that can never be true, such as `v is float` for a `variant(int, string)`, or `is` on a class that doesn't derive from the one tested. A pointer `as` on a null pointer gives `nullptr`.
+Walnut rejects an `is` or `as` that can never work, such as `v is float` for a `variant(int, string)`, `v as char` (no type it holds converts to `char`), or `is` on a class that doesn't derive from the one tested. `can` never rejects one: it is `false` instead, so it also works in templates to ask whether a type converts. A pointer `as` on a null pointer gives `nullptr`.
 
-`is` and `as` sit with the comparison operators, so `v is int && ok` means `(v is int) && ok`.
+`is`, `as` and `can` sit with the comparison operators, so `v is int && ok` means `(v is int) && ok`. `can` and `strict` aren't reserved words: they only mean this right after a value and right after `as`, so they still work as names.
 
 ## Control flow
 
@@ -1774,7 +1784,7 @@ function main() -> int {
 
 Here `a` is `"the int 7"`, `b` is `"a big int"`, `c` is `"the string hi"`, `d` is `"on the y axis at 4"`, `e` is `"left"` and `f` is `4`.
 
-**Type patterns.** On a [variant](#variants), a `var`, or a class with virtual functions (an object, a reference or a pointer), `T: name` checks the type while the program runs, the same as [`is` and `as`](#checking-types-with-is-and-as). On any other value it is decided from the value's type when the program is compiled. For a class type the name refers to the object itself, so nothing is copied; for a pointer or a built-in type such as `int` or `string` the name holds a copy. Write the pointer type to match a pointer: `case Square*: sq => sq->side`.
+**Type patterns.** On a [variant](#variants), a `var`, or a class with virtual functions (an object, a reference or a pointer), `T: name` checks the type while the program runs, the same as [`is` and `as strict`](#checking-types-with-is-as-and-can). On any other value it is decided from the value's type when the program is compiled. For a class type the name refers to the object itself, so nothing is copied; for a pointer or a built-in type such as `int` or `string` the name holds a copy. Write the pointer type to match a pointer: `case Square*: sq => sq->side`.
 
 **Taking a value apart.** Inside `( )` each part has its own pattern: a name gives that part the name, `_` skips it, `T: name` checks its type, and anything else (a literal, `< 0`, `in ...`) tests it. On a struct, a `std::collections::Tuple` or a fixed-size array this works like a [structured binding](#variables), so it needs one pattern for each part. A `( )` around a single value without a comma is just a value in parentheses.
 
@@ -3660,7 +3670,7 @@ function main() -> int {
 
 | | Names |
 |---|---|
-| Can be overloaded | `is_integer`, `is_float` (or `is_floating`), `is_arithmetic`, `is_signed`, `is_unsigned`, `is_string`, `is_text`, `is_str`, `integer_rank`, `float_rank`, `integer_bits`, `float_bits`, `float_mantissa_bits`, `float_exponent_bits`, `make_signed`, `make_unsigned`, `element_type`, `underlying_type`, `return_type`, `common_type`, `promote`, `demote`, `int_from_float`, `float_from_int` |
+| Can be overloaded | `is_integer`, `is_float` (or `is_floating`), `is_arithmetic`, `is_signed`, `is_unsigned`, `is_string`, `is_text`, `is_str`, `integer_rank`, `float_rank`, `integer_bits`, `float_bits`, `float_mantissa_bits`, `float_exponent_bits`, `float_digits10`, `float_max_digits10`, `float_exponent_bias`, `float_max_exponent`, `float_min_exponent`, `make_signed`, `make_unsigned`, `element_type`, `underlying_type`, `return_type`, `common_type`, `promote`, `demote`, `int_from_float`, `float_from_int` |
 | Can be overloaded, with a warning | `is_pointer`, `is_array`, `is_bool`, `is_char`, `is_class`, `is_function` |
 | Can't be overloaded | All other traits and type operations, and `sizeof`. Their answer depends only on how the type is written |
 
@@ -3784,10 +3794,11 @@ Traits are [variable templates](#variable-templates) in the namespace `std::trai
 | `integer_rank<T>` | An `int`: the width step of an integer type. `int` is 0, `long int` 1, `short int` -1, and so on up to 6 for `long long integer` |
 | `float_rank<T>` | The same for floats: `float` is 0, `short float` -1, `double` 2 |
 | `integer_bits<T>`, `float_bits<T>`, `float_mantissa_bits<T>`, `float_exponent_bits<T>`, `array_extent<T>` | `int` sizes |
+| `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>` | `int`s describing a float's precision and exponent range, the same as the members of [float_traits](Documentation/Library/core.md#integer_traits-float_traits-and-numeric_traits) |
 
 `is_integer` is only for integer types: `bool` and `char` are their own kinds, with `is_bool` and `is_char`. `using std::traits::is_integer;` brings one in under its short name.
 
-Every `bool` trait reads a struct in `std::traits::extend`, which you can specialize with `std::true_type` or `std::false_type` to give your own types an answer; see [Extending a trait](Documentation/Library/core.md#extending-a-trait). `std::traits::integer_traits<T>` and `std::traits::float_traits<T>` give the limits and sizes of the built-in number types, like C++'s `std::numeric_limits`; see [integer_traits and float_traits](Documentation/Library/core.md#integer_traits-and-float_traits).
+Every `bool` trait reads a struct in `std::traits::extend`, which you can specialize with `std::true_type` or `std::false_type` to give your own types an answer; see [Extending a trait](Documentation/Library/core.md#extending-a-trait). `std::traits::integer_traits<T>` and `std::traits::float_traits<T>` give the limits and sizes of the built-in number types, like C++'s `std::numeric_limits`; see [integer_traits and float_traits](Documentation/Library/core.md#integer_traits-float_traits-and-numeric_traits).
 
 ```walnut
 function main() -> int {

@@ -355,6 +355,8 @@ private:
     std::vector<parser_types::TemplateArgument*> parse_template_argument_list_body();
     parser_types::TemplateArgument*              parse_alignas();
     nodes::ASTNode*                              parse_type_test(nodes::ASTNode* operand, bool is_test);
+    nodes::ASTNode*                              parse_type_test(nodes::ASTNode* operand, nodes::CastExpression::CastKind kind);
+    bool                                         contextual_type_word(std::size_t ahead);
     parser_types::TemplateArgument*       parse_type_or_value_operand(bool force_type = false);
 
     std::size_t             scan_paired(std::size_t open_off, tokenizing::Token::Kind open, tokenizing::Token::Kind close);

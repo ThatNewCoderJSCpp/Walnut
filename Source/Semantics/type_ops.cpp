@@ -1,5 +1,9 @@
 #include <algorithm>
+#include <limits>
+#include <string>
 
+#include "Common/foundation.hpp"
+#include "fizmo/../../Source/Multiprecision/Fixed Width Float/traits.hpp"
 #include "Semantics/type_ops.hpp"
 #include "Semantics/conversion.hpp"
 #include "Parser/nodes.hpp"
@@ -99,7 +103,90 @@ std::int64_t int_bits_of(BuiltinType* b) { return static_cast<std::int64_t>(bit_
 
 std::int64_t float_bits_of(BuiltinType* b) { return static_cast<std::int64_t>(bit_width_of_rank(b->width())); }
 
+struct FloatFacts {
+    std::int64_t exponent_bits = 0;
+    std::int64_t mantissa_bits = 0;
+    std::int64_t digits10 = 0;
+    std::int64_t max_digits10 = 0;
+    std::int64_t exponent_bias = 0;
+    std::int64_t max_exponent = 0;
+    std::int64_t min_exponent = 0;
+};
+
+template <typename I>
+std::int64_t fizmo_int_value(const I& v) { return static_cast<std::int64_t>(std::stoll(v.to_string())); }
+
+template <std::size_t Bits>
+FloatFacts fizmo_float_facts_for() {
+    constexpr std::size_t exponent = fizmo::fizmo_standard_exp_for_bits_v<Bits>;
+    using Traits = fizmo::fizmo_float_traits<mp::floatmp<Bits, Bits - exponent, mp::sign::is_signed>>;
+    FloatFacts f;
+    f.exponent_bits = static_cast<std::int64_t>(Traits::exp_bits);
+    f.mantissa_bits = static_cast<std::int64_t>(Traits::mantissa_bits);
+    f.digits10 = static_cast<std::int64_t>(Traits::digits10);
+    f.max_digits10 = static_cast<std::int64_t>(Traits::max_digits10);
+    f.exponent_bias = fizmo_int_value(Traits::exp_bias);
+    f.max_exponent = fizmo_int_value(Traits::max_exp);
+    f.min_exponent = fizmo_int_value(Traits::min_exp);
+    return f;
+}
+
+template <typename F>
+FloatFacts hardware_float_facts_for() {
+    using L = std::numeric_limits<F>;
+    FloatFacts f;
+    f.mantissa_bits = L::digits - 1;
+    f.exponent_bits = static_cast<std::int64_t>(sizeof(F) * 8) - f.mantissa_bits - 1;
+    f.digits10 = L::digits10;
+    f.max_digits10 = L::max_digits10;
+    f.max_exponent = L::max_exponent;
+    f.min_exponent = L::min_exponent;
+    f.exponent_bias = L::max_exponent - 1;
+    return f;
+}
+
+const FloatFacts* walnut_float_facts(std::int64_t bits) {
+    static const FloatFacts f8 = fizmo_float_facts_for<8>();
+    static const FloatFacts f16 = fizmo_float_facts_for<16>();
+    static const FloatFacts f32 = fizmo_float_facts_for<32>();
+    static const FloatFacts f64 = fizmo_float_facts_for<64>();
+    static const FloatFacts f128 = fizmo_float_facts_for<128>();
+    static const FloatFacts f256 = fizmo_float_facts_for<256>();
+    static const FloatFacts f512 = fizmo_float_facts_for<512>();
+    static const FloatFacts f1024 = fizmo_float_facts_for<1024>();
+    static const FloatFacts f2048 = fizmo_float_facts_for<2048>();
+    switch (bits) {
+        case 8: return &f8;
+        case 16: return &f16;
+        case 32: return &f32;
+        case 64: return &f64;
+        case 128: return &f128;
+        case 256: return &f256;
+        case 512: return &f512;
+        case 1024: return &f1024;
+        case 2048: return &f2048;
+        default: return nullptr;
+    }
+}
+
+const FloatFacts* hardware_float_facts(std::int64_t bits) {
+    static const FloatFacts single = hardware_float_facts_for<float>();
+    static const FloatFacts twice = hardware_float_facts_for<double>();
+    if (bits == 32) return &single;
+    if (bits == 64) return &twice;
+    return nullptr;
+}
+
+const FloatFacts* float_facts(BuiltinType* b) {
+    const std::int64_t bits = static_cast<std::int64_t>(bit_width_of_rank(b->width()));
+    if (b->is_hardware()) {
+        if (const FloatFacts* h = hardware_float_facts(bits)) return h;
+    }
+    return walnut_float_facts(bits);
+}
+
 std::int64_t float_exponent_bits_for(std::int64_t bits) {
+    if (const FloatFacts* f = walnut_float_facts(bits)) return f->exponent_bits;
     if (bits <= 8)  return 3;
     if (bits <= 16) return 5;
     if (bits <= 32) return 8;
@@ -499,11 +586,27 @@ std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const
             if (!b || b->base() != BK::Int) { error = "integer_bits needs an integer type, not '" + text(v) + "'"; return std::nullopt; }
             return int_bits_of(b);
 
+        case Trait::FloatDigits10:
+        case Trait::FloatMaxDigits10:
+        case Trait::FloatExponentBias:
+        case Trait::FloatMaxExponent:
+        case Trait::FloatMinExponent: {
+            if (!b || b->base() != BK::Float) { error = std::string(parser_types::type_trait_name(trait)) + " needs a float type, not '" + text(v) + "'"; return std::nullopt; }
+            const FloatFacts* f = float_facts(b);
+            if (!f) { error = std::string(parser_types::type_trait_name(trait)) + " doesn't know the layout of '" + text(v) + "'"; return std::nullopt; }
+            if (trait == Trait::FloatDigits10) return f->digits10;
+            if (trait == Trait::FloatMaxDigits10) return f->max_digits10;
+            if (trait == Trait::FloatExponentBias) return f->exponent_bias;
+            if (trait == Trait::FloatMaxExponent) return f->max_exponent;
+            return f->min_exponent;
+        }
+
         case Trait::FloatBits:
         case Trait::FloatMantissaBits:
         case Trait::FloatExponentBits: {
             if (!b || b->base() != BK::Float) { error = std::string(parser_types::type_trait_name(trait)) + " needs a float type, not '" + text(v) + "'"; return std::nullopt; }
             const std::int64_t bits = float_bits_of(b);
+            if (const FloatFacts* f = float_facts(b); f && trait != Trait::FloatBits) return trait == Trait::FloatExponentBits ? f->exponent_bits : f->mantissa_bits;
             const std::int64_t exp = float_exponent_bits_for(bits);
             if (trait == Trait::FloatBits) return bits;
             if (trait == Trait::FloatExponentBits) return exp;

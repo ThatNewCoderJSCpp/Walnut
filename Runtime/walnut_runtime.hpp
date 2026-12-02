@@ -2395,6 +2395,47 @@ inline auto dynamic_as(dynamic& d, const std::string& name) -> std::conditional_
     else return *d.template object_ptr<T>();
 }
 
+template <typename T>
+inline bool dynamic_can(const dynamic& d) {
+    if constexpr (std::is_same_v<T, dynamic>) return true;
+    else if constexpr (std::is_same_v<T, bool>) return d.is_bool();
+    else if constexpr (std::is_same_v<T, char32_t>) return d.is_char();
+    else if constexpr (std::is_same_v<T, std::string>) return d.is_string();
+    else if constexpr (is_hardware_int_v<T>) {
+        if (d.is_char()) return true;
+        if (!d.is_number()) return false;
+        return !d.is_unordered_number() && !d.matches_special(special_test::infinity);
+    }
+    else if constexpr (is_int_v<T>) return d.is_number() || d.is_char();
+    else if constexpr (is_float_v<T> || is_hardware_float_v<T>) return d.is_number();
+    else return d.template holds<T>();
+}
+
+template <typename T>
+inline auto dynamic_convert(const dynamic& d, const std::string& name) -> std::conditional_t<dynamic_builtin_v<T>, T, const T&> {
+    if (!dynamic_can<T>(d)) fail("this var holds a value of type '" + d.type_name() + "', which can't become '" + name + "'");
+    if constexpr (is_int_v<T> || is_hardware_int_v<T>) {
+        if (d.is_float()) return cast<T>(d.as_float());
+    }
+    if constexpr (dynamic_builtin_v<T>) return d.template as<T>();
+    else return *d.template object_ptr<T>();
+}
+
+template <typename T>
+inline auto dynamic_convert(dynamic& d, const std::string& name) -> std::conditional_t<dynamic_builtin_v<T>, T, T&> {
+    if (!dynamic_can<T>(d)) fail("this var holds a value of type '" + d.type_name() + "', which can't become '" + name + "'");
+    if constexpr (is_int_v<T> || is_hardware_int_v<T>) {
+        if (d.is_float()) return cast<T>(d.as_float());
+    }
+    if constexpr (dynamic_builtin_v<T>) return d.template as<T>();
+    else return *d.template object_ptr<T>();
+}
+
+inline bool index_in(std::size_t index, std::initializer_list<std::size_t> allowed) {
+    for (std::size_t a : allowed) if (a == index) return true;
+    return false;
+}
+
 template <typename T, typename... A>
 inline T& variant_as(std::variant<A...>& v, const std::string& name) {
     if (!std::holds_alternative<T>(v)) fail("this variant does not hold a value of type '" + name + "'");

@@ -248,6 +248,11 @@ nodes::ASTNode* Parser::parse_expression_pratt(int min_precedence) {
             continue;
         }
 
+        if (op == tokenizing::Token::Kind::Identifier && current_token().lexeme() == "can" && to_int(Precedence::Comparison) >= min_precedence && contextual_type_word(1)) {
+            left = parse_type_test(left, nodes::CastExpression::CastKind::Can);
+            continue;
+        }
+
         if (op == tokenizing::Token::Kind::DoubleColon && m_slice_depth > 0 && !lookahead(1).is_one_of(tokenizing::Token::Kind::Identifier, tokenizing::Token::Kind::LessThan) && !loose_keyword(lookahead(1).kind())) break;
 
         Precedence prec = (template_angle || brace_construct) ? Precedence::Postfix : get_infix_precedence(op);
@@ -970,13 +975,31 @@ nodes::ASTNode* Parser::parse_infix(nodes::ASTNode* left, tokenizing::Token::Kin
     return make<nodes::BinaryExpression>(left, op, right, line);
 }
 
+bool Parser::contextual_type_word(std::size_t ahead) {
+    using K = tokenizing::Token::Kind;
+    const tokenizing::Token& t = lookahead(ahead);
+    return !t.is_one_of(K::Semicolon, K::DoubleSemicolon, K::Comma, K::RightParen, K::RightSquare, K::RightCurly, K::End, K::Equal, K::Colon, K::QuestionMark, K::LeftParen, K::Dot, K::LeftSquare, K::LogicAnd, K::LogicOr, K::LogicEqual, K::NotEqual, K::Plus, K::Minus, K::Asterisk, K::Slash, K::PlusEqual, K::MinusEqual);
+}
+
 nodes::ASTNode* Parser::parse_type_test(nodes::ASTNode* operand, bool is_test) {
+    return parse_type_test(operand, is_test ? nodes::CastExpression::CastKind::Is : nodes::CastExpression::CastKind::As);
+}
+
+nodes::ASTNode* Parser::parse_type_test(nodes::ASTNode* operand, nodes::CastExpression::CastKind kind) {
     using K = tokenizing::Token::Kind;
     const std::size_t line = current_token().line();
+    const bool is_test = kind == nodes::CastExpression::CastKind::Is;
+    const char* word = kind == nodes::CastExpression::CastKind::Can ? "can" : "as";
     advance();
 
+    bool strict = false;
+    if (kind == nodes::CastExpression::CastKind::As && current_token().kind() == K::Identifier && current_token().lexeme() == "strict" && contextual_type_word(1)) {
+        strict = true;
+        advance();
+    }
+
     if (current_token().is_one_of(K::InfinityKeyword, K::NanKeyword, K::UndefinedKeyword, K::IndeterminateKeyword)) {
-        if (!is_test) throw ParserError::unexpected_token(reporter, current_token(), {K::Identifier}, "'as' needs a type; to check for a special value, use 'is' (for example 'x is undefined')");
+        if (!is_test) throw ParserError::unexpected_token(reporter, current_token(), {K::Identifier}, std::string("'") + word + "' needs a type; to check for a special value, use 'is' (for example 'x is undefined')");
         const K which = current_token().kind();
         advance();
         auto* test = make<nodes::CastExpression>(nodes::CastExpression::CastKind::Is, parser_types::TypeInfo{}, operand, static_cast<std::uint32_t>(line));
@@ -998,7 +1021,9 @@ nodes::ASTNode* Parser::parse_type_test(nodes::ASTNode* operand, bool is_test) {
         }
     }
 
-    return make<nodes::CastExpression>(is_test ? nodes::CastExpression::CastKind::Is : nodes::CastExpression::CastKind::As, target, operand, static_cast<std::uint32_t>(line));
+    auto* made = make<nodes::CastExpression>(kind, target, operand, static_cast<std::uint32_t>(line));
+    made->strict = strict;
+    return made;
 }
 
 nodes::ASTNode* Parser::parse_cast_expression() {

@@ -538,6 +538,10 @@ private:
     std::string plain_value_failure(Type* t, int depth = 0);
     void check_union(nodes::RecordDeclaration* r);
     void type_type_test(nodes::CastExpression* c);
+    void type_strict_test(nodes::CastExpression* c);
+    void type_loose_test(nodes::CastExpression* c);
+    bool loose_converts(Type* from, Type* to, Symbol** conversion);
+    bool report_converted_as(nodes::ASTNode* target);
     void type_special_test(nodes::CastExpression* c);
     bool text_displayable(Type* t);
     void check_member_ambiguity(Scope* members, std::string_view name, nodes::ASTNode* site);

@@ -925,6 +925,21 @@ safe(compile) {
             constexpr unsigned int: float_exponent_bits = __float_exponent_bits(T);
 
             template <typename T>
+            constexpr unsigned int: float_digits10 = __float_digits10(T);
+
+            template <typename T>
+            constexpr unsigned int: float_max_digits10 = __float_max_digits10(T);
+
+            template <typename T>
+            constexpr unsigned int: float_exponent_bias = __float_exponent_bias(T);
+
+            template <typename T>
+            constexpr unsigned int: float_max_exponent = __float_max_exponent(T);
+
+            template <typename T>
+            constexpr int: float_min_exponent = __float_min_exponent(T);
+
+            template <typename T>
             constexpr bool: is_hardware = __is_hardware(T);
 
             template <typename T>
@@ -1060,14 +1075,14 @@ safe(compile) {
                 static constexpr unsigned int: mantissa_bits = __float_mantissa_bits(T);
                 static constexpr unsigned int: exponent_bits = __float_exponent_bits(T);
                 static constexpr unsigned int: digits = __float_mantissa_bits(T) + 1;
-                static constexpr unsigned int: digits10 = (__float_mantissa_bits(T)) * 30103 / 100000;
-                static constexpr unsigned int: max_digits10 = 2 + (__float_mantissa_bits(T) + 1) * 30103 / 100000;
+                static constexpr unsigned int: digits10 = __float_digits10(T);
+                static constexpr unsigned int: max_digits10 = __float_max_digits10(T);
                 static constexpr unsigned int: radix = 2;
-                static constexpr unsigned int: exponent_bias = (1u << (__float_exponent_bits(T) - 1)) - 1;
-                static constexpr unsigned int: max_exponent = exponent_bias;
-                static constexpr int: min_exponent = 1 - static_cast<int>(exponent_bias);
-                static constexpr unsigned int: max_exponent10 = static_cast<unsigned int>(static_cast<unsigned long int>(max_exponent) * 30103 / 100000);
-                static constexpr int: min_exponent10 = static_cast<int>(static_cast<long int>(min_exponent) * 30103 / 100000);
+                static constexpr unsigned int: exponent_bias = __float_exponent_bias(T);
+                static constexpr unsigned int: max_exponent = __float_max_exponent(T);
+                static constexpr int: min_exponent = __float_min_exponent(T);
+                static constexpr unsigned int: max_exponent10 = static_cast<unsigned int>((static_cast<unsigned long int>(exponent_bias) + 1) * 301029995664 / 1000000000000);
+                static constexpr int: min_exponent10 = -static_cast<int>((static_cast<long int>(exponent_bias) - 1) * 301029995664 / 1000000000000);
                 static constexpr bool: has_infinity = true;
                 static constexpr bool: has_nan = true;
                 static constexpr bool: has_subnormals = true;
@@ -1742,7 +1757,7 @@ safe(compile) {
                     if constexpr (same_type<T, S>) then {
                         return value;
                     } else if constexpr (checks_type<T, std::traits::discard_ref<S>>) then {
-                        return value as T;
+                        return value as strict T;
                     } else then {
                         throw std::errors::match_error("a value didn't have the type its 'case' asked for");
                     }

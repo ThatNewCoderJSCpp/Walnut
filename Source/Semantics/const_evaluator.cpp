@@ -621,7 +621,8 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
                     default: return make_bool(v.sp == SpecialKind::Indeterminate);
                 }
             }
-            if (c->get_cast_kind() == nodes::CastExpression::CastKind::Is || c->get_cast_kind() == nodes::CastExpression::CastKind::As) return {};
+            if (c->get_cast_kind() == nodes::CastExpression::CastKind::Can && c->plan == nodes::CastExpression::TestPlan::Constant) return make_bool(c->constant);
+            if (c->get_cast_kind() == nodes::CastExpression::CastKind::Is || c->get_cast_kind() == nodes::CastExpression::CastKind::As || c->get_cast_kind() == nodes::CastExpression::CastKind::Can) return {};
             if (!v.ok()) return v;
             if (Type* target = m_types.canonicalize(c->get_target()); target && target->is_reference()) return v;
             Type* dst = m_types.strip_cv(m_types.canonicalize(c->get_target()));

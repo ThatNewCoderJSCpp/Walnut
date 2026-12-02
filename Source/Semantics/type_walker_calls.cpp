@@ -447,7 +447,7 @@ Type* TypeWalker::type_binary(nodes::BinaryExpression* b, Symbol*& resolved_op) 
         }
 
         if (op == tokenizing::Token::Kind::Equal && res.status == SelectStatus::NoMatch && record_symbol_of(l)) {
-            if (!is_lvalue(b->left)) SemanticError::not_assignable(m_reporter, file_of(b), b->line, "assign to", false);
+            if (!is_lvalue(b->left)) { if (!report_converted_as(b->left)) SemanticError::not_assignable(m_reporter, file_of(b), b->line, "assign to", false); }
             else if (type_is_const(l)) SemanticError::not_assignable(m_reporter, file_of(b), b->line, "assign to", true);
             if (r) check_binding(b->right, r, m_types.strip_cv(l->is_reference() ? static_cast<ReferenceType*>(l)->referent() : l), b);
             return l;
@@ -471,7 +471,7 @@ Type* TypeWalker::type_binary(nodes::BinaryExpression* b, Symbol*& resolved_op) 
     if (is_assignment_op(op)) {
         if (!known_t(l)) {
         } else if (!is_lvalue(b->left)) {
-            SemanticError::not_assignable(m_reporter, file_of(b), b->line, "assign to", false);
+            if (!report_converted_as(b->left)) SemanticError::not_assignable(m_reporter, file_of(b), b->line, "assign to", false);
         } else if (type_is_const(l)) {
             SemanticError::not_assignable(m_reporter, file_of(b), b->line, "assign to", true);
         }
@@ -2318,8 +2318,162 @@ void TypeWalker::type_special_test(nodes::CastExpression* c) {
 
 void TypeWalker::type_type_test(nodes::CastExpression* c) {
     if (c->special_test) { type_special_test(c); return; }
-    const bool is_test = c->get_cast_kind() == nodes::CastExpression::CastKind::Is;
-    const std::string op = is_test ? "is" : "as";
+    c->plan = nodes::CastExpression::TestPlan::Strict;
+    c->constant = false;
+    c->conversion = nullptr;
+    c->alternatives.clear();
+    c->alternative_conversions.clear();
+    const nodes::CastExpression::CastKind kind = c->get_cast_kind();
+    if (kind == nodes::CastExpression::CastKind::Is || (kind == nodes::CastExpression::CastKind::As && c->strict)) { type_strict_test(c); return; }
+    type_loose_test(c);
+}
+
+bool TypeWalker::loose_converts(Type* from, Type* to, Symbol** conversion) {
+    using BK = parser_types::PrimitiveType::BaseKind;
+    if (conversion) *conversion = nullptr;
+    Type* f = m_types.strip_cv(from && from->is_reference() ? static_cast<ReferenceType*>(from)->referent() : from);
+    Type* t = m_types.strip_cv(to && to->is_reference() ? static_cast<ReferenceType*>(to)->referent() : to);
+    if (!f || !t || f->is_error() || t->is_error()) return false;
+    if (f == t) return true;
+    if (is_dynamic_t(t)) return dynamic_value_type(f, m_types, false);
+    auto base_of = [](Type* x) { return x && x->is_builtin() ? static_cast<BuiltinType*>(x)->base() : BK::Void; };
+    const bool number = base_of(f) == BK::Int || base_of(f) == BK::Float || f->is_enum();
+    if (number && (base_of(t) == BK::Char || base_of(t) == BK::Bool)) return false;
+    if (!is_static_castable(f, t, m_types)) return false;
+    if (conversion && rank_builtin(f, t) == ConversionRank::None) {
+        if (rank_user_defined(f, t, m_types, false, conversion) == ConversionRank::None) rank_user_defined(f, t, m_types, true, conversion);
+    }
+    return true;
+}
+
+bool TypeWalker::report_converted_as(nodes::ASTNode* target) {
+    if (!target || target->kind != nodes::ASTNode::Kind::CastExpression) return false;
+    auto* c = static_cast<nodes::CastExpression*>(target);
+    if (c->get_cast_kind() != nodes::CastExpression::CastKind::As || c->strict || c->special_test) return false;
+    const std::string want = type_str(m_types.strip_cv(m_types.canonicalize(c->get_target())));
+    if (c->plan == nodes::CastExpression::TestPlan::Variant) {
+        SemanticError::emit(m_reporter, file_of(c), c->line, "Type", "'as " + want + "' gives a converted copy here, because other types this variant can hold also convert to '" + want + "'; write 'as strict " + want + "' to assign to the variant's own '" + want + "'");
+        return true;
+    }
+    if (c->plan == nodes::CastExpression::TestPlan::Convert || c->plan == nodes::CastExpression::TestPlan::Dynamic) {
+        SemanticError::emit(m_reporter, file_of(c), c->line, "Type", "'as " + want + "' gives a new '" + want + "' converted from the value, so assigning to it would change nothing; assign to the original instead");
+        return true;
+    }
+    return false;
+}
+
+void TypeWalker::type_loose_test(nodes::CastExpression* c) {
+    using Plan = nodes::CastExpression::TestPlan;
+    const bool can_test = c->get_cast_kind() == nodes::CastExpression::CastKind::Can;
+    const std::string op = can_test ? "can" : "as";
+    Type* src = type_of(c->operand);
+    Type* target = m_types.canonicalize(c->get_target());
+    Type* sv = m_types.strip_cv(src && src->is_reference() ? static_cast<ReferenceType*>(src)->referent() : src);
+    Type* tv = target ? m_types.strip_cv(target) : nullptr;
+    auto finish = [&](bool lvalue) {
+        Type* result = can_test ? m_types.bool_() : tv;
+        if (!can_test && lvalue && src && type_is_const(src) && tv) { CV cv = tv->cv(); cv.is_const = true; result = m_types.with_cv(tv, cv); }
+        assign_typed(c, result, lvalue ? VC::LValue : VC::RValue);
+    };
+    auto constant = [&](bool value) {
+        c->plan = Plan::Constant;
+        c->constant = value;
+        finish(false);
+    };
+
+    if (!sv || !tv || sv->is_error() || tv->is_error() || sv->is_dependent() || tv->is_dependent()) { finish(false); return; }
+
+    if (target->is_reference()) {
+        SemanticError::emit(m_reporter, file_of(c), c->line, "Type", "'" + op + "' needs a type without '&', such as '" + type_str(tv) + "'");
+        finish(false);
+        return;
+    }
+
+    if (special_held_type(sv)) { type_strict_test(c); return; }
+
+    if (sv->kind() == TypeKind::Variant) {
+        bool any = false;
+        bool holds_target = false;
+        bool others_convert = false;
+        for (Type* alt : static_cast<VariantType*>(sv)->alternatives()) {
+            Type* a = m_types.strip_cv(alt);
+            Symbol* conv = nullptr;
+            const bool exact = a == tv;
+            const bool ok = exact || loose_converts(a, tv, &conv);
+            c->alternatives.push_back(exact ? 2 : ok ? 1 : 0);
+            c->alternative_conversions.push_back(conv);
+            any = any || ok;
+            holds_target = holds_target || exact;
+            others_convert = others_convert || (ok && !exact);
+        }
+        if (holds_target && !others_convert) {
+            c->alternatives.clear();
+            c->alternative_conversions.clear();
+            type_strict_test(c);
+            return;
+        }
+        if (!any) {
+            if (!can_test) SemanticError::emit(m_reporter, file_of(c), c->line, "Type", "none of the types in '" + type_str(sv) + "' converts to '" + type_str(tv) + "', so '" + op + " " + type_str(tv) + "' can never work");
+            constant(false);
+            return;
+        }
+        c->plan = Plan::Variant;
+        finish(false);
+        return;
+    }
+
+    if (is_dynamic_t(sv)) {
+        if (is_dynamic_t(tv)) { constant(true); return; }
+        if (!dynamic_value_type(tv, m_types, false)) {
+            if (!can_test) SemanticError::emit(m_reporter, file_of(c), c->line, "Type", "a 'var' can't hold a '" + type_str(tv) + "', so '" + op + " " + type_str(tv) + "' can never work");
+            constant(false);
+            return;
+        }
+        const bool object = dynamic_object_type(tv, m_types);
+        c->plan = Plan::Dynamic;
+        finish(!can_test && object && is_lvalue(c->operand));
+        return;
+    }
+
+    Type* from = sv;
+    Type* to = tv;
+    const bool pointers = sv->is_pointer() && tv->is_pointer();
+    if (pointers) {
+        from = m_types.strip_cv(static_cast<PointerType*>(sv)->pointee());
+        to = m_types.strip_cv(static_cast<PointerType*>(tv)->pointee());
+    }
+
+    if (record_symbol_of(from) && record_symbol_of(to)) {
+        const bool down = from != to && rank_conversion(m_types.pointer(to), m_types.pointer(from), m_types) != ConversionRank::None;
+        const bool up = from == to || rank_conversion(m_types.pointer(from), m_types.pointer(to), m_types) != ConversionRank::None;
+        if (down && !is_polymorphic(from)) {
+            SemanticError::emit(m_reporter, file_of(c), c->line, "Type", "'" + op + "' needs '" + type_str(from) + "' to have a virtual function, so the object's real type can be checked while the program runs");
+            finish(false);
+            return;
+        }
+        if (down || up) {
+            c->plan = Plan::Object;
+            finish(!can_test && !pointers && is_lvalue(c->operand));
+            return;
+        }
+    }
+
+    Symbol* conv = nullptr;
+    if (loose_converts(sv, tv, &conv)) {
+        if (can_test) { constant(true); return; }
+        c->plan = Plan::Convert;
+        c->conversion = conv;
+        finish(false);
+        return;
+    }
+
+    if (!can_test) SemanticError::emit(m_reporter, file_of(c), c->line, "Type", "'" + type_str(sv) + "' can't be converted to '" + type_str(tv) + "', not even explicitly, so '" + op + " " + type_str(tv) + "' can never work");
+    constant(false);
+}
+
+void TypeWalker::type_strict_test(nodes::CastExpression* c) {
+    const bool is_test = c->get_cast_kind() != nodes::CastExpression::CastKind::As;
+    const std::string op = c->get_cast_kind() == nodes::CastExpression::CastKind::Can ? "can" : is_test ? "is" : "as strict";
     Type* src = type_of(c->operand);
     Type* target = m_types.canonicalize(c->get_target());
     Type* sv = m_types.strip_cv(src && src->is_reference() ? static_cast<ReferenceType*>(src)->referent() : src);

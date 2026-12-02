@@ -1305,7 +1305,7 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
             walk_expr(c->operand);
             Type* src = type_of(c->operand);
 
-            if (c->get_cast_kind() == nodes::CastExpression::CastKind::Is || c->get_cast_kind() == nodes::CastExpression::CastKind::As) {
+            if (c->get_cast_kind() == nodes::CastExpression::CastKind::Is || c->get_cast_kind() == nodes::CastExpression::CastKind::As || c->get_cast_kind() == nodes::CastExpression::CastKind::Can) {
                 type_type_test(c);
                 break;
             }
