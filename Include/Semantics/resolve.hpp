@@ -15,6 +15,10 @@ namespace walnut {
 namespace semantics {
 
 bool visible_at(const Symbol* sym, const nodes::ASTNode* use);
+bool declared_before(const Symbol* sym, const Scope* from, const nodes::ASTNode* use);
+const nodes::ASTNode* first_declaration(const Symbol* sym);
+std::string order_violation(const Symbol* sym, const Scope* from, const nodes::ASTNode* use);
+Symbol* find_lexical_any(Scope* from, std::string_view name);
 
 Symbol* resolve_qualified(Scope* root, Span<std::string_view const> parts);
 

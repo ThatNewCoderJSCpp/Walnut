@@ -351,10 +351,10 @@ nodes::ASTNode* Parser::lower_variable_template(nodes::VariableDeclaration* v) {
     }
 
     parser_types::TypeInfo ret = v->get_type_info();
-    ret.modifiers.remove_mask(M::Constexpr | M::Const | M::Static | M::Inline | M::Hidden | M::Local | M::Global);
+    ret.modifiers.remove_mask(M::Constexpr | M::Const | M::Static | M::Inline | M::Hidden | M::Local | M::Global | M::Hoisted);
 
     M fm;
-    fm.add_mask(vm.flags() & (M::Constexpr | M::Static | M::Hidden | M::Local | M::Global));
+    fm.add_mask(vm.flags() & (M::Constexpr | M::Static | M::Hidden | M::Local | M::Global | M::Hoisted));
     auto* params = make<nodes::FunctionParameters>();
     auto* body   = make<nodes::BlockStatement>();
     body->line = v->line;

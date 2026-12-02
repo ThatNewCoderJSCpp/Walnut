@@ -566,7 +566,7 @@ constexpr KeywordDoc k_keyword_docs[] = {
     { TK::FriendKeyword, "keyword", "friend function peek(const Vault&: v) -> int;", "Gives a function, operator or class access to a class's private members. A friend defined inside the class isn't a member and belongs to the surrounding scope." },
     { TK::FromKeyword, "keyword", "import hello from \"lib.wal\"", "Names the file in an `import`, or the C/C++ files that hold the code in `extern \"C\" from \"file\"`. In a class heading it means the same as `inherits`." },
     { TK::GlobalKeyword, "keyword", "global int: count = 0;", "Visibility for a top-level or namespace-level declaration: visible in its file, to importers and to `extern` from other files. This is the default." },
-    { TK::HoistKeyword, "keyword", "hoist int: later = 5;", "Lets a local variable be used before its declaration line." },
+    { TK::HoistKeyword, "keyword", "hoist function helper() -> int { ... } end function helper", "Lets a variable, function, class, struct, enum, variable template, concept or type alias be used before its declaration line." },
     { TK::HiddenKeyword, "keyword", "hidden int: count = 0;", "Visibility for a top-level or namespace-level declaration: only usable in its own file (or, inside a namespace, only within that namespace); it can't be imported or reached with `extern`." },
     { TK::IfKeyword, "keyword", "if (condition) then { ... }", "Runs a block when the condition is true; `then` and braces are required. The condition can declare a variable, and `if constexpr` chooses a branch at compile time." },
     { TK::ImportKeyword, "keyword", "import module.io", "Brings in names exported by another Walnut file, or a module found by name (library modules appear under `std::name`)." },
@@ -583,7 +583,8 @@ constexpr KeywordDoc k_keyword_docs[] = {
     { TK::IsKeyword, "operator", "v is int", "Tests at run time whether a variant, `var` or polymorphic object currently holds or is exactly a `T`; `can` is the looser check for whether it converts. It also checks special values: `x is nan`, `is undefined`, `is indeterminate`, `is inf`." },
     { TK::LocalKeyword, "keyword", "local int: count = 0;", "Visibility for a top-level or namespace-level declaration: usable in its own file and reachable with `extern` from other files, but not imported." },
     { TK::MutableKeyword, "keyword", "mutable int: reads;", "Lets a class field change inside `const` methods. On a lambda, it lets the lambda change its own captured copies." },
-    { TK::LazyKeyword, "keyword", "lazy float: area = compute_area();", "A class field computed from its initializer the first time it is read, then kept. `invalidate` discards the kept value so the next read recomputes it." },
+    { TK::LazyKeyword, "keyword", "lazy float: area = compute_area();", "A variable or class field computed from its initializer the first time it is read, then kept. `invalidate` discards the kept value so the next read recomputes it." },
+    { TK::MemoKeyword, "keyword", "function fib(unsigned long int: n) memo -> unsigned long int { ... } end function fib", "Function qualifier (also `memoize`): remembers the result for each set of arguments, so a later call with `==` arguments returns it without running the body. `memo(N)` keeps at most N results, `memo threadsafe` allows calls from several threads, and `invalidate f;` or `invalidate f(args);` forgets results." },
     { TK::ModuleKeyword, "keyword", "module greet { ... }", "Groups declarations into a named module block that other files import with `import module \"greet\" from \"file.wal\"`. `import module.name` imports a module file found by name." },
     { TK::NamespaceKeyword, "keyword", "namespace math { ... } end namespace math", "Declares a namespace, closed with `end namespace name`; `namespace a::b` nests in one step and `namespace short = long::name;` makes an alias." },
     { TK::NewKeyword, "operator", "new int(7)", "Creates an object on the heap and returns a pointer; `new T[n]` creates an array. Free with `delete` or `delete[]`." },
@@ -1799,9 +1800,11 @@ public:
             } else if ((w.text == "goto" || w.text == "label") && kind_at(i + 1) == TK::Identifier && text_at(i + 2) == ";") {
                 note(w.text, w.text == "goto" ? "goto name;" : "label name;", "**Walnut keyword.** `goto name;` jumps to `label name;` in the same function.", 0);
             } else if (w.text == "invalidate" && kind_at(i + 1) == TK::Identifier) {
-                note(w.text, "invalidate area;", "**Walnut keyword.** Discards the kept value of a `lazy` field, so the next read computes it again.", 0);
+                note(w.text, "invalidate area;", "**Walnut keyword.** Discards the kept value of a `lazy` variable or field, so the next read computes it again, or forgets the results of a `memo` function (`invalidate f;` for all of them, `invalidate f(args);` for one).", 0);
             } else if (w.text == "threadsafe" && (kind_at(i + 1) == TK::LazyKeyword || (i > 0 && kind_at(i - 1) == TK::LazyKeyword))) {
-                note(w.text, "lazy threadsafe float: area = compute_area();", "**Walnut keyword.** Makes a `lazy` field safe to read from several threads at once: one thread computes the value while the others wait.", 0);
+                note(w.text, "lazy threadsafe float: area = compute_area();", "**Walnut keyword.** Makes a `lazy` variable or field safe to read from several threads at once: one thread computes the value while the others wait.", 0);
+            } else if (w.text == "threadsafe" && i > 0 && (kind_at(i - 1) == TK::MemoKeyword || (text_at(i - 1) == ")" && i >= 4 && kind_at(i - 4) == TK::MemoKeyword))) {
+                note(w.text, "function f(int: x) memo threadsafe -> int { ... } end function f", "**Walnut keyword.** Lets several threads call a `memo` function at once; the table of kept results is locked while it's read or changed.", 0);
             }
         }
 

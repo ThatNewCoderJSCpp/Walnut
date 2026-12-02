@@ -494,6 +494,13 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
                         return make_int(bits);
                     }
                 }
+                if (parser_types::type_trait_gives_value(q->trait)) {
+                    std::string verror;
+                    const std::optional<WideFloat> fv = eval_value_trait(m_types, q->trait, types, verror);
+                    if (!verror.empty() && m_types.type_error_hook) m_types.type_error_hook(verror);
+                    if (!fv) return ConstValue{};
+                    return make_float(*fv);
+                }
                 std::string error;
                 const std::optional<std::int64_t> r = eval_type_trait(m_types, q->trait, types, error);
                 if (!error.empty() && m_types.type_error_hook) m_types.type_error_hook(error);

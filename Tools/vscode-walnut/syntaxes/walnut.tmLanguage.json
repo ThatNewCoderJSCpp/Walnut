@@ -342,12 +342,21 @@
                     }
                 },
                 {
-                    "match": "\\b(threadsafe)\\b(?=\\s+lazy\\b)|(?<=\\blazy\\s)(threadsafe)\\b",
+                    "match": "\\b(threadsafe)\\b(?=\\s+lazy\\b)|(?<=\\blazy\\s)(threadsafe)\\b|(?<=\\bmemo\\s)(threadsafe)\\b|(?<=\\bmemoize\\s)(threadsafe)\\b|(?<=\\))\\s*(threadsafe)\\b(?=\\s*->)",
                     "captures": {
                         "1": {
                             "name": "storage.modifier.walnut"
                         },
                         "2": {
+                            "name": "storage.modifier.walnut"
+                        },
+                        "3": {
+                            "name": "storage.modifier.walnut"
+                        },
+                        "4": {
+                            "name": "storage.modifier.walnut"
+                        },
+                        "5": {
                             "name": "storage.modifier.walnut"
                         }
                     }
@@ -374,7 +383,7 @@
                 },
                 {
                     "name": "storage.modifier.walnut",
-                    "match": "\\b(?:thread_local|threadlocal|no_discard|threadsafe|automatic|consteval|constexpr|constinit|nodiscard|protected|abstract|constant|explicit|implicit|noexcept|override|volatile|hoisted|mutable|private|virtual|extern|friend|global|hidden|inline|public|static|async|const|hoist|local|lazy)\\b"
+                    "match": "\\b(?:thread_local|threadlocal|no_discard|threadsafe|automatic|consteval|memoize|memo|constexpr|constinit|nodiscard|protected|abstract|constant|explicit|implicit|noexcept|override|volatile|hoisted|mutable|private|virtual|extern|friend|global|hidden|inline|public|static|async|const|hoist|local|lazy)\\b"
                 },
                 {
                     "name": "storage.type.primitive.walnut",

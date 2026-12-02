@@ -63,6 +63,10 @@ bool ScopeBuilder::decl_is_hoisted(const ASTNode* n) {
             return static_cast<const nodes::ArrayDeclaration*>(n)->get_array_modifiers().has(RawModifiers::Hoisted);
         case ASTNode::Kind::EnumDeclaration:
             return static_cast<const nodes::EnumDeclaration*>(n)->get_modifiers().has(RawModifiers::Hoisted);
+        case ASTNode::Kind::ConceptDeclaration:
+            return static_cast<const nodes::ConceptDeclaration*>(n)->hoisted;
+        case ASTNode::Kind::UsingDeclaration:
+            return static_cast<const nodes::UsingDeclaration*>(n)->hoisted;
         default:
             return false;
     }
@@ -315,7 +319,7 @@ void ScopeBuilder::build(ASTNode* node) {
             auto* u = static_cast<nodes::UsingDeclaration*>(node);
 
             if (u->is_alias() || u->is_typedef()) {
-                u->symbol = declare(*m_current, u->name, SymbolKind::TypeAlias, u, false);
+                u->symbol = declare(*m_current, u->name, SymbolKind::TypeAlias, u, u->hoisted);
                 if (u->symbol && u->is_typedef()) u->symbol->type = &u->aliased_type;
             } else if (u->is_directive()) {
                 m_current->using_directives.push_back(u);
@@ -331,7 +335,7 @@ void ScopeBuilder::build(ASTNode* node) {
 
         case K::ConceptDeclaration: {
             auto* c = static_cast<nodes::ConceptDeclaration*>(node);
-            c->symbol = declare(*m_current, c->get_name(), SymbolKind::Concept, c, false);
+            c->symbol = declare(*m_current, c->get_name(), SymbolKind::Concept, c, c->hoisted);
             walk_expr(c->constraint);       
             break;
         }
@@ -392,11 +396,14 @@ void ScopeBuilder::build(ASTNode* node) {
 }
 
 void ScopeBuilder::check_lazy_field(const modifiers::RawModifiers& mods, const ASTNode* site, bool in_record) {
-    (void)mods;
     const auto bad = [&](const std::string& why) { SemanticError::modifier_rule_violation(m_reporter, site->file_id, site->line, site->kind == ASTNode::Kind::ArrayDeclaration ? "array" : "variable", why.c_str()); };
+    const std::string what = in_record ? "field" : "variable";
+    const bool top_level = m_current && (m_current->kind == Scope::Kind::Module || m_current->kind == Scope::Kind::Namespace);
 
-    if (!in_record) { bad("only class and struct fields can be 'lazy'"); return; }
-    if (site->kind == ASTNode::Kind::ArrayDeclaration) { bad("arrays can't be 'lazy'; make the field a collection, such as 'lazy Vector<int>: values = ...'"); return; }
+    if (site->kind == ASTNode::Kind::ArrayDeclaration) { bad("arrays can't be 'lazy'; make the " + what + " a collection, such as 'lazy Vector<int>: values = ...'"); return; }
+    if (mods.has(modifiers::RawModifiers::Static) && in_record) { bad("a static field can't be 'lazy'; use a lazy global, or a 'static lazy' variable inside a function"); return; }
+    if (mods.has(modifiers::RawModifiers::Static) && top_level) { bad("'static lazy' is for variables inside functions; a lazy global is already computed only once"); return; }
+    if (mods.lazy_public() && !in_record) { bad("'public lazy' is only for class fields; a lazy variable outside a class can be assigned and invalidated anywhere it can be used"); return; }
 
     const Symbol* owner = m_current ? m_current->owner_symbol : nullptr;
     if (owner && owner->decl && owner->decl->kind == ASTNode::Kind::RecordDeclaration && static_cast<const nodes::RecordDeclaration*>(owner->decl)->is_union()) {
@@ -407,18 +414,23 @@ void ScopeBuilder::check_lazy_field(const modifiers::RawModifiers& mods, const A
     if (site->kind != ASTNode::Kind::VariableDeclaration) return;
     auto* v = static_cast<const nodes::VariableDeclaration*>(site);
 
+    if (v->is_structured_binding()) {
+        bad("a structured binding can't be 'lazy'; make one lazy variable and bind its parts later");
+        return;
+    }
+
     if (!v->m_initializer) {
-        bad("a 'lazy' field needs an initializer; it computes the value the first time the field is read, as in 'lazy float: area = compute_area();'");
+        bad("a 'lazy' " + what + " needs an initializer; it computes the value the first time the " + what + " is read, as in 'lazy float: area = compute_area();'");
         return;
     }
 
     if (v->m_initializer->kind == ASTNode::Kind::BraceInitializerList) {
-        bad("a 'lazy' field's initializer is computed when the field is read, so it has to be '= <expression>' rather than a brace list");
+        bad("a 'lazy' " + what + "'s initializer is computed when the " + what + " is read, so it has to be '= <expression>' rather than a brace list");
         return;
     }
 
     const auto& ind = v->get_type_info().indirection;
-    if (!ind.empty() && !ind[ind.size() - 1].is_pointer()) bad("a 'lazy' field can't be a reference; it has to hold the value it computes");
+    if (!ind.empty() && !ind[ind.size() - 1].is_pointer()) bad("a 'lazy' " + what + " can't be a reference; it has to hold the value it computes");
 }
 
 void ScopeBuilder::build_variable(nodes::VariableDeclaration* var) {
@@ -560,6 +572,7 @@ void ScopeBuilder::build_namespace(nodes::NamespaceDeclaration* ns) {
                     "; every block of the same namespace must use the same visibility");
             }
 
+            if (sym->decl != ns && std::find(sym->declarations.begin(), sym->declarations.end(), ns) == sym->declarations.end()) sym->declarations.push_back(ns);
             m_current = sym->inner_scope;            
         } else if (sym) {
             SemanticError::redeclaration(m_reporter, ns->file_id, ns->line, part, sym->decl ? sym->decl->file_id : INVALID_FILE, sym->decl ? sym->decl->line : 0);
@@ -606,8 +619,9 @@ Symbol* ScopeBuilder::declare_record(nodes::RecordDeclaration* rec) {
             if (existing_is_def) {                       
                 SemanticError::redeclaration(m_reporter, rec->file_id, rec->line, rec->get_name(), existing->decl->file_id, existing->decl->line);
             } else {
+                if (existing->decl && std::find(existing->declarations.begin(), existing->declarations.end(), existing->decl) == existing->declarations.end()) existing->declarations.push_back(existing->decl);
                 existing->decl = rec;
-                existing->is_hoisted = true;
+                existing->is_hoisted = existing->is_hoisted || decl_is_hoisted(rec);
             }
         }
 
@@ -864,7 +878,7 @@ void ScopeBuilder::build_template(nodes::TemplateDeclaration* tmpl) {
         }
         case K::ConceptDeclaration: {
             auto* c = static_cast<nodes::ConceptDeclaration*>(decl);
-            c->symbol = declare(*m_current, c->get_name(), SymbolKind::Concept, c, false);
+            c->symbol = declare(*m_current, c->get_name(), SymbolKind::Concept, c, c->hoisted);
             entity = c->symbol;
             deferred_body = true;
             break;

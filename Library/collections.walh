@@ -1247,7 +1247,7 @@ namespace std {
             } end function compact
 
             template <typename T>
-            function same_items(const T*: a, unsigned long int: na, const T*: b, unsigned long int: nb) -> bool {
+            hoist function same_items(const T*: a, unsigned long int: na, const T*: b, unsigned long int: nb) -> bool {
                 if (na != nb) then {
                     return false;
                 }
@@ -4905,7 +4905,7 @@ namespace std {
 
             template <typename T>
             requires std::traits::is_bool<T> || std::traits::is_char<T> || std::traits::is_enum<T> || std::traits::is_builtin_integer<T> || std::traits::is_builtin_float<T> || std::traits::is_string<T> || std::traits::is_string_view<T> || std::traits::is_pointer<T> || std::concepts::hashable<T>
-            function hash_of(const T&: value) -> unsigned long int {
+            hoist function hash_of(const T&: value) -> unsigned long int {
                 if constexpr (std::traits::is_bool<T>) then {
                     return value ? 1ul : 0ul;
                 } else if constexpr (std::traits::is_char<T>) then {
@@ -4934,7 +4934,7 @@ namespace std {
             template <typename T>
             concept HashKey = requires (const T&: value) { hash_of(value); }
 
-            function hash_combine(unsigned long int: a, unsigned long int: b) noexcept -> unsigned long int {
+            hoist function hash_combine(unsigned long int: a, unsigned long int: b) noexcept -> unsigned long int {
                 return detail::combine(a, b);
             } end function hash_combine
         } end safe

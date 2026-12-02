@@ -215,6 +215,138 @@ bool TypeWalker::probe_operator(const std::vector<Type*>& args, bool want_overlo
     }, want_overload);
 }
 
+nodes::ASTNode* TypeWalker::memo_equality(Type* key, std::size_t index, const nodes::ASTNode* site) {
+    DiagnosticTrap trap(m_reporter);
+    Type* ct = add_const(key);
+    auto* a = static_cast<nodes::Identifier*>(ident_for(synthetic_symbol("walnut_memo_a" + std::to_string(index), ct, nullptr), site->line));
+    auto* b = static_cast<nodes::Identifier*>(ident_for(synthetic_symbol("walnut_memo_b" + std::to_string(index), ct, nullptr), site->line));
+    a->file_id = site->file_id;
+    b->file_id = site->file_id;
+    nodes::ASTNode* e = binary_node(a, tokenizing::Token::Kind::LogicEqual, b, site->line);
+    e->file_id = site->file_id;
+    walk_expr(e);
+    Type* t = type_of(e);
+    const bool ok = t && !t->is_error() && !contains_error(t);
+    const bool errors = trap.discard();
+    return ok && !errors ? e : nullptr;
+}
+
+bool TypeWalker::check_memo_invalidate(nodes::ASTNode* t) {
+    using FQ = modifiers::FunctionQualifiers;
+    if (!t) return false;
+    auto is_memo = [](const Symbol* s) {
+        return s && s->decl && s->decl->kind == K::FunctionDeclaration && static_cast<const nodes::FunctionDeclaration*>(s->decl)->qualifiers().has(FQ::Memo);
+    };
+
+    if (t->kind == K::CallExpression) {
+        auto* c = static_cast<nodes::CallExpression*>(t);
+        Symbol* s = c->resolved;
+        if (!s || s->kind != SymbolKind::Function) {
+            SemanticError::emit(m_reporter, file_of(t), t->line, "Memo", "'invalidate' with a call needs a call to a memo function, as in 'invalidate fib(10ul);'");
+            return true;
+        }
+        if (!is_memo(s)) {
+            SemanticError::emit(m_reporter, file_of(t), t->line, "Memo", "'invalidate' with a call forgets one remembered result of a memo function, but '" + std::string(s->name) + "' isn't memo");
+            return true;
+        }
+        std::size_t wanted = 0;
+        if (const nodes::FunctionParameters* ps = static_cast<const nodes::FunctionDeclaration*>(s->decl)->get_parameters()) {
+            for (const nodes::FunctionParameter* p : ps->m_params) if (p->get_name() != "self") ++wanted;
+        }
+        bool named = false;
+        for (nodes::ASTNode* a : c->m_arguments) if (a && a->kind == K::BinaryExpression && static_cast<nodes::BinaryExpression*>(a)->named_argument) named = true;
+        if (named || c->m_arguments.size() != wanted) {
+            SemanticError::emit(m_reporter, file_of(t), t->line, "Memo", "'invalidate " + std::string(s->name) + "(...)' needs every argument written out in order, with no names or defaults, so it can find the remembered result");
+        }
+        return true;
+    }
+
+    Symbol* s = nullptr;
+    if (t->kind == K::Identifier) s = static_cast<nodes::Identifier*>(t)->resolved;
+    else if (t->kind == K::QualifiedIdentifier) s = static_cast<nodes::QualifiedIdentifier*>(t)->resolved;
+    else if (t->kind == K::MemberAccessExpression) s = static_cast<nodes::MemberAccessExpression*>(t)->resolved;
+    if (!s || s->kind != SymbolKind::Function) return false;
+
+    for (const Symbol* o = s; o; o = o->next_overload) if (is_memo(o)) return true;
+    if (const Symbol* head = s->owner ? s->owner->find_local(s->name) : nullptr) {
+        for (const Symbol* o = head; o; o = o->next_overload) if (is_memo(o)) return true;
+    }
+    SemanticError::emit(m_reporter, file_of(t), t->line, "Memo", "'invalidate " + std::string(s->name) + "' forgets the results of a memo function, but '" + std::string(s->name) + "' isn't memo");
+    return true;
+}
+
+void TypeWalker::check_memo(nodes::FunctionDeclaration* fn, Type* ret) {
+    using FQ = modifiers::FunctionQualifiers;
+    using RM = modifiers::RawModifiers;
+    if (!fn || !fn->qualifiers().has(FQ::Memo) || !fn->symbol) return;
+    fn->memo_equal.clear();
+    fn->memo_object = nullptr;
+    const std::string name(fn->get_name());
+    auto bad = [&](const std::string& why) { SemanticError::emit(m_reporter, file_of(fn), fn->line, "Memo", why); };
+
+    if (fn->get_modifiers().has(RM::Extern) || !fn->native_name.empty()) { bad("'" + name + "' is defined outside Walnut, so it can't be 'memo'; write a memo function that calls it"); return; }
+    if (fn->qualifiers().has(FQ::Abstract)) { bad("an abstract method can't be 'memo'"); return; }
+    if (!fn->has_body()) return;
+
+    Type* r = ret ? ret : m_types.canonicalize(fn->get_return_type());
+    if (r && !r->is_dependent()) {
+        if (r->is_reference()) { bad("'" + name + "' returns a reference, so 'memo' can't keep its results; return the value instead"); return; }
+        if (void_builtin(m_types.strip_cv(r))) { bad("'" + name + "' returns nothing, so 'memo' has nothing to remember; give it a result type"); return; }
+        if (m_types.strip_cv(r)->kind() == TypeKind::Coroutine) { bad("'" + name + "' is a coroutine, so 'memo' can't keep its results"); return; }
+    }
+
+    std::vector<std::pair<std::string, Type*>> keys;
+    const bool method = is_member_function(fn->symbol) && !fn->get_modifiers().has(RM::Static);
+
+    if (const nodes::FunctionParameters* ps = fn->get_parameters()) {
+        for (const nodes::FunctionParameter* p : ps->m_params) {
+            const std::string pname(p->get_name());
+            Type* pt = m_types.canonicalize(const_cast<nodes::FunctionParameter*>(p)->get_type());
+            if (pname == "self" && method) {
+                if (pt && pt->is_reference() && !without_ref(pt)->cv().is_const) {
+                    bad("'" + name + "' takes a mutable self, but a memo method is keyed on its object's value, so it can't change the object; take 'const &self' instead");
+                    return;
+                }
+                continue;
+            }
+            if (p->is_variadic() || p->expanded_pack) { bad("'" + name + "' has a variadic parameter '" + pname + "', which 'memo' can't use as part of its key"); return; }
+            if (!pt) continue;
+            if (pt->is_reference()) {
+                auto* ref = static_cast<ReferenceType*>(pt);
+                if (ref->ref_qual() == RefQual::RValue) { bad("parameter '" + pname + "' of '" + name + "' is an rvalue reference ('&&'), so 'memo' can't keep a copy of it as part of its key; take it by value or as 'const T&'"); return; }
+                if (!ref->referent()->cv().is_const) { bad("parameter '" + pname + "' of '" + name + "' is a non-const reference, so the function can change it, and 'memo' can't remember that; take it by value or as 'const T&'"); return; }
+            }
+            keys.emplace_back(pname, m_types.strip_cv(without_ref(pt)));
+        }
+    }
+
+    if (method) {
+        Type* rec = enclosing_record_type();
+        const bool const_method = fn->qualifiers().has(FQ::Const) || m_in_const_method;
+        bool receiver = false;
+        if (const nodes::FunctionParameters* ps = fn->get_parameters()) for (const nodes::FunctionParameter* p : ps->m_params) if (p->get_name() == "self") receiver = true;
+        if (!const_method && !receiver) { bad("memo method '" + name + "' has to be 'const', since it's keyed on its object's value and must not change the object"); return; }
+        if (rec && rec->is_record()) {
+            fn->memo_object = m_types.strip_cv(rec);
+            keys.insert(keys.begin(), { "this", fn->memo_object });
+        }
+    }
+
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        Type* kt = keys[i].second;
+        if (!kt || kt->is_dependent()) { fn->memo_equal.clear(); return; }
+        nodes::ASTNode* eq = memo_equality(kt, i, fn);
+        if (!eq) {
+            std::string why = equality_failure_of(kt, kt);
+            const std::string what = keys[i].first == "this" ? "its object of type '" + type_str(kt) + "'" : "parameter '" + keys[i].first + "' of type '" + type_str(kt) + "'";
+            bad("'memo' compares each call's arguments with '==' to find a remembered result, but " + what + " can't be compared with '=='" + (why.empty() ? std::string() : " (" + why + ")") + "; give the type an operator(==)");
+            fn->memo_equal.clear();
+            return;
+        }
+        fn->memo_equal.push_back(eq);
+    }
+}
+
 bool TypeWalker::symbol_nothrow(Symbol* s) {
     if (!s) return false;
     if (Instantiator::Instantiation* I = m_inst ? m_inst->owning(s) : nullptr) ensure_typed(I);

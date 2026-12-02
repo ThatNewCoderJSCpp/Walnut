@@ -67,6 +67,7 @@ nodes::ASTNode* Parser::parse_constructor_declaration_body(const modifiers::RawM
     ParamFrame param_frame(*this, params);
     reject_receiver(params, "a constructor creates the object instead of being called on one, so it");
     const modifiers::FunctionQualifiers quals = parse_function_qualifiers();
+    if (quals.has(modifiers::FunctionQualifiers::Memo)) throw ParserError::invalid_declaration(reporter, current_token(), "A constructor can't be 'memo'; memo remembers the results of functions and methods");
     struct SelfDepthGuard {
         int& depth;
         int  saved;
@@ -203,6 +204,7 @@ nodes::ASTNode* Parser::parse_destructor_declaration(const modifiers::RawModifie
 
     expect(tokenizing::Token::Kind::RightParen, "Expected ')' — destructor takes no parameters");
     const modifiers::FunctionQualifiers quals = parse_function_qualifiers();
+    if (quals.has(modifiers::FunctionQualifiers::Memo)) throw ParserError::invalid_declaration(reporter, current_token(), "A destructor can't be 'memo'; memo remembers the results of functions and methods");
 
     if (quals.has(modifiers::FunctionQualifiers::Abstract)) {
         throw ParserError::invalid_declaration(reporter, current_token(), "A destructor can't be 'abstract'; make it 'virtual' and give it a body");

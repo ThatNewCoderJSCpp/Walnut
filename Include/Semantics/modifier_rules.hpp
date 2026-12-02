@@ -55,7 +55,6 @@ inline constexpr ExclusiveGroup kModExclusive[] = {
     { RM::Lazy      | RM::Const                   },
     { RM::Lazy      | RM::Constexpr               },
     { RM::Lazy      | RM::Constinit               },
-    { RM::Lazy      | RM::Static                  },
     { RM::Lazy      | RM::Extern                  },
     { RM::Lazy      | RM::Inline                  },
     { RM::Lazy      | RM::ThreadLocal             },
@@ -73,6 +72,10 @@ inline constexpr ExclusiveGroup kFuncExclusive[] = {
     { FQ::Virtual   | FQ::Consteval },
     { FQ::Override  | FQ::Consteval },   
     { FQ::Consteval | FQ::Async     },
+    { FQ::Memo      | FQ::Async     },
+    { FQ::Memo      | FQ::Consteval },
+    { FQ::Memo      | FQ::Virtual   },
+    { FQ::Memo      | FQ::Override  },
 };
 
 inline constexpr std::array<RequiresRule, 0> kFuncRequires{};

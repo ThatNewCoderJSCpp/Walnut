@@ -38,7 +38,7 @@ struct computing_guard {
 };
 
 [[noreturn]] inline void while_computing(const char* name, const char* action) {
-    fail(std::string("the lazy field '") + name + "' was " + action + " while its own value was being computed");
+    fail(std::string("the lazy value '") + name + "' was " + action + " while its own value was being computed");
 }
 
 } // namespace lazy_detail
@@ -230,6 +230,61 @@ public:
         if (s == ready_state) ptr()->~T();
         store(empty_state);
     }
+};
+
+template <typename T, bool ThreadSafe, typename F>
+class lazy_local {
+    mutable lazy_cell<T, ThreadSafe> m_own;
+    lazy_cell<T, ThreadSafe>* m_cell;
+    F m_make;
+    const char* m_name;
+
+public:
+    lazy_local(lazy_cell<T, ThreadSafe>* shared, F make, const char* name) : m_cell(shared ? shared : &m_own), m_make(std::move(make)), m_name(name) {}
+
+    lazy_local(const lazy_local& other) : m_cell(&m_own), m_make(other.m_make), m_name(other.m_name) {
+        if (other.m_cell != &other.m_own) m_cell = other.m_cell;
+        else m_own.set(T(other.get()), m_name);
+    }
+
+    lazy_local& operator=(const lazy_local&) = delete;
+
+    T& get() const { return m_cell->get(m_make, m_name); }
+    T& set(T value) const { return m_cell->set(std::move(value), m_name); }
+    void reset() const { m_cell->reset(m_name); }
+};
+
+template <typename T, bool ThreadSafe, typename F>
+lazy_local<T, ThreadSafe, F> make_lazy_local(lazy_cell<T, ThreadSafe>* shared, F make, const char* name) {
+    return lazy_local<T, ThreadSafe, F>(shared, std::move(make), name);
+}
+
+template <typename T, bool ThreadSafe>
+class lazy_global {
+    lazy_cell<T, ThreadSafe> m_cell;
+    T (*m_make)() = nullptr;
+    const char* m_name = "";
+
+public:
+    lazy_global() noexcept {}
+    lazy_global(const lazy_global&) = delete;
+    lazy_global& operator=(const lazy_global&) = delete;
+
+    void init_lazy(T (*make)(), const char* name) noexcept {
+        m_make = make;
+        m_name = name;
+    }
+
+    bool ready() const noexcept { return m_cell.ready(); }
+
+    T& get() {
+        if (!m_make && !m_cell.ready()) fail(std::string("the lazy global '") + m_name + "' was read before its file was initialized");
+        return m_cell.get(m_make, m_name);
+    }
+
+    T& set(T value) { return m_cell.set(std::move(value), m_name); }
+
+    void reset() { m_cell.reset(m_name); }
 };
 
 } // namespace walnut_rt

@@ -98,6 +98,10 @@ void print_usage(std::ostream& os) {
           "                     shapes::area or Rect::area (repeatable; also matches template instances)\n"
           "                     dumps leave out the standard library's code unless --no-prebuilt-std is given\n"
           "  --no-cache         build everything from scratch in a temporary folder, without the build cache\n"
+          "  --bake-constants <bits>  work out the std::constants BigFloat values (pi, e, ln2, ...) while compiling, to\n"
+          "                     <bits> bits, and put them in the program, so it doesn't compute them at run time; values\n"
+          "                     asked for at a higher precision are still computed. The digits are kept in the build cache\n"
+          "  --bake-constants-digits <n>  the same, given as decimal digits instead of bits\n"
           "  --random-seed <s>  make std::random calls in constexpr code give the same values every build (also WALNUT_RANDOM_SEED);\n"
           "                     without it they come from the operating system's secure random source, new each build\n"
           "  --tokens <file>    write the token list of the input to a .txt file\n"
@@ -386,6 +390,15 @@ bool parse_args(int argc, char** argv, Options& o, int& exit_code) {
         else if (a == "--keep-cpp")    o.keep_cpp = true;
         else if (a == "--no-cache")    o.no_cache = true;
         else if (a == "--random-seed") { const char* v = need(i, a); if (!v) return false; o.random_seed = v; }
+        else if (a == "--bake-constants" || a == "--bake-constants-digits") {
+            const char* v = need(i, a);
+            if (!v) return false;
+            const std::string n = v;
+            const bool digits = !n.empty() && n.size() <= 9 && n.find_first_not_of("0123456789") == std::string::npos && n.find_first_not_of('0') != std::string::npos;
+            if (!digits) { std::cerr << "walnut: " << a << " takes a whole number above 0, not '" << n << "'\n"; exit_code = 2; return false; }
+            const std::size_t count = static_cast<std::size_t>(std::stoull(n));
+            o.bake_bits = a == "--bake-constants" ? count : walnut::build::bits_for_digits(count);
+        }
         else if (a == "--tokens")      { const char* v = need(i, a); if (!v) return false; o.tokens_path = v; }
         else if (a == "--ast")         { const char* v = need(i, a); if (!v) return false; o.ast_path = v; }
         else if (a == "--errors")      { const char* v = need(i, a); if (!v) return false; o.errors_to = v; }
@@ -827,6 +840,7 @@ bool generate(const Options& o, std::string& cpp, walnut::codegen::SplitProgram*
         return user;
     };
     emitter.unbuffered = o.unbuffered;
+    if (o.bake_bits) emitter.baked_constants = walnut::build::bake_constants(o.bake_bits, !o.no_cache);
     emitter.path_of_text = [&compiler](const char* p) {
         const std::optional<walnut::FileId> f = compiler.get_sources().file_containing(p);
         return f ? compiler.get_sources().absolute_path(*f) : std::string();

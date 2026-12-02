@@ -314,6 +314,7 @@ Every `bool` trait comes in two parts: the value `std::traits::is_integer<T>` th
 | `integer_bits<T>`, `float_bits<T>` | How many bits an integer or float type has |
 | `float_mantissa_bits<T>`, `float_exponent_bits<T>` | How the bits of a float type are split |
 | `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>` | A float type's decimal precision and exponent range, the same as in [float_traits](#integer_traits-float_traits-and-numeric_traits) |
+| `float_epsilon<T>`, `float_min<T>`, `float_max<T>`, `float_lowest<T>`, `float_subnormal_min<T>` | Not `int`s but values of the float type `T` itself: the same as `float_traits<T>::epsilon()` and the others, worked out while compiling |
 | `integer_rank<T>`, `float_rank<T>` | The width step of an integer or float type, where `int` and `float` are `0`, each wider type adds one and each narrower one takes one away |
 | `array_extent<T>` | The number of elements of a fixed-size array type |
 | `enum_min<E>`, `enum_max<E>` | The smallest and largest value of an enum's enumerators, in the enum's underlying type |
@@ -430,7 +431,7 @@ Here `biggest` is `4294967295`, `smallest` is `-18446744073709551615`, `bits` is
 | `is_integer`, `is_exact`, `is_bounded` | `true` |
 | `type`, `signed_type`, `unsigned_type` | `T`, and its signed and unsigned forms |
 
-**`float_traits<T>`**. The sizes are `static constexpr`; the values are `static` functions, because they are floats:
+**`float_traits<T>`**, all `static constexpr`; the values are functions, so they read the same way as in C++:
 
 | Member | Is |
 |---|---|
@@ -473,7 +474,7 @@ function main() -> int {
 This prints `-65535 to 65535, 4 digits` and `-1.7976931348623158e+308 to 1.7976931348623158e+308, 16 digits`.
 
 - As in C++, `min()` is the most negative value for an integer but the smallest positive normal value for a float; use `lowest()` for the most negative value of either.
-- For an integer, the functions are `constexpr`; `epsilon()`, `round_error()` and `subnormal_min()` are `0`, and `infinity()` and `nan()` give those special values, which Walnut integers can hold. For a float, the functions run while the program runs, as in `float_traits`.
+- The functions are `constexpr` for both kinds, so they work in `static_assert`, `constexpr` variables and template arguments. For an integer, `epsilon()`, `round_error()` and `subnormal_min()` are `0`, and `infinity()` and `nan()` give those special values, which Walnut integers can hold.
 - Exponent members are `0` for integers, and `max_digits10` is `0`.
 
 ### Type operations

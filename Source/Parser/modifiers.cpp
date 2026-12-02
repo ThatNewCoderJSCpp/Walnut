@@ -85,6 +85,12 @@ void FunctionQualifiers::write_to(std::ostream& os) const {
 
     for (auto&& entry : table) { if (has(entry.flag)) { os << entry.text; }}
 
+    if (has(Flag::Memo)) {
+        os << "memo";
+        if (m_memo_capacity) os << "(" << m_memo_capacity << ")";
+        os << (has(Flag::MemoThreadsafe) ? " threadsafe " : " ");
+    }
+
     if (has(Flag::Nodiscard)) {
         if (m_nodiscard_message.empty()) { os << "nodiscard "; }
         else { os << "nodiscard(\"" << m_nodiscard_message << "\") "; }
@@ -105,6 +111,8 @@ const char* FunctionQualifiers::flag_name(Flag f) noexcept {
         case Flag::Async:     return "async";
         case Flag::Mutable:   return "mutable";
         case Flag::Nodiscard: return "nodiscard";
+        case Flag::Memo:      return "memo";
+        case Flag::MemoThreadsafe: return "threadsafe";
         case Flag::None:      return "none";
     }
     return "unknown";

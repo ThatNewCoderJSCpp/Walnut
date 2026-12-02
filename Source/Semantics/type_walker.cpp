@@ -378,7 +378,9 @@ void TypeWalker::build(nodes::ASTNode* node) {
             push_return(fn->get_return_type(), fn);
             if (fn->has_body()) build(mn(fn->get_body()));
             if (fn->has_body()) check_self_recursion(fn->symbol, mn(fn->get_body()), fn);
-            check_falls_off(pop_return(fn->get_return_type()), fn->has_body() ? mn(fn->get_body()) : nullptr, fn->get_name(), fn);
+            Type* fn_ret = pop_return(fn->get_return_type());
+            check_falls_off(fn_ret, fn->has_body() ? mn(fn->get_body()) : nullptr, fn->get_name(), fn);
+            check_memo(fn, fn_ret);
             restore_self_rules(saved_self);
             m_in_const_method = saved_const;
             m_current = saved;
@@ -646,13 +648,15 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
             for (nodes::ASTNode* t : inv->targets) {
                 walk_expr(t);
+                if (check_memo_invalidate(t)) continue;
                 Symbol* s = nullptr;
                 if (t->kind == K::Identifier) s = static_cast<nodes::Identifier*>(t)->resolved;
-                else if (t->kind == K::MemberAccessExpression && !static_cast<nodes::MemberAccessExpression*>(t)->is_scope()) s = static_cast<nodes::MemberAccessExpression*>(t)->resolved;
+                else if (t->kind == K::QualifiedIdentifier) s = static_cast<nodes::QualifiedIdentifier*>(t)->resolved;
+                else if (t->kind == K::MemberAccessExpression) s = static_cast<nodes::MemberAccessExpression*>(t)->resolved;
 
                 if (!s) continue;
-                if (!is_lazy_field(s)) {
-                    SemanticError::emit(m_reporter, file_of(t), t->line, "Lazy", "'invalidate' works on lazy fields, and '" + std::string(s->name) + "' isn't one");
+                if (!is_lazy_variable(s)) {
+                    SemanticError::emit(m_reporter, file_of(t), t->line, "Lazy", "'invalidate' works on lazy variables and fields, and '" + std::string(s->name) + "' isn't one");
                     continue;
                 }
 
@@ -1545,10 +1549,15 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
                     args.insert(args.end(), q->extra_queried.begin(), q->extra_queried.end());
                 }
                 std::string error;
-                eval_type_trait(m_types, q->trait, args, error);
+                if (parser_types::type_trait_gives_value(q->trait)) eval_value_trait(m_types, q->trait, args, error);
+                else eval_type_trait(m_types, q->trait, args, error);
                 if (!error.empty() && m_types.type_error_hook) m_types.type_error_hook(error);
 
                 Type* trait_type = parser_types::type_trait_gives_int(q->trait) ? m_types.builtin(parser_types::PrimitiveType::BaseKind::Int) : m_types.bool_();
+                if (parser_types::type_trait_gives_value(q->trait) && !args.empty() && args.front()) {
+                    Type* vt = args.front()->is_reference() ? static_cast<ReferenceType*>(args.front())->referent() : args.front();
+                    trait_type = m_types.strip_cv(vt);
+                }
                 if (q->trait == parser_types::TypeTrait::EnumBits) trait_type = widest_unsigned_int(m_types);
                 if ((q->trait == parser_types::TypeTrait::EnumMin || q->trait == parser_types::TypeTrait::EnumMax) && !args.empty() && args.front()) {
                     Type* et = args.front()->is_reference() ? static_cast<ReferenceType*>(args.front())->referent() : args.front();

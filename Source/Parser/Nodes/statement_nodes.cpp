@@ -562,6 +562,7 @@ ASTNode* UsingDeclaration::clone_into(Arena& a) const {
     }
 
     c->target_global = target_global;
+    c->hoisted = hoisted;
     copy_base_to(c);
     return c;
 }
@@ -764,7 +765,7 @@ void ConceptDeclaration::print(std::ostream& os, std::size_t indent) const {
     print_node(constraint, os, indent + 2);
 }
 
-ASTNode* ConceptDeclaration::clone_into(Arena& a) const { auto* c = make_in<ConceptDeclaration>(a, name, clone_child(constraint, a), line); copy_base_to(c); return c; }
+ASTNode* ConceptDeclaration::clone_into(Arena& a) const { auto* c = make_in<ConceptDeclaration>(a, name, clone_child(constraint, a), line); c->hoisted = hoisted; copy_base_to(c); return c; }
 
 void StaticAssertDeclaration::print(std::ostream& os, std::size_t indent) const {
     print_indent(os, indent);

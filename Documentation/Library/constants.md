@@ -12,8 +12,10 @@ Everything in `constants` is in the namespace `std::constants`. It uses [math](m
 
 1. [Using a constant](#using-a-constant)
 2. [The constants](#the-constants)
-3. [Errors](#errors)
-4. [Differences from C++](#differences-from-c)
+3. [Constants while compiling](#constants-while-compiling)
+4. [Baking BigFloat constants](#baking-bigfloat-constants)
+5. [Errors](#errors)
+6. [Differences from C++](#differences-from-c)
 
 ## Using a constant
 
@@ -53,6 +55,42 @@ The type can be any float type, from `short short float` to `long long double`, 
 | `metallic_ratio(n)`, `inv_metallic_ratio(n)`, `metallic_mean(n)`, `inv_metallic_mean(n)`, `beraha(n)` | Numbered families of constants |
 
 The numbered ones take an `unsigned long int` index: `bernoulli<long float>(10)`. `eulerian_number(n, k)` takes two, and counts the permutations of n items with k ascents.
+
+## Constants while compiling
+
+The named constants (every one in the table except the numbered ones) are `constexpr` for the built-in float types, including the hardware floats, so they work in `static_assert`, `constexpr` variables and template arguments, and cost nothing while the program runs:
+
+```walnut
+import module.constants
+import module.io
+
+constexpr float: tau = std::constants::two_pi<float>();
+constexpr std::hardware_double: g = std::constants::euler_mascheroni<std::hardware_double>();
+static_assert(tau > 6.28 && tau < 6.29, "tau");
+
+function main() -> int {
+    std::io::println(tau);
+    std::io::println(g);
+    return 0;
+} end function main
+```
+
+This prints `6.2831853071795864769252867665590056` and `0.5772156649015329`. The compiler works each one out with Fizmo to 2048 bits and rounds it to the type you asked for.
+
+`std::math::BigFloat` constants and the numbered ones are still worked out while the program runs, since a `BigFloat`'s precision is only chosen then and the numbered ones take an index that can be a variable.
+
+## Baking BigFloat constants
+
+A `BigFloat` constant is worked out the first time a thread asks for it at a precision, and kept for later calls at that precision or below. At thousands of digits that first call takes a while. `--bake-constants <bits>` (or `--bake-constants-digits <digits>`) makes the compiler work out every named constant to that precision and put the digits in the program, so asking for one is just a rounding:
+
+```
+walnut run --bake-constants-digits 5000 program.wal
+```
+
+- It's off unless asked, because it makes the program bigger (about the number of bits, divided by 8, in bytes, for each of the 36 named constants) and the first build at a new precision slower.
+- The digits are kept in the build cache (in a `constants` folder), so later builds at the same precision don't work them out again. `--no-cache` works them out each time. A cache file that doesn't check out is ignored and worked out again.
+- A program that asks for more precision than was baked works the constant out as usual, so a baked program never gives a less precise answer than an unbaked one. A baked value is only used when it rounds correctly to the precision asked for.
+- Only the `std::constants` functions use the baked digits. Fizmo's own math functions (`sin`, `exp` and so on), which use some of these constants internally, still work them out the first time they need them.
 
 ## Errors
 

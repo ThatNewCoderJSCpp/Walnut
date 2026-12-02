@@ -113,7 +113,7 @@ bool ParserError::keyword_names_function(tokenizing::Token::Kind k) {
         case K::ImplicitKeyword: case K::ExplicitKeyword: case K::OverrideKeyword: case K::AbstractKeyword:
         case K::FallthroughKeyword: case K::RepeatKeyword: case K::HoistKeyword: case K::HiddenKeyword:
         case K::LocalKeyword: case K::GlobalKeyword: case K::ExportKeyword: case K::IncludeKeyword:
-        case K::ModuleKeyword: case K::MutableKeyword: case K::LazyKeyword: case K::FriendKeyword: case K::VirtualKeyword:
+        case K::ModuleKeyword: case K::MutableKeyword: case K::LazyKeyword: case K::MemoKeyword: case K::FriendKeyword: case K::VirtualKeyword:
         case K::ConceptKeyword: case K::AsyncKeyword: case K::InfinityKeyword: case K::NanKeyword:
             return true;
         default:

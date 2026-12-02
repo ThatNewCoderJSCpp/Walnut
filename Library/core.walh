@@ -573,7 +573,7 @@ safe(compile) {
             constexpr bool: is_volatile = std::traits::extend::is_volatile<T>::value;
 
             template <typename T>
-            constexpr bool: is_ref = std::traits::extend::is_ref<T>::value;
+            hoist constexpr bool: is_ref = std::traits::extend::is_ref<T>::value;
 
             template <typename T>
             constexpr bool: is_lvalue_ref = std::traits::extend::is_lvalue_ref<T>::value;
@@ -582,34 +582,34 @@ safe(compile) {
             constexpr bool: is_rvalue_ref = std::traits::extend::is_rvalue_ref<T>::value;
 
             template <typename T>
-            constexpr bool: is_pointer = std::traits::extend::is_pointer<T>::value;
+            hoist constexpr bool: is_pointer = std::traits::extend::is_pointer<T>::value;
 
             template <typename T>
-            constexpr bool: is_null_pointer = std::traits::extend::is_null_pointer<T>::value;
+            hoist constexpr bool: is_null_pointer = std::traits::extend::is_null_pointer<T>::value;
 
             template <typename T>
             constexpr bool: is_array = std::traits::extend::is_array<T>::value;
 
             template <typename T>
-            constexpr bool: is_fixed_array = std::traits::extend::is_fixed_array<T>::value;
+            hoist constexpr bool: is_fixed_array = std::traits::extend::is_fixed_array<T>::value;
 
             template <typename T>
             constexpr bool: is_runtime_array = std::traits::extend::is_runtime_array<T>::value;
 
             template <typename T>
-            constexpr bool: is_integer = std::traits::extend::is_integer<T>::value;
+            hoist constexpr bool: is_integer = std::traits::extend::is_integer<T>::value;
 
             template <typename T>
-            constexpr bool: is_float = std::traits::extend::is_float<T>::value;
+            hoist constexpr bool: is_float = std::traits::extend::is_float<T>::value;
 
             template <typename T>
-            constexpr bool: is_bool = std::traits::extend::is_bool<T>::value;
+            hoist constexpr bool: is_bool = std::traits::extend::is_bool<T>::value;
 
             template <typename T>
-            constexpr bool: is_char = std::traits::extend::is_char<T>::value;
+            hoist constexpr bool: is_char = std::traits::extend::is_char<T>::value;
 
             template <typename T>
-            constexpr bool: is_string = std::traits::extend::is_string<T>::value;
+            hoist constexpr bool: is_string = std::traits::extend::is_string<T>::value;
 
             template <typename T>
             constexpr bool: is_text = std::traits::extend::is_text<T>::value;
@@ -621,10 +621,10 @@ safe(compile) {
             constexpr bool: is_str = std::traits::extend::is_str<T>::value;
 
             template <typename T>
-            constexpr bool: is_enum = std::traits::extend::is_enum<T>::value;
+            hoist constexpr bool: is_enum = std::traits::extend::is_enum<T>::value;
 
             template <typename T>
-            constexpr bool: is_class = std::traits::extend::is_class<T>::value;
+            hoist constexpr bool: is_class = std::traits::extend::is_class<T>::value;
 
             template <typename T>
             constexpr bool: is_struct = std::traits::extend::is_struct<T>::value;
@@ -636,16 +636,16 @@ safe(compile) {
             constexpr bool: is_variant = std::traits::extend::is_variant<T>::value;
 
             template <typename T>
-            constexpr bool: is_function = std::traits::extend::is_function<T>::value;
+            hoist constexpr bool: is_function = std::traits::extend::is_function<T>::value;
 
             template <typename T>
-            constexpr bool: is_closure = std::traits::extend::is_closure<T>::value;
+            hoist constexpr bool: is_closure = std::traits::extend::is_closure<T>::value;
 
             template <typename T>
-            constexpr bool: is_void = std::traits::extend::is_void<T>::value;
+            hoist constexpr bool: is_void = std::traits::extend::is_void<T>::value;
 
             template <typename T>
-            constexpr bool: is_dynamic = std::traits::extend::is_dynamic<T>::value;
+            hoist constexpr bool: is_dynamic = std::traits::extend::is_dynamic<T>::value;
 
             template <typename T>
             constexpr bool: is_special = std::traits::extend::is_special<T>::value;
@@ -663,19 +663,19 @@ safe(compile) {
             constexpr bool: is_native = std::traits::extend::is_native<T>::value;
 
             template <typename T>
-            constexpr bool: is_signed = std::traits::extend::is_signed<T>::value;
+            hoist constexpr bool: is_signed = std::traits::extend::is_signed<T>::value;
 
             template <typename T>
-            constexpr bool: is_unsigned = std::traits::extend::is_unsigned<T>::value;
+            hoist constexpr bool: is_unsigned = std::traits::extend::is_unsigned<T>::value;
 
             template <typename T>
-            constexpr bool: is_floating = std::traits::extend::is_floating<T>::value;
+            hoist constexpr bool: is_floating = std::traits::extend::is_floating<T>::value;
 
             template <typename T>
             constexpr bool: is_number = std::traits::extend::is_number<T>::value;
 
             template <typename T>
-            constexpr bool: is_arithmetic = std::traits::extend::is_arithmetic<T>::value;
+            hoist constexpr bool: is_arithmetic = std::traits::extend::is_arithmetic<T>::value;
 
             template <typename T>
             constexpr bool: is_signed_integer = std::traits::extend::is_signed_integer<T>::value;
@@ -699,13 +699,13 @@ safe(compile) {
             constexpr bool: is_boolean = std::traits::extend::is_boolean<T>::value;
 
             template <typename T>
-            constexpr bool: is_text_like = std::traits::extend::is_text_like<T>::value;
+            hoist constexpr bool: is_text_like = std::traits::extend::is_text_like<T>::value;
 
             template <typename T>
-            constexpr bool: is_scalar = std::traits::extend::is_scalar<T>::value;
+            hoist constexpr bool: is_scalar = std::traits::extend::is_scalar<T>::value;
 
             template <typename T>
-            constexpr bool: is_fundamental = std::traits::extend::is_fundamental<T>::value;
+            hoist constexpr bool: is_fundamental = std::traits::extend::is_fundamental<T>::value;
 
             template <typename T>
             constexpr bool: is_compound = std::traits::extend::is_compound<T>::value;
@@ -831,7 +831,7 @@ safe(compile) {
             constexpr bool: is_function_like = __is_function_like(F);
 
             template <typename Op, typename A, typename... B>
-            constexpr bool: has_operator = __has_operator(Op, A, B...);
+            hoist constexpr bool: has_operator = __has_operator(Op, A, B...);
 
             template <typename Op, typename A, typename... B>
             constexpr bool: overloads_operator = __overloads_operator(Op, A, B...);
@@ -843,9 +843,9 @@ safe(compile) {
                 struct divide {} end struct divide
                 struct modulo {} end struct modulo
                 struct power {} end struct power
-                struct equal {} end struct equal
+                hoist struct equal {} end struct equal
                 struct not_equal {} end struct not_equal
-                struct less {} end struct less
+                hoist struct less {} end struct less
                 struct greater {} end struct greater
                 struct less_equal {} end struct less_equal
                 struct greater_equal {} end struct greater_equal
@@ -880,13 +880,13 @@ safe(compile) {
             } end namespace op
 
             template <typename A, typename B>
-            constexpr bool: is_same = std::traits::extend::is_same<A, B>::value;
+            hoist constexpr bool: is_same = std::traits::extend::is_same<A, B>::value;
 
             template <typename From, typename To>
             constexpr bool: is_convertible = std::traits::extend::is_convertible<From, To>::value;
 
             template <typename Base, typename Derived>
-            constexpr bool: is_base_of = std::traits::extend::is_base_of<Base, Derived>::value;
+            hoist constexpr bool: is_base_of = std::traits::extend::is_base_of<Base, Derived>::value;
 
             template <typename Derived, typename Base>
             constexpr bool: is_derived_from = std::traits::extend::is_derived_from<Derived, Base>::value;
@@ -940,6 +940,21 @@ safe(compile) {
             constexpr int: float_min_exponent = __float_min_exponent(T);
 
             template <typename T>
+            constexpr T: float_epsilon = __float_epsilon(T);
+
+            template <typename T>
+            constexpr T: float_min = __float_min(T);
+
+            template <typename T>
+            constexpr T: float_max = __float_max(T);
+
+            template <typename T>
+            constexpr T: float_lowest = __float_lowest(T);
+
+            template <typename T>
+            constexpr T: float_subnormal_min = __float_subnormal_min(T);
+
+            template <typename T>
             constexpr bool: is_hardware = __is_hardware(T);
 
             template <typename T>
@@ -965,7 +980,7 @@ safe(compile) {
             using discard_volatile = __discard_volatile(T);
 
             template <typename T>
-            using discard_cv = __discard_cv(T);
+            hoist using discard_cv = __discard_cv(T);
 
             template <typename T>
             using discard_ref = __discard_ref(T);
@@ -974,7 +989,7 @@ safe(compile) {
             using discard_pointer = __discard_pointer(T);
 
             template <typename T>
-            using decay = __decay(T);
+            hoist using decay = __decay(T);
 
             template <typename T>
             using add_const = __add_const(T);
@@ -1091,35 +1106,35 @@ safe(compile) {
                 static constexpr bool: is_exact = false;
                 static constexpr bool: is_bounded = true;
 
-                static function epsilon() -> T {
-                    return detail::FloatLimits<T>::epsilon();
+                static constexpr function epsilon() -> T {
+                    return __float_epsilon(T);
                 } end function epsilon
 
-                static function min() -> T {
-                    return detail::FloatLimits<T>::smallest();
+                static constexpr function min() -> T {
+                    return __float_min(T);
                 } end function min
 
-                static function max() -> T {
-                    return detail::FloatLimits<T>::largest();
+                static constexpr function max() -> T {
+                    return __float_max(T);
                 } end function max
 
-                static function lowest() -> T {
-                    return detail::FloatLimits<T>::lowest();
+                static constexpr function lowest() -> T {
+                    return __float_lowest(T);
                 } end function lowest
 
-                static function subnormal_min() -> T {
-                    return detail::FloatLimits<T>::subnormal_min();
+                static constexpr function subnormal_min() -> T {
+                    return __float_subnormal_min(T);
                 } end function subnormal_min
 
-                static function infinity() -> T {
-                    return detail::FloatLimits<T>::infinity();
+                static constexpr function infinity() -> T {
+                    return inf;
                 } end function infinity
 
-                static function nan() -> T {
-                    return detail::FloatLimits<T>::nan();
+                static constexpr function nan() -> T {
+                    return nan;
                 } end function nan
 
-                static function round_error() -> T {
+                static constexpr function round_error() -> T {
                     return static_cast<T>(0.5);
                 } end function round_error
             } end struct float_traits
@@ -1202,35 +1217,35 @@ safe(compile) {
                 static constexpr bool: has_subnormals = true;
                 static constexpr bool: has_special_values = true;
 
-                static function max() -> T {
+                static constexpr function max() -> T {
                     return float_traits<T>::max();
                 } end function max
 
-                static function min() -> T {
+                static constexpr function min() -> T {
                     return float_traits<T>::min();
                 } end function min
 
-                static function lowest() -> T {
+                static constexpr function lowest() -> T {
                     return float_traits<T>::lowest();
                 } end function lowest
 
-                static function epsilon() -> T {
+                static constexpr function epsilon() -> T {
                     return float_traits<T>::epsilon();
                 } end function epsilon
 
-                static function round_error() -> T {
+                static constexpr function round_error() -> T {
                     return float_traits<T>::round_error();
                 } end function round_error
 
-                static function subnormal_min() -> T {
+                static constexpr function subnormal_min() -> T {
                     return float_traits<T>::subnormal_min();
                 } end function subnormal_min
 
-                static function infinity() -> T {
+                static constexpr function infinity() -> T {
                     return float_traits<T>::infinity();
                 } end function infinity
 
-                static function nan() -> T {
+                static constexpr function nan() -> T {
                     return float_traits<T>::nan();
                 } end function nan
             } end struct numeric_traits
@@ -1295,40 +1310,40 @@ safe(compile) {
             concept pointer = std::traits::is_pointer<T>
 
             template <typename T>
-            concept default_constructible = requires () { T(); }
+            hoist concept default_constructible = requires () { T(); }
 
             template <typename T>
-            concept copy_constructible = requires (const T&: value) { T(value); }
+            hoist concept copy_constructible = requires (const T&: value) { T(value); }
 
             template <typename T>
-            concept move_constructible = requires (T&&: value) { T(std::move(value)); }
+            hoist concept move_constructible = requires (T&&: value) { T(std::move(value)); }
 
             template <typename T>
-            concept copy_assignable = requires (T&: target, const T&: value) { target = value; }
+            hoist concept copy_assignable = requires (T&: target, const T&: value) { target = value; }
 
             template <typename T>
-            concept move_assignable = requires (T&: target, T&&: value) { target = std::move(value); }
+            hoist concept move_assignable = requires (T&: target, T&&: value) { target = std::move(value); }
 
             template <typename T>
-            concept copyable = copy_constructible<T> && copy_assignable<T>
+            hoist concept copyable = copy_constructible<T> && copy_assignable<T>
 
             template <typename T>
-            concept movable = move_constructible<T> && move_assignable<T>
+            hoist concept movable = move_constructible<T> && move_assignable<T>
 
             template <typename T>
-            concept hashable = requires (const T&: value) { value.hash(); }
+            hoist concept hashable = requires (const T&: value) { value.hash(); }
 
             template <typename T>
-            concept equality_comparable = requires (T: a, T: b) { a == b; a != b; }
+            hoist concept equality_comparable = requires (T: a, T: b) { a == b; a != b; }
 
             template <typename T>
-            concept totally_ordered = equality_comparable<T> && requires (T: a, T: b) { a < b; a > b; a <= b; a >= b; }
+            hoist concept totally_ordered = equality_comparable<T> && requires (T: a, T: b) { a < b; a > b; a <= b; a >= b; }
 
             template <typename T>
-            concept has_to_string = requires (T: value) { value.to_string(); }
+            hoist concept has_to_string = requires (T: value) { value.to_string(); }
 
             template <typename T>
-            concept sized = requires (const T&: value) { value.size(); }
+            hoist concept sized = requires (const T&: value) { value.size(); }
 
             template <typename T>
             concept container = std::traits::is_container<T>
@@ -1346,13 +1361,13 @@ safe(compile) {
             concept function_like = std::traits::is_function_like<F>
 
             template <typename C>
-            concept iterable = requires (C: items) { items.begin(); items.end(); }
+            hoist concept iterable = requires (C: items) { items.begin(); items.end(); }
 
             template <typename I>
-            concept iterator = requires (I: it, I: other) { *it; ++it; it != other; }
+            hoist concept iterator = requires (I: it, I: other) { *it; ++it; it != other; }
 
             template <typename I>
-            concept random_access_iterator = iterator<I> && requires (I: it, I: other) { it + 1; it - 1; it - other; it[0]; }
+            hoist concept random_access_iterator = iterator<I> && requires (I: it, I: other) { it + 1; it - 1; it - other; it[0]; }
         } end namespace concepts
 
 
@@ -1408,7 +1423,7 @@ safe(compile) {
         inline constexpr unsigned long int: npos = 18446744073709551615;
 
         template <typename T>
-        constexpr function move(T&: value) noexcept -> T&& {
+        hoist constexpr function move(T&: value) noexcept -> T&& {
             return static_cast<T&&>(value);
         } end function move
 

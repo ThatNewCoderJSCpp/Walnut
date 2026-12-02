@@ -2342,6 +2342,10 @@ void TypeWalker::check_chosen_overload_visibility(nodes::CallExpression* c) {
     if (c->m_callee && c->m_callee->kind == K::QualifiedIdentifier && static_cast<nodes::QualifiedIdentifier*>(c->m_callee)->from_compiler) return;
     const Symbol* first = chosen->owner->find_local(chosen->name);
     if (!first || !first->next_overload) return;
+    if (const std::string order = order_violation(chosen, m_current, c); !order.empty()) {
+        SemanticError::emit(m_reporter, file_of(c), c->line, "Order", order + "; an earlier overload exists, but the arguments only match this one");
+        return;
+    }
     const std::string why = visibility_violation(chosen, m_current, c);
     if (why.empty()) return;
 

@@ -67,6 +67,7 @@ private:
 
     Scope* inner_of(Symbol* s) const { return s ? s->inner_scope : nullptr; }
 
+    bool check_order(const Symbol* s, const nodes::ASTNode* use);
     void error_unresolved(const nodes::ASTNode* use, std::string_view name);
 
     void check_visibility(Span<std::string_view const> parts, bool is_global, const nodes::ASTNode* use);

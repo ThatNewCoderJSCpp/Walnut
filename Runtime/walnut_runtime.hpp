@@ -3055,9 +3055,27 @@ inline int run_program(F&& body) {
     }
 }
 
+struct baked_constant {
+    const char*          name;
+    bool                 negative;
+    long long            exponent;
+    const std::uint64_t* limbs;
+    std::size_t          count;
+};
+
+inline std::vector<baked_constant>& baked_constants() {
+    static std::vector<baked_constant> table;
+    return table;
+}
+
+inline void bake_constants(const baked_constant* entries, std::size_t count) {
+    baked_constants().assign(entries, entries + count);
+}
+
 } // namespace walnut_rt
 
 #include "walnut_io.hpp"
 #include "walnut_lazy.hpp"
+#include "walnut_memo.hpp"
 
 #endif // WALNUT_RUNTIME_HPP

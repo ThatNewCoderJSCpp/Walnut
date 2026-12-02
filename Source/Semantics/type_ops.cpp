@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <map>
 #include <limits>
 #include <string>
 
@@ -464,6 +465,104 @@ std::vector<Type*> trait_operands(TypeContext& ctx, const parser_types::Template
         out.push_back(ctx.canonicalize(x->type));
     }
     return out;
+}
+
+namespace {
+
+template <std::size_t Bits, mp::sign S>
+WideFloat fizmo_float_limit(Trait trait) {
+    using F = mp::floatmp<Bits, Bits - fizmo::fizmo_standard_exp_for_bits_v<Bits>, S>;
+    using L = fizmo::fizmo_float_traits<F>;
+    switch (trait) {
+        case Trait::FloatEpsilon:      return WideFloat(L::epsilon());
+        case Trait::FloatMin:          return WideFloat(L::min());
+        case Trait::FloatMax:          return WideFloat(L::max());
+        case Trait::FloatLowest:       return WideFloat(L::lowest());
+        case Trait::FloatSubnormalMin: return WideFloat(L::denorm_min());
+        default:                       return WideFloat(0);
+    }
+}
+
+template <std::size_t Bits>
+std::optional<WideFloat> fizmo_float_limit_signed(Trait trait, bool is_unsigned) {
+    if (is_unsigned) return fizmo_float_limit<Bits, mp::sign::is_unsigned>(trait);
+    return fizmo_float_limit<Bits, mp::sign::is_signed>(trait);
+}
+
+template <typename F>
+WideFloat hardware_float_limit(Trait trait) {
+    using L = std::numeric_limits<F>;
+    switch (trait) {
+        case Trait::FloatEpsilon:      return WideFloat(static_cast<double>(L::epsilon()));
+        case Trait::FloatMin:          return WideFloat(static_cast<double>(L::min()));
+        case Trait::FloatMax:          return WideFloat(static_cast<double>(L::max()));
+        case Trait::FloatLowest:       return WideFloat(static_cast<double>(L::lowest()));
+        case Trait::FloatSubnormalMin: return WideFloat(static_cast<double>(L::denorm_min()));
+        default:                       return WideFloat(0);
+    }
+}
+
+#define WALNUT_MATH_CONSTANTS(X) \
+    X(sqrt2) X(inv_sqrt2) X(sqrt3) X(inv_sqrt3) X(sqrt5) X(inv_sqrt5) X(ln2) X(inv_ln2) X(ln10) X(inv_ln10) \
+    X(e) X(inv_e) X(phi) X(inv_phi) X(psi) X(pi) X(two_pi) X(half_pi) X(third_pi) X(quarter_pi) X(sixth_pi) \
+    X(pi_180) X(inv_pi) X(two_inv_pi) X(inv_two_pi) X(inv_pi_180) X(zeta2) X(apery) X(sqrt_pi) X(inv_sqrt_pi) \
+    X(two_inv_sqrt_pi) X(euler_mascheroni) X(catalan) X(silver_ratio) X(bronze_ratio) X(silver_constant)
+
+std::optional<WideFloat> math_constant_value(std::string_view name) {
+    static std::map<std::string, WideFloat, std::less<>> cache;
+    if (auto it = cache.find(name); it != cache.end()) return it->second;
+    std::optional<WideFloat> v;
+#define WALNUT_MATH_CONSTANT_CASE(N) if (name == #N) v = mp::constants::N<WideFloat>();
+    WALNUT_MATH_CONSTANTS(WALNUT_MATH_CONSTANT_CASE)
+#undef WALNUT_MATH_CONSTANT_CASE
+    if (v) cache.emplace(std::string(name), *v);
+    return v;
+}
+
+#undef WALNUT_MATH_CONSTANTS
+
+}
+
+std::optional<WideFloat> eval_value_trait(TypeContext& ctx, Trait trait, const std::vector<Type*>& args, std::string& error) {
+    for (Type* a : args) {
+        if (!a || a->is_error() || a->is_dependent()) return std::nullopt;
+    }
+    if (args.empty()) return std::nullopt;
+    const std::string_view what = parser_types::type_trait_name(trait);
+    Type* v = ctx.strip_cv(unref(args[0]));
+    auto* b = v && v->is_builtin() ? static_cast<BuiltinType*>(v) : nullptr;
+    if (!b || b->base() != BK::Float) { error = std::string(what) + " needs a float type, not '" + text(v) + "'"; return std::nullopt; }
+
+    if (trait == Trait::MathConstant) {
+        Type* tag = args.size() > 1 ? ctx.strip_cv(unref(args[1])) : nullptr;
+        Symbol* ts = tag && tag->is_record() ? static_cast<RecordType*>(tag)->decl() : nullptr;
+        if (!ts) { error = "math_constant needs a constant's tag type after the float type, such as 'detail::pi'"; return std::nullopt; }
+        std::optional<WideFloat> c = math_constant_value(ts->name);
+        if (!c) error = "math_constant doesn't know a constant named '" + std::string(ts->name) + "'";
+        return c;
+    }
+
+    const std::int64_t bits = float_bits_of(b);
+    if (b->is_hardware()) {
+        if (bits == 32) return hardware_float_limit<float>(trait);
+        if (bits == 64) return hardware_float_limit<double>(trait);
+    } else {
+        const bool u = b->is_unsigned();
+        switch (bits) {
+            case 8:    return fizmo_float_limit_signed<8>(trait, u);
+            case 16:   return fizmo_float_limit_signed<16>(trait, u);
+            case 32:   return fizmo_float_limit_signed<32>(trait, u);
+            case 64:   return fizmo_float_limit_signed<64>(trait, u);
+            case 128:  return fizmo_float_limit_signed<128>(trait, u);
+            case 256:  return fizmo_float_limit_signed<256>(trait, u);
+            case 512:  return fizmo_float_limit_signed<512>(trait, u);
+            case 1024: return fizmo_float_limit_signed<1024>(trait, u);
+            case 2048: return fizmo_float_limit_signed<2048>(trait, u);
+            default:   break;
+        }
+    }
+    error = std::string(what) + " doesn't know the layout of '" + text(v) + "'";
+    return std::nullopt;
 }
 
 std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const std::vector<Type*>& args, std::string& error) {

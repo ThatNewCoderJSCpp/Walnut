@@ -6,17 +6,90 @@
 namespace walnut {
 namespace semantics {
 
-bool visible_at(const Symbol* sym, const nodes::ASTNode* use) {
-    if (!sym || !use) { return false; }
-    if (sym->is_hoisted || sym->is_imported) { return true; }
-    if (sym->owner && (sym->owner->kind == Scope::Kind::Record || sym->owner->kind == Scope::Kind::Enum)) { return true; }
-    if (sym->kind == SymbolKind::Function && sym->owner && (sym->owner->kind == Scope::Kind::Module || sym->owner->kind == Scope::Kind::Namespace)) { return true; }
-    const nodes::ASTNode* decl = sym->decl;
-    if (!decl) { return true; }
-    if (decl->kind == nodes::ASTNode::Kind::TryCatchStatement || decl->kind == nodes::ASTNode::Kind::ForEachStatement) { return true; }
+namespace {
+
+bool node_before(const nodes::ASTNode* decl, const nodes::ASTNode* use) {
     if (decl->file_id != use->file_id) { return true; }
     if (decl->order != 0 && use->order != 0) { return decl->order <= use->order; }
     return decl->line <= use->line;
+}
+
+bool ordered_owner(const Symbol* sym) {
+    return !(sym->owner && (sym->owner->kind == Scope::Kind::Record || sym->owner->kind == Scope::Kind::Enum));
+}
+
+}
+
+bool visible_at(const Symbol* sym, const nodes::ASTNode* use) {
+    if (!sym || !use) { return false; }
+    if (sym->is_hoisted || sym->is_imported) { return true; }
+    if (!ordered_owner(sym)) { return true; }
+    const nodes::ASTNode* decl = sym->decl;
+    if (!decl) { return true; }
+    if (decl->kind == nodes::ASTNode::Kind::TryCatchStatement || decl->kind == nodes::ASTNode::Kind::ForEachStatement) { return true; }
+    if (node_before(decl, use)) { return true; }
+    for (const nodes::ASTNode* d : sym->declarations) { if (d && node_before(d, use)) { return true; }}
+    return false;
+}
+
+bool declared_before(const Symbol* sym, const Scope* from, const nodes::ASTNode* use) {
+    if (!sym || !use) { return true; }
+    if (visible_at(sym, use)) { return true; }
+    if (sym->inner_scope) {
+        for (const Scope* p = from; p; p = p->parent) { if (p == sym->inner_scope) { return true; }}
+    }
+    return false;
+}
+
+const nodes::ASTNode* first_declaration(const Symbol* sym) {
+    if (!sym) { return nullptr; }
+    const nodes::ASTNode* first = sym->decl;
+    for (const nodes::ASTNode* d : sym->declarations) {
+        if (!d) { continue; }
+        if (!first || (d->file_id == first->file_id && (d->order != 0 && first->order != 0 ? d->order < first->order : d->line < first->line))) { first = d; }
+    }
+    return first;
+}
+
+std::string order_violation(const Symbol* sym, const Scope* from, const nodes::ASTNode* use) {
+    if (!sym || !use || declared_before(sym, from, use)) { return {}; }
+    const nodes::ASTNode* first = first_declaration(sym);
+    const std::string name(sym->name);
+    const std::string where = first ? " (line " + std::to_string(first->line) + ")" : std::string();
+    std::string fix;
+
+    switch (sym->kind) {
+        case SymbolKind::Function:
+            if (sym->decl && sym->decl->kind == nodes::ASTNode::Kind::FunctionDeclaration && static_cast<const nodes::FunctionDeclaration*>(sym->decl)->variable_template) {
+                fix = "move the variable template above this line, or mark it 'hoist'";
+            } else {
+                fix = "move the function above this line, declare it first with a prototype ('function " + name + "(...) -> T;'), or mark it 'hoist'";
+            }
+            break;
+        case SymbolKind::Concept:
+            fix = "move the concept above this line, or mark it 'hoist'";
+            break;
+        case SymbolKind::TypeAlias:
+            fix = "move the type alias above this line, or mark it 'hoist'";
+            break;
+        case SymbolKind::Type:
+            fix = "move the class above this line, declare it first with 'class " + name + ";', or mark it 'hoist'";
+            break;
+        case SymbolKind::Enum:
+            fix = "move the enum above this line, or mark it 'hoist'";
+            break;
+        case SymbolKind::Namespace:
+            fix = "move the namespace above this line";
+            break;
+        case SymbolKind::Variable:
+            fix = "move the variable above this line, or mark it 'hoist'";
+            break;
+        default:
+            fix = "move its declaration above this line";
+            break;
+    }
+
+    return "'" + name + "' is used before it is declared" + where + "; " + fix;
 }
 
 Symbol* resolve_qualified(Scope* root, Span<std::string_view const> parts) {
@@ -139,6 +212,14 @@ Symbol* resolve_lexical_visible(Scope* from, std::string_view name, const nodes:
         }
     }
 
+    return nullptr;
+}
+
+Symbol* find_lexical_any(Scope* from, std::string_view name) {
+    for (Scope* s = from; s; s = s->parent) {
+        Symbol* sym = s->kind == Scope::Kind::Record ? s->find_member(name) : s->find_local(name);
+        if (sym) { return sym; }
+    }
     return nullptr;
 }
 

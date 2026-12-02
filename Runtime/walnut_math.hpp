@@ -6,6 +6,9 @@
 #include "fizmo/../complex.hpp"
 
 #include <cstdint>
+#include <cstring>
+#include <map>
+#include <mutex>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -48,6 +51,32 @@ template <typename... A>
 inline constexpr bool any_bigfloat = (std::is_same_v<std::decay_t<A>, mp::BigFloat> || ...);
 
 inline const mp::BigFloatContext& context() { return mp::BigFloatContext::current(); }
+
+inline const mp::BigUInt* baked_magnitude(const baked_constant& b) {
+    static std::mutex lock;
+    static std::map<const std::uint64_t*, mp::BigUInt>* built = new std::map<const std::uint64_t*, mp::BigUInt>();
+    std::lock_guard<std::mutex> guard(lock);
+    auto it = built->find(b.limbs);
+    if (it != built->end()) return &it->second;
+    mp::BigUInt mag = mp::BigUInt::zero();
+    for (std::size_t i = b.count; i-- > 0;) {
+        mag.shift_left_mutable(64);
+        mag.add_mutable(mp::BigUInt(b.limbs[i]));
+    }
+    return &built->emplace(b.limbs, std::move(mag)).first->second;
+}
+
+inline bool baked(const char* name, const mp::BigFloatContext& ctx, mp::BigFloat& out) {
+    for (const baked_constant& b : baked_constants()) {
+        if (std::strcmp(b.name, name) != 0) continue;
+        const mp::BigUInt* mag = baked_magnitude(b);
+        if (!mag || mag->bit_length() < ctx.precision + 16) return false;
+        if (!mp::constants::bfdetail::round_is_safe(*mag, ctx.precision, 6)) return false;
+        out = mp::BigFloat(*mag, b.negative, static_cast<std::int64_t>(b.exponent)).rounded(ctx);
+        return true;
+    }
+    return false;
+}
 
 template <typename A>
 inline auto hardware_widen(const A& a) {
@@ -108,7 +137,11 @@ inline constexpr bool any_hardware = is_hardware_float_v<W> || (is_hardware_floa
 #define WALNUT_MATH_CONST(NAME)                                                                                        \
     namespace const_##NAME {                                                                                           \
         template <typename C = mp::BigFloatContext>                                                                    \
-        auto big(rank<1>) -> decltype(mp::constants::NAME(std::declval<const C&>())) { return mp::constants::NAME(context()); } \
+        auto big(rank<1>) -> decltype(mp::constants::NAME(std::declval<const C&>())) {                                \
+            mp::BigFloat walnut_baked_value;                                                                           \
+            if (baked(#NAME, context(), walnut_baked_value)) return walnut_baked_value;                                \
+            return mp::constants::NAME(context());                                                                     \
+        }                                                                                                              \
     }                                                                                                                  \
     template <typename W>                                                                                              \
     inline W NAME() {                                                                                                  \
@@ -321,7 +354,11 @@ WALNUT_MATH_CONST(bronze_ratio)
 WALNUT_MATH_CONST(silver_constant)
 template <typename W>
 inline W catalan() {
-    if constexpr (has_native<W>::value) return W(native_tag{}, ::fizmo::math::dirichlet_beta(mp::BigFloat(2), context()));
+    if constexpr (has_native<W>::value) {
+        mp::BigFloat walnut_baked_value;
+        if (baked("catalan", context(), walnut_baked_value)) return W(native_tag{}, walnut_baked_value);
+        return W(native_tag{}, ::fizmo::math::dirichlet_beta(mp::BigFloat(2), context()));
+    }
     else return mp::constants::catalan<W>();
 }
 WALNUT_MATH_INDEXED_CONST(stieltjes, mp::constants::stieltjes(k, context()))

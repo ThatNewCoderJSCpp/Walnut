@@ -5,6 +5,7 @@
 #include "Codegen/cpp_emitter.hpp"
 #include "Common/file_kind.hpp"
 #include "Driver/build_cache.hpp"
+#include "Driver/baked_constants.hpp"
 #include "Driver/libraries.hpp"
 #include "Driver/toolchain.hpp"
 #include "Semantics/compile_time_random.hpp"
@@ -146,6 +147,7 @@ struct Options {
     std::size_t                                      at_column = 0;
     bool                                             no_cache = false;
     std::string                                      random_seed;
+    std::size_t                                      bake_bits = 0;
     bool                                             opt_set = false;
     bool                                             lto = false;
     bool                                             native_cpu = false;

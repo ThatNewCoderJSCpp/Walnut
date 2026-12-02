@@ -147,7 +147,7 @@ namespace std {
             } end function native_sort
 
             template <typename It, typename E>
-            function native_sort_with(It: first, It: last, const std::Compare<E>&: comp, bool: stable) -> void {
+            hoist function native_sort_with(It: first, It: last, const std::Compare<E>&: comp, bool: stable) -> void {
                 using V = std::traits::decay<typeof(*first)>;
                 const unsigned long int: n = count_range(first, last);
                 if (n < 2) then {

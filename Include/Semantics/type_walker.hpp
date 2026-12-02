@@ -149,6 +149,9 @@ private:
     bool probe_for_each(Type* t);
     bool probe_function_like(Type* t);
     bool probe_operator(const std::vector<Type*>& args, bool want_overload);
+    void check_memo(nodes::FunctionDeclaration* fn, Type* ret);
+    bool check_memo_invalidate(nodes::ASTNode* t);
+    nodes::ASTNode* memo_equality(Type* key, std::size_t index, const nodes::ASTNode* site);
     ConstructChoice quiet_constructor(Type* record, const std::vector<Type*>& args);
     bool can_construct(Type* t, const std::vector<Type*>& args, Want want, int depth);
     bool can_assign(Type* to, Type* from, Want want, int depth);
@@ -400,6 +403,7 @@ private:
     static void mark_safe_subtree(nodes::ASTNode* n, std::uint8_t level);
     static void promote_unsafe_subtree(nodes::ASTNode* n);
     static bool is_lazy_field(const Symbol* s);
+    static bool is_lazy_variable(const Symbol* s);
     std::string lazy_write_problem(nodes::ASTNode* target);
     bool lazy_blocked(const Symbol* s, bool object_const);
 

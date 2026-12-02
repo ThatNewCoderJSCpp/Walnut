@@ -1646,6 +1646,11 @@ bool TypeWalker::is_lazy_field(const Symbol* s) {
     return s->decl->kind == K::VariableDeclaration && static_cast<const nodes::VariableDeclaration*>(s->decl)->get_type_info().modifiers.has(modifiers::RawModifiers::Lazy);
 }
 
+bool TypeWalker::is_lazy_variable(const Symbol* s) {
+    if (!s || s->kind != SymbolKind::Variable || !s->decl || s->decl->kind != K::VariableDeclaration) return false;
+    return static_cast<const nodes::VariableDeclaration*>(s->decl)->get_type_info().modifiers.has(modifiers::RawModifiers::Lazy);
+}
+
 bool TypeWalker::lazy_blocked(const Symbol* s, bool object_const) {
     if (!is_lazy_field(s)) return false;
     for (Scope* sc = m_current; sc; sc = sc->parent) if (sc->kind == Scope::Kind::Record && sc == s->owner) return false;

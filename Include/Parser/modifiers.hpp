@@ -114,13 +114,16 @@ struct FunctionQualifiers {
         Nodiscard = 1 << 8,
         Async     = 1 << 9,
         Abstract  = 1 << 10,
-        Mutable   = 1 << 11
+        Mutable   = 1 << 11,
+        Memo      = 1 << 12,
+        MemoThreadsafe = 1 << 13
     };
 
 private:
     std::uint16_t    m_flags = Flag::None; 
     std::string_view m_nodiscard_message;
     nodes::ASTNode*  m_noexcept_expr = nullptr;
+    std::uint64_t    m_memo_capacity = 0;
 
 public:
     constexpr FunctionQualifiers() noexcept = default;
@@ -135,6 +138,8 @@ public:
     void set_nodiscard(std::string_view msg = {}) noexcept { add(Nodiscard); m_nodiscard_message = msg; }
     std::string_view nodiscard_message() const noexcept { return m_nodiscard_message; }
     bool has_nodiscard_message() const noexcept { return has(Nodiscard) && !m_nodiscard_message.empty(); }
+    void set_memo_capacity(std::uint64_t n) noexcept { m_memo_capacity = n; }
+    std::uint64_t memo_capacity() const noexcept { return m_memo_capacity; }
 
 public:
     constexpr bool only_has(std::uint16_t allowed) const noexcept { return (m_flags & ~allowed) == 0; }

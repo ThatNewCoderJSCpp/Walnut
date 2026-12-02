@@ -1,4 +1,5 @@
 #include "Parser/Parsing/Main/parse_functions.hpp"
+#include <limits>
 
 namespace walnut {
 namespace parsing {
@@ -282,6 +283,43 @@ modifiers::FunctionQualifiers Parser::parse_function_qualifiers() {
                     quals.add(modifiers::FunctionQualifiers::Nodiscard);
                 }
                 break;
+
+            case tokenizing::Token::Kind::MemoKeyword: {
+                if (quals.has(modifiers::FunctionQualifiers::Memo)) { throw ParserError::duplicate_function_qualifiers(reporter, current_token()); }
+                quals.add(modifiers::FunctionQualifiers::Memo);
+                advance();
+
+                if (current_token().kind() == tokenizing::Token::Kind::LeftParen) {
+                    advance();
+                    const tokenizing::Token at = current_token();
+                    if (at.kind() != tokenizing::Token::Kind::Integer) {
+                        throw ParserError::unexpected_token(reporter, at, {tokenizing::Token::Kind::Integer}, "Expected how many results to keep inside memo(...), as in 'memo(1000)'");
+                    }
+                    std::uint64_t n = 0;
+                    bool overflow = false;
+                    for (char c : at.lexeme()) {
+                        if (c == '_' || c == '\'') continue;
+                        if (c < '0' || c > '9') break;
+                        const std::uint64_t d = static_cast<std::uint64_t>(c - '0');
+                        if (n > (std::numeric_limits<std::uint64_t>::max() - d) / 10) { overflow = true; break; }
+                        n = n * 10 + d;
+                    }
+                    if (overflow || n == 0) {
+                        throw ParserError::invalid_expression(reporter, at, "memo(...) needs a whole number of results to keep, from 1 up; leave the parentheses out to keep every result");
+                    }
+                    quals.set_memo_capacity(n);
+                    advance();
+                    if (!match(tokenizing::Token::Kind::RightParen)) {
+                        throw ParserError::missing_token(reporter, current_token(), tokenizing::Token::Kind::RightParen, "Expected ')' to close memo(...)");
+                    }
+                }
+
+                if (current_token().kind() == tokenizing::Token::Kind::Identifier && current_token().lexeme() == "threadsafe") {
+                    quals.add(modifiers::FunctionQualifiers::MemoThreadsafe);
+                    advance();
+                }
+                break;
+            }
 
             case tokenizing::Token::Kind::AsyncKeyword:
                 if (quals.has(modifiers::FunctionQualifiers::Async)) { throw ParserError::duplicate_function_qualifiers(reporter, current_token()); }
@@ -780,6 +818,7 @@ nodes::ASTNode* Parser::parse_operator_function_body(
     nodes::FunctionParameters*   parameters = parse_function_parameters();
     ParamFrame param_frame(*this, parameters);
     modifiers::FunctionQualifiers quals     = parse_function_qualifiers();
+    if (quals.has(modifiers::FunctionQualifiers::Memo)) throw ParserError::invalid_declaration(reporter, current_token(), "An operator can't be 'memo'; write a memo method or function and call it from the operator");
     apply_receiver(parameters, quals, current_token());
     struct SelfDepthGuard {
         int& depth;

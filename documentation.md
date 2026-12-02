@@ -106,7 +106,7 @@ namespace shapes {
 
 **Keywords as function and method names.** Where a keyword can't mean anything else, it can still name a function or method:
 - Any keyword works as a member name after `.` and `->`: `list.end()`, `range.in(x)`, `p->from()`.
-- These keywords can also name functions and methods, and be called on their own (`end()`, `in(3)`) or after `::` (`Shape::from(...)`): `end`, `in`, `is`, `as`, `from`, `then`, `down`, `inherits`, `extends`, `implicit`, `explicit`, `override`, `abstract`, `fallthrough`, `repeat`, `hoist`, `hidden`, `local`, `global`, `export`, `include`, `module`, `mutable`, `lazy`, `friend`, `virtual`, `concept`, `async`, `infinity` and `nan`. A name like that is only taken as a function when it is followed by `(`, so `repeat;` and `x is int` keep their usual meaning.
+- These keywords can also name functions and methods, and be called on their own (`end()`, `in(3)`) or after `::` (`Shape::from(...)`): `end`, `in`, `is`, `as`, `from`, `then`, `down`, `inherits`, `extends`, `implicit`, `explicit`, `override`, `abstract`, `fallthrough`, `repeat`, `hoist`, `hidden`, `local`, `global`, `export`, `include`, `module`, `mutable`, `lazy`, `memo` (or `memoize`), `friend`, `virtual`, `concept`, `async`, `infinity` and `nan`. A name like that is only taken as a function when it is followed by `(`, so `repeat;` and `x is int` keep their usual meaning.
 
 ```walnut
 class Range {
@@ -561,8 +561,8 @@ Modifiers go before the type.
 | `inline` | Allowed to be defined in several files |
 | `extern` | Declared here, defined in another file (see [Linking between files](#linking-between-files)) |
 | `mutable` | A class field that can change inside `const` methods |
-| `lazy` | A class field computed from its initializer the first time it is read; see [Lazy fields](#lazy-fields) |
-| `hoist` | A local that can be used before its declaration line |
+| `lazy` | A variable or field computed from its initializer the first time it is read; see [Lazy variables](#lazy-variables) and [Lazy fields](#lazy-fields) |
+| `hoist` | A variable that can be used before its declaration line; see [Declaration order](#declaration-order) |
 | `alignas(N)` | Places the variable at an address that is a multiple of `N` bytes; see [Alignment](#alignment) |
 | `global`, `local`, `hidden` | Visibility; see [Visibility](#visibility) |
 
@@ -572,7 +572,7 @@ Walnut rejects combinations that contradict each other:
 - `constexpr` with `constinit`, `volatile`, `mutable`, `thread_local` or `extern`
 - `inline` with `extern`, `mutable`, `volatile`, `thread_local` or `constinit`
 - `mutable` with `static`, `thread_local` or `extern`
-- `lazy` with `const`, `constexpr`, `constinit`, `static`, `extern`, `inline`, `thread_local`, `mutable` or `volatile`
+- `lazy` with `const`, `constexpr`, `constinit`, `extern`, `inline`, `thread_local`, `mutable` or `volatile` (`static lazy` is allowed on variables inside functions)
 - more than one of `global`, `local` and `hidden`
 
 ```walnut
@@ -631,6 +631,105 @@ function main() -> int {
 ```
 
 Here `alignof(Vec4)` is `16`. On an array, `alignas` goes right after `array`, because it aligns the whole array.
+
+### Declaration order
+
+Order matters for everything: variables, functions, classes, structs, enums, type aliases, concepts and namespaces can only be used below the line that declares them. Using a name too early is an error that says where it is declared:
+
+```
+Order Error on line 2: 'helper' is used before it is declared (line 5); move the function above this line, declare it first with a prototype ('function helper(...) -> T;'), or mark it 'hoist'
+```
+
+A few things are always in order on their own:
+- A function can call itself, and a class can name itself inside its own body.
+- Inside a class, fields and methods can use each other in any order.
+- Something declared in another file (through `#include` or `import`) can be used anywhere after that line.
+
+There are three ways to use something before its definition.
+
+**Declare it first.** A prototype declares a function before its body, and `class Name;` declares a class before its definition. This is how two functions call each other:
+
+```walnut
+function is_even(unsigned int: n) -> bool;
+
+function is_odd(unsigned int: n) -> bool {
+    if (n == 0) then { return false; }
+    return is_even(n - 1);
+} end function is_odd
+
+function is_even(unsigned int: n) -> bool {
+    if (n == 0) then { return true; }
+    return is_odd(n - 1);
+} end function is_even
+
+function main() -> int {
+    return is_even(10) ? 0 : 1;
+} end function main
+```
+
+**Mark it `hoist`.** A `hoist` declaration can be used anywhere in its scope, even above the line that declares it. It works on variables, functions, classes, structs, enums, variable templates, concepts (`hoist concept C = ...`) and type aliases (`hoist using Name = Type;`):
+
+```walnut
+function main() -> int {
+    Settings: s;
+    return scaled(s.size);
+} end function main
+
+hoist function scaled(int: x) -> int {
+    return x * 2;
+} end function scaled
+
+hoist struct Settings {
+    int: size = 4;
+} end struct Settings
+```
+
+**Reopen a namespace.** A namespace counts as declared from its first block, so a later block of the same namespace can use what an earlier block declared. Names in a later block still can't be used above that block.
+
+- Overloads follow the same rule: a call can only pick an overload declared above it. If only a later overload matches the arguments, the error says so.
+
+### Lazy variables
+
+`lazy` works on globals, namespace variables and variables inside functions too, the same way it does on [fields](#lazy-fields): the initializer runs the first time the variable is read, the result is kept, and `invalidate` throws it away so the next read runs the initializer again.
+
+```walnut
+import module.io
+
+int: runs = 0;
+
+function load_table() -> int {
+    runs++;
+    return 42;
+} end function load_table
+
+lazy int: table = load_table();
+
+function first_seen() -> int {
+    static lazy int: value = load_table() + 1;
+    return value;
+} end function first_seen
+
+function main() -> int {
+    std::io::println(runs);
+    std::io::println(table, " ", table, " ", runs);
+    invalidate table;
+    std::io::println(table, " ", runs);
+    int: base = 10;
+    lazy int: scaled = base * 3;
+    base = 100;
+    std::io::println(scaled);
+    std::io::println(first_seen(), " ", first_seen(), " ", runs);
+    return 0;
+} end function main
+```
+
+This prints `0`, `42 42 1`, `42 2`, `300` and `43 43 3`. Nothing runs until `table` is first read, and `scaled` uses the value `base` has when `scaled` is first read, not when it was declared.
+
+- A lazy global or namespace variable can be assigned and invalidated anywhere it can be used, so `public lazy` is only for fields. `invalidate ns::name;` works with a qualified name.
+- `static lazy` inside a function is computed the first time any call reads it, and kept between calls. A plain `lazy` local is computed at most once each time its block runs.
+- `lazy threadsafe` makes a lazy variable safe to read from several threads at once, as for fields.
+- A lambda that captures a lazy local by reference reads the same variable. Capturing it by value works out its value first and copies the result.
+- A lazy variable needs an initializer written as `= <expression>`, and can't be an array, a reference or a structured binding. A lazy global can't be `static`, since it's already computed only once.
 
 ## References and pointers
 
@@ -1901,7 +2000,7 @@ Here `n` is `2`, `a` is `11`, `s` is `"ab"`, `t` is `6` and `applied` is `10`.
 
 **Overloading.** Functions can be overloaded on their parameter types. When a template and an ordinary function match a call equally well, the ordinary one is used.
 
-**Order doesn't matter.** A function can be called before the line that defines it. A prototype (`function f(int: x) -> int;`) is only needed for `extern` functions and for [methods defined outside their class](#defining-methods-outside-the-class).
+**Order matters.** A function can only be called below the line that declares it, the same as a variable. A function can call itself, and the methods of a class can call each other in any order. To use a function earlier, declare it first with a prototype (`function f(int: x) -> int;`) and define it later, or mark it `hoist`. See [Declaration order](#declaration-order). `extern` functions and [methods defined outside their class](#defining-methods-outside-the-class) always need a prototype.
 
 **Nesting.** Functions can be declared inside other functions.
 
@@ -2124,6 +2223,7 @@ These go after the parameter list:
 | `noexcept`, `noexcept(condition)` | The function doesn't throw |
 | `consteval` | Must be evaluated at compile time |
 | `async` | A coroutine that returns `task<T>` (see [Coroutines](#coroutines)) |
+| `memo` (or `memoize`), `memo(N)`, `memo threadsafe` | Remembers results by argument, so a repeat call returns the kept result (see [Memoized functions](#memoized-functions)) |
 | `const`, `virtual`, `override` | For methods (see [Classes and structs](#classes-and-structs)) |
 
 These go before `function`: `constexpr`, `inline`, `static`, `hoist`, and the visibility words.
@@ -2148,6 +2248,78 @@ function main() -> int {
 Here `result` is `6` and `safe` is `true`.
 
 **Overloading on `const`.** A method can have a `const` and a non-`const` version with the same parameters, such as `function at(long int: i) const -> const T&` and `function at(long int: i) -> T&`. A `const` object calls the `const` one; any other object calls the non-`const` one.
+
+### Memoized functions
+
+`memo` (or `memoize`) after the parameter list makes a function remember its results. The first call with some arguments runs the body and keeps the result; a later call with arguments that are `==` to those gets the kept result without running the body. Recursive calls go through the same memory, so a memo `fib` is fast with no extra code:
+
+```walnut
+import module.io
+
+unsigned long int: runs = 0;
+
+function fib(unsigned long int: n) memo -> unsigned long int {
+    runs++;
+    if (n < 2) then { return n; }
+    return fib(n - 1) + fib(n - 2);
+} end function fib
+
+function main() -> int {
+    std::io::println(fib(90ul), " ", runs);
+    std::io::println(fib(90ul), " ", runs);
+    invalidate fib(90ul);
+    std::io::println(fib(90ul), " ", runs);
+    invalidate fib;
+    std::io::println(fib(10ul), " ", runs);
+    return 0;
+} end function main
+```
+
+This prints `2880067194370816120 91`, the same again, then `2880067194370816120 92` and `55 103`: the first call runs the body once for each of `0` to `90`, the second runs nothing, `invalidate fib(90ul);` forgets only that one result, and `invalidate fib;` forgets every result.
+
+- `memo(N)` keeps at most `N` results, forgetting the oldest one first when it's full. Plain `memo` keeps every result until it's invalidated.
+- `memo threadsafe` lets several threads call the function at once. Plain `memo` is for one thread at a time. Two threads that miss at the same moment may both run the body; one result is kept.
+- `invalidate f;` forgets every result of every `memo` overload named `f`. `invalidate f(args);` forgets one result; it needs every argument written out, in order, with no names or defaults left to fill in.
+- Each parameter's type needs `==`, since that's how a call finds its result: built-in types, strings, pointers (compared by address), enums, and classes with an `operator(==)` or the automatic one all work. A class with a `hash()` method is found faster.
+- Parameters can be values or `const` references. A non-`const` reference, an `&&` reference or a variadic parameter is an error, because the function could change it or `memo` couldn't keep a copy of it.
+- The function has to return a value (not `void`, a reference or a coroutine). It can't also be `async`, `consteval`, `virtual`, `override` or `extern`. Lambdas, constructors, destructors and operators can't be `memo`; give the work to a `memo` function and call it.
+- A function template remembers results separately for each set of template arguments, and `invalidate` on its name forgets all of them.
+- The body should give the same result for the same arguments. `memo` doesn't check that: a body that reads a global, the clock or random numbers will keep whatever it got the first time, until it's invalidated.
+
+**Methods.** A `memo` method is keyed on its object's value as well as its arguments, so two objects that are `==` share results, and changing a field just leads to a different key instead of a stale result. The method has to be `const` (or take `const &self`), and the class needs `==`:
+
+```walnut
+import module.io
+
+int: runs = 0;
+
+class Rect {
+public:
+    float: w = 0.0;
+    float: h = 0.0;
+    constructor(float: a, float: b) : w = a, h = b { }
+
+    function area() const memo -> float {
+        runs++;
+        return w * h;
+    } end function area
+} end class Rect
+
+function main() -> int {
+    Rect: a(2.0, 3.0);
+    Rect: b(2.0, 3.0);
+    std::io::println(a.area(), " ", b.area(), " ", runs);
+    a.w = 4.0;
+    std::io::println(a.area(), " ", runs);
+    invalidate a.area();
+    invalidate Rect::area;
+    return 0;
+} end function main
+```
+
+This prints `6 6 1` and then `12 2`. `invalidate a.area();` forgets the result for an object equal to `a`, and `invalidate Rect::area;` forgets them all.
+
+For values that belong to one object rather than to a set of arguments, a [lazy field](#lazy-fields) is lighter, and [`std::cache`](Documentation/Library/cache.md) is there when you need eviction policies, statistics or versioned values.
 
 ## Exceptions
 
@@ -2771,7 +2943,7 @@ Here `got` is `17`, `c.reads` is `1`, `made` is `1`, and `p` is `{7, 8}`.
 - `Box: b = {5};` and `Box: b{5};` call a constructor with the values in the braces. A brace list can also be passed straight to a function or constructor (`draw({3, 4})`, `push_back({1, 2})`) or returned (`return {3, 4};`); it builds the parameter's (or return) type the same way. A non-`explicit` constructor that takes the values is used, or the fields are filled in order if the class has no constructors.
 - A constructor whose only parameter is a [`std::initializer_list<T>`](Documentation/Library/core.md#stdinitializer_list) is chosen first for a brace list whose values all convert to `T`, as in C++: `Bag: b = {1, 2, 3};` passes all three values to it. Parentheses skip that rule, so `Bag: b(1, 2);` still calls a two-parameter constructor.
 
-**Forward declaration.** `class Name;` declares a class before its definition.
+**Forward declaration.** `class Name;` declares a class before its definition. A class can only be named below its declaration or forward declaration, unless it is marked `hoist`; see [Declaration order](#declaration-order).
 
 ### Receivers
 
@@ -2880,7 +3052,7 @@ This prints `6 6 1` and then `20 2`: the area is worked out once, and again only
 - Copying an object copies the computed value along with it, if there is one.
 - Lazy fields are skipped by aggregate initialization (`Point{1.0, 2.0}` sets the other fields in order), by structured bindings and by the automatic `==`.
 - A lazy field takes one byte more than the value it holds (rounded up to the value's alignment), to remember whether it has been computed.
-- Only class and struct fields can be `lazy`; locals, globals, `static` fields, arrays, references and union fields can't.
+- `static` fields, arrays, references and union fields can't be `lazy`. Globals, namespace variables and variables inside functions can; see [Lazy variables](#lazy-variables).
 
 ### Constructors and destructors
 
@@ -3795,6 +3967,7 @@ Traits are [variable templates](#variable-templates) in the namespace `std::trai
 | `float_rank<T>` | The same for floats: `float` is 0, `short float` -1, `double` 2 |
 | `integer_bits<T>`, `float_bits<T>`, `float_mantissa_bits<T>`, `float_exponent_bits<T>`, `array_extent<T>` | `int` sizes |
 | `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>` | `int`s describing a float's precision and exponent range, the same as the members of [float_traits](Documentation/Library/core.md#integer_traits-float_traits-and-numeric_traits) |
+| `float_epsilon<T>`, `float_min<T>`, `float_max<T>`, `float_lowest<T>`, `float_subnormal_min<T>` | Values of the float type `T`, worked out while compiling from Fizmo's own float traits (C++'s `std::numeric_limits` for the hardware floats) |
 
 `is_integer` is only for integer types: `bool` and `char` are their own kinds, with `is_bool` and `is_char`. `using std::traits::is_integer;` brings one in under its short name.
 
@@ -4661,6 +4834,8 @@ The files can be `.wal` files, C and C++ source files (`.c`, `.cpp`, `.cc`, `.cx
 | `--asm-function <name>` | Only the assembly or IR of the functions with this name (repeatable) |
 | `-u`, `--unbuffered` | Makes the program flush `cout` and `clog` after every write, like `python -u` (setting `WALNUT_UNBUFFERED=1` when it runs does the same) |
 | `--no-cache` | Builds from scratch in a temporary folder, without the build cache |
+| `--bake-constants <bits>` | Works out the `std::constants` values for `std::math::BigFloat` (pi, e, ln2, catalan and the rest) while compiling, to `<bits>` bits, and puts them in the program, so it doesn't compute them while running. A value asked for at more precision than was baked is still computed. Off unless asked, since it makes the program bigger; the digits are kept in the build cache, so only the first build at a precision pays for them. See [constants](Documentation/Library/constants.md#baking-bigfloat-constants) |
+| `--bake-constants-digits <n>` | The same, with the precision given in decimal digits |
 | `--random-seed <text>` | Makes `std::random` calls in `constexpr` code give the same values every build (also `WALNUT_RANDOM_SEED`); without it they're new each build, from the operating system's secure random source. See [random](Documentation/Library/random.md#while-compiling) |
 | `-g` | Builds for a debugger, which then shows `.wal` lines (defaults to `-O0`) |
 | `--debug-cpp` | Builds for a debugger that shows the generated C++ |

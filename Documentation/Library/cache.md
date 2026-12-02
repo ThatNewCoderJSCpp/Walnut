@@ -154,7 +154,7 @@ built once / built once / 1
 | `set(value)` | Replace the value (`T` has to be copyable) |
 | `builds()`, `build_seconds()` | How many times `make` ran, and how long the last run took |
 
-For a value that belongs to an object and depends on its fields, a [`lazy` field](../../documentation.md#lazy-fields) does the same job with less code.
+For a value that belongs to an object and depends on its fields, a [`lazy` field](../../documentation.md#lazy-fields) does the same job with less code, and a [lazy variable](../../documentation.md#lazy-variables) does it for a global or a local. For results that depend on a function's arguments, a [`memo` function](../../documentation.md#memoized-functions) keeps them with no cache object to pass around; `LazyCache` is still the choice when you want eviction policies, versions or statistics.
 
 ## Notes
 

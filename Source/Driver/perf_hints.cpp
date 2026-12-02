@@ -270,7 +270,7 @@ private:
         }
 
         if (self_calls(fn->m_body, fn->symbol) >= 2) {
-            hint(fn->line, "memoize", "'" + m_function + "' calls itself more than once per call, so the same values are often worked out again and again; remembering results it has already worked out (memoizing), or building them up in a loop, usually makes this much faster");
+            hint(fn->line, "memoize", "'" + m_function + "' calls itself more than once per call, so the same values are often worked out again and again; remembering results it has already worked out (memoizing: write 'memo' after its parameter list), or building them up in a loop, usually makes this much faster");
         }
 
         if (!span.is_inline && !span.is_main && span.statements > 0 && span.statements <= 2 && self_calls(fn->m_body, fn->symbol) == 0 && !fn->m_qualifiers.has(FQ::Virtual) && !fn->m_qualifiers.has(FQ::Override)) {

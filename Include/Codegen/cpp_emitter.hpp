@@ -20,6 +20,8 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <cstdint>
+#include "float_bits.hpp"
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -43,6 +45,13 @@ struct CodegenUnit {
     FileId                 file = INVALID_FILE;
     nodes::BlockStatement* ast  = nullptr;
     semantics::Scope*      root = nullptr;
+};
+
+struct BakedConstant {
+    std::string                name;
+    bool                       negative = false;
+    std::int64_t               exponent = 0;
+    std::vector<std::uint64_t> limbs;
 };
 
 struct LinkOptions {
@@ -88,6 +97,7 @@ public:
     std::function<bool(FileId)> tracks_lines;
     bool unbuffered = false;
     LinkOptions link;
+    std::vector<BakedConstant> baked_constants;
 
     bool has_entry_point() const { return m_main_fn || !m_script_statements.empty(); }
     const std::vector<FileId>& own_init_files() const { return m_own_init_files; }
@@ -235,6 +245,13 @@ private:
     std::string global_var_name(const Sym* s);
     bool prunable_global(nodes::ASTNode* n) const;
     static bool is_lazy_field(const Sym* s);
+    static const Sym* lazy_target(const Sym* s);
+    static std::string memo_id(const Sym* s);
+    std::string memo_wrap(nodes::FunctionDeclaration* fd, Sym* fs, const std::string& body);
+    std::string memo_invalidate(nodes::ASTNode* target);
+    std::string lazy_global_type(nodes::VariableDeclaration* v);
+    bool is_lazy_global(const Sym* s) const;
+    static bool is_lazy_local(const Sym* s);
     static bool is_lazy_decl(const nodes::ASTNode* n);
     std::string lazy_prefix(nodes::ASTNode* target);
     void emit_lazy_fields(CodeBuffer& os, RecordInfo* r);
@@ -303,10 +320,10 @@ private:
 
     std::string int_literal(const WideInt& v, Type* t, const nodes::ASTNode* at);
 
-    std::string float_literal(const std::string& text, Type* t, const nodes::ASTNode* at) {
-        if (const auto* b = hardware_of(t); b && b->base() == parser_types::PrimitiveType::BaseKind::Float) return hardware_literal(text, bit_width_of_rank(b->width()) == 32);
-        return pool_constant(cpp_type(t, at), text);
-    }
+    std::string float_literal(const std::string& text, Type* t, const nodes::ASTNode* at);
+    std::string wide_float_literal(const WideFloat& value, Type* t, const nodes::ASTNode* at);
+    std::string raw_float_constant(const std::string& type, std::size_t bits, bool is_unsigned, const RawFloat& raw);
+    static bool raw_float_type(const std::string& type, std::size_t& bits, bool& is_unsigned);
 
     bool exact_hardware_literal(nodes::ASTNode* n, Type* other);
 

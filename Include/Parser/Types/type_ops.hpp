@@ -163,7 +163,13 @@ enum class TypeTrait : std::uint8_t {
     FloatMaxDigits10,
     FloatExponentBias,
     FloatMaxExponent,
-    FloatMinExponent
+    FloatMinExponent,
+    FloatEpsilon,
+    FloatMin,
+    FloatMax,
+    FloatLowest,
+    FloatSubnormalMin,
+    MathConstant
 };
 
 struct TypeTraitInfo {
@@ -243,7 +249,23 @@ inline constexpr TypeTraitInfo kTypeTraits[] = {
     { "can_for_each",               TypeTrait::CanForEach,               1 },
     { "has_operator",               TypeTrait::HasOperator,              -1 },
     { "overloads_operator",         TypeTrait::OverloadsOperator,        -1 },
+    { "float_epsilon",              TypeTrait::FloatEpsilon,             1 },
+    { "float_min",                  TypeTrait::FloatMin,                 1 },
+    { "float_max",                  TypeTrait::FloatMax,                 1 },
+    { "float_lowest",               TypeTrait::FloatLowest,              1 },
+    { "float_subnormal_min",        TypeTrait::FloatSubnormalMin,        1 },
+    { "math_constant",              TypeTrait::MathConstant,             2 },
 };
+
+inline bool type_trait_gives_value(TypeTrait trait) {
+    switch (trait) {
+        case TypeTrait::FloatEpsilon: case TypeTrait::FloatMin: case TypeTrait::FloatMax:
+        case TypeTrait::FloatLowest: case TypeTrait::FloatSubnormalMin: case TypeTrait::MathConstant:
+            return true;
+        default:
+            return false;
+    }
+}
 
 inline bool is_lifecycle_trait(TypeTrait trait) {
     switch (trait) {

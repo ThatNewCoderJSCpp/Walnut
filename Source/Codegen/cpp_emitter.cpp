@@ -1,4 +1,6 @@
 #include "Codegen/cpp_emitter.hpp"
+
+#include <cstdio>
 #include "Semantics/type_ops.hpp"
 #include "Parser/Nodes/node_children.hpp"
 #include "Lexer/numeric_literal.hpp"
@@ -167,7 +169,9 @@ void CppEmitter::emit_walnut_externs(CodeBuffer& os) {
     for (nodes::VariableDeclaration* v : m_walnut_extern_vars) {
         Type* t = declared_type(v);
         std::string line;
+        const Sym* target = v->symbol ? lazy_target(v->symbol) : nullptr;
         if (t && t->is_reference()) line = "extern " + cpp_type(static_cast<semantics::ReferenceType*>(t)->referent(), v) + "* " + global_var_name(v->symbol) + ";";
+        else if (target && is_lazy_decl(target->decl)) line = "extern " + lazy_global_type(static_cast<nodes::VariableDeclaration*>(target->decl)) + " " + global_var_name(v->symbol) + ";";
         else line = "extern walnut_rt::late<" + cpp_type(m_types.strip_cv(value_type(t)), v) + "> " + global_var_name(v->symbol) + ";";
         if (seen.insert(line).second) os << line << "\n";
     }
@@ -179,9 +183,31 @@ std::string CppEmitter::main_function_code() {
     CodeBuffer out;
     out << "#if defined(WALNUT_GC)\n#include \"walnut_gc_main.hpp\"\n#endif\n\n";
     out << "#if defined(WALNUT_PROFILE)\n#include \"walnut_profile_main.hpp\"\n#endif\n\n";
+
+    if (!baked_constants.empty()) {
+        for (std::size_t i = 0; i < baked_constants.size(); ++i) {
+            const BakedConstant& c = baked_constants[i];
+            out << "static const std::uint64_t walnut_baked_limbs_" << i << "[] = {";
+            for (std::size_t j = 0; j < c.limbs.size(); ++j) {
+                if (j % 4 == 0) out << "\n   ";
+                char buf[32];
+                std::snprintf(buf, sizeof(buf), " 0x%016llxull,", static_cast<unsigned long long>(c.limbs[j]));
+                out << buf;
+            }
+            out << "\n};\n";
+        }
+        out << "static const walnut_rt::baked_constant walnut_baked_table[] = {\n";
+        for (std::size_t i = 0; i < baked_constants.size(); ++i) {
+            const BakedConstant& c = baked_constants[i];
+            out << "    { \"" << c.name << "\", " << (c.negative ? "true" : "false") << ", " << c.exponent << "LL, walnut_baked_limbs_" << i << ", " << c.limbs.size() << "u },\n";
+        }
+        out << "};\n\n";
+    }
+
     out << "int main(int argc, char** argv) {\n";
     out << "    return walnut_rt::run_program([&]() -> int {\n";
     if (unbuffered) out << "        walnut_rt::io_native::unbuffered_request() = true;\n";
+    if (!baked_constants.empty()) out << "        walnut_rt::bake_constants(walnut_baked_table, " << baked_constants.size() << "u);\n";
     out << "        wlu::walnut_init();\n";
 
     if (m_main_fn) {
@@ -1296,6 +1322,74 @@ std::string CppEmitter::conv(nodes::ASTNode* n, Type* to, const nodes::ASTNode* 
     return convert(expr(n), type_of(n), to, at);
 }
 
+bool CppEmitter::raw_float_type(const std::string& type, std::size_t& bits, bool& is_unsigned) {
+    const std::string prefix = "walnut_rt::";
+    if (type.compare(0, prefix.size(), prefix) != 0) return false;
+    std::size_t i = prefix.size();
+    is_unsigned = i < type.size() && type[i] == 'u';
+    if (is_unsigned) ++i;
+    if (i >= type.size() || type[i] != 'f') return false;
+    ++i;
+    if (i >= type.size() || type.find_first_not_of("0123456789", i) != std::string::npos) return false;
+    bits = static_cast<std::size_t>(std::stoul(type.substr(i)));
+    return raw_float_width(bits);
+}
+
+std::string CppEmitter::raw_float_constant(const std::string& type, std::size_t bits, bool is_unsigned, const RawFloat& raw) {
+    std::string key = type + "|raw|" + (raw.negative ? "-" : "+");
+    char buf[32];
+    for (std::uint64_t l : raw.limbs) {
+        std::snprintf(buf, sizeof(buf), "%016llx", static_cast<unsigned long long>(l));
+        key += buf;
+    }
+    if (auto it = m_const_pool.find(key); it != m_const_pool.end()) return it->second;
+    std::string name = "k_" + std::to_string(m_const_pool.size());
+    m_const_pool[key] = name;
+
+    const std::string core = "walnut_rt::f" + std::to_string(bits);
+    const std::string store = core + "::store_t";
+    std::string bits_code;
+    for (std::size_t i = raw.limbs.size(); i-- > 0;) {
+        if (raw.limbs[i] == 0) continue;
+        std::snprintf(buf, sizeof(buf), "0x%016llxull", static_cast<unsigned long long>(raw.limbs[i]));
+        std::string term = store + "(" + buf + ")";
+        if (i) term = "(" + term + " << " + std::to_string(i * 64) + ")";
+        bits_code += (bits_code.empty() ? "" : " | ") + term;
+    }
+    if (bits_code.empty()) bits_code = store + "()";
+
+    std::string value = core + "::from_raw(" + (raw.negative ? "true" : "false") + ", " + bits_code + ")";
+    if (is_unsigned) value = type + "(" + value + ")";
+    m_consts << "static constexpr " << type << " " << name << " = " << value << ";\n";
+    return name;
+}
+
+std::string CppEmitter::float_literal(const std::string& text, Type* t, const nodes::ASTNode* at) {
+    if (const auto* b = hardware_of(t); b && b->base() == BK::Float) {
+        const bool single = bit_width_of_rank(b->width()) == 32;
+        if (auto exact = hardware_float_code(single, text)) return *exact;
+        return hardware_literal(text, single);
+    }
+    const std::string type = cpp_type(t, at);
+    std::size_t bits = 0;
+    bool is_unsigned = false;
+    if (raw_float_type(type, bits, is_unsigned)) {
+        if (auto raw = raw_float_from_text(bits, text)) return raw_float_constant(type, bits, is_unsigned, *raw);
+    }
+    return pool_constant(type, text);
+}
+
+std::string CppEmitter::wide_float_literal(const WideFloat& value, Type* t, const nodes::ASTNode* at) {
+    if (const auto* b = hardware_of(t); b && b->base() == BK::Float) return float_literal(wide_float_text(value, 60), t, at);
+    const std::string type = cpp_type(t, at);
+    std::size_t bits = 0;
+    bool is_unsigned = false;
+    if (raw_float_type(type, bits, is_unsigned)) {
+        if (auto raw = raw_float_from_wide(bits, value)) return raw_float_constant(type, bits, is_unsigned, *raw);
+    }
+    return pool_constant(type, wide_float_text(value, 620));
+}
+
 std::string CppEmitter::pool_constant(const std::string& type, const std::string& text) {
     const std::string key = type + "|" + text;
     if (auto it = m_const_pool.find(key); it != m_const_pool.end()) return it->second;
@@ -1325,6 +1419,32 @@ std::string CppEmitter::int_literal(const WideInt& v, Type* t, const nodes::ASTN
     }
     const bool fits = digits.size() < 18;
     if (fits) return type + "(" + digits + "LL)";
+
+    const std::string prefix = "walnut_rt::";
+    if (type.compare(0, prefix.size(), prefix) == 0 && type.size() > prefix.size() + 1 && (type[prefix.size()] == 'i' || type[prefix.size()] == 'u')
+        && type.find_first_not_of("0123456789", prefix.size() + 1) == std::string::npos) {
+        const std::size_t width = static_cast<std::size_t>(std::stoul(type.substr(prefix.size() + 1)));
+        const RawFloat raw = raw_wide_int(v);
+        if (width >= 64 && raw.limbs.size() * 64 <= width) {
+            const std::string key = type + "|rawint|" + digits;
+            if (auto it = m_const_pool.find(key); it != m_const_pool.end()) return it->second;
+            std::string name = "k_" + std::to_string(m_const_pool.size());
+            m_const_pool[key] = name;
+            const std::string mag = type + "::mag_type";
+            std::string code;
+            char buf[32];
+            for (std::size_t i = raw.limbs.size(); i-- > 0;) {
+                if (raw.limbs[i] == 0) continue;
+                std::snprintf(buf, sizeof(buf), "0x%016llxull", static_cast<unsigned long long>(raw.limbs[i]));
+                std::string term = mag + "(" + buf + ")";
+                if (i) term = "(" + term + " << " + std::to_string(i * 64) + ")";
+                code += (code.empty() ? "" : " | ") + term;
+            }
+            if (code.empty()) code = mag + "()";
+            m_consts << "static constexpr " << type << " " << name << " = " << type << "::from_magnitude(" << code << ", " << (raw.negative ? "true" : "false") << ");\n";
+            return name;
+        }
+    }
     return pool_constant(type, digits);
 }
 
@@ -1338,12 +1458,7 @@ std::string CppEmitter::constant_value_code(const semantics::ConstValue& v, Type
         if (vt && vt->is_builtin() && as_builtin(vt)->base() == BK::Char) return "char32_t(" + v.i->to_string() + "u)";
         return int_literal(*v.i, vt, at);
     }
-    if (v.is_float()) {
-        std::ostringstream os;
-        os.precision(1000);
-        os << *v.f;
-        return float_literal(os.str(), vt, at);
-    }
+    if (v.is_float()) return wide_float_literal(*v.f, vt, at);
     if (v.is_special()) {
         if (vt && vt->is_builtin()) return "walnut_rt::cast<" + cpp_type(vt, at) + ">(" + special_constant_code(v.sp) + ")";
         return special_code(v.sp);
@@ -1455,6 +1570,7 @@ std::string CppEmitter::symbol_ref(Sym* s, const nodes::ASTNode* at) {
                 return "this->" + local_name(s->name);
             }
 
+            if (is_lazy_local(s)) return local_name(s->name) + ".get()";
             return local_name(s->name);
         }
 
@@ -2255,8 +2371,11 @@ std::string CppEmitter::binary(nodes::BinaryExpression* b) {
     if (b->op == TK::Equal) {
         Type* lt = type_of(b->left);
         Sym* ls = b->left && b->left->kind == K::Identifier ? static_cast<nodes::Identifier*>(b->left)->resolved
-                : b->left && b->left->kind == K::MemberAccessExpression && !static_cast<nodes::MemberAccessExpression*>(b->left)->is_scope() ? static_cast<nodes::MemberAccessExpression*>(b->left)->resolved : nullptr;
+                : b->left && b->left->kind == K::QualifiedIdentifier ? static_cast<nodes::QualifiedIdentifier*>(b->left)->resolved
+                : b->left && b->left->kind == K::MemberAccessExpression ? static_cast<nodes::MemberAccessExpression*>(b->left)->resolved : nullptr;
         if (is_lazy_field(ls)) return "(" + lazy_prefix(b->left) + "lz_set_" + local_name(ls->name) + "(" + conv(b->right, value_type(lt), b) + "))";
+        if (is_lazy_global(ls)) return "(" + global_var_name(lazy_target(ls)) + ".set(" + conv(b->right, value_type(lt), b) + "))";
+        if (is_lazy_local(ls)) return "(" + local_name(ls->name) + ".set(" + conv(b->right, value_type(lt), b) + "))";
         return "(" + expr(b->left) + " = " + conv(b->right, lt, b) + ")";
     }
 
@@ -2908,6 +3027,102 @@ void CppEmitter::loop_body(CodeBuffer& os, nodes::ASTNode* body) {
     os << text;
 }
 
+std::string CppEmitter::memo_id(const Sym* s) {
+    std::string id(s ? s->name : std::string_view{});
+    for (const semantics::Scope* sc = s ? s->owner : nullptr; sc; sc = sc->parent) {
+        if (sc->owner_symbol && !sc->owner_symbol->name.empty()) id = std::string(sc->owner_symbol->name) + "::" + id;
+    }
+    std::string out;
+    for (char c : id) {
+        if (c == '"' || c == '\\') out += '\\';
+        out += c;
+    }
+    return out;
+}
+
+std::string CppEmitter::memo_invalidate(nodes::ASTNode* t) {
+    if (!t) return {};
+
+    if (t->kind == K::CallExpression) {
+        auto* c = static_cast<nodes::CallExpression*>(t);
+        Sym* fs = c->resolved;
+        if (!fs || fs->kind != SK::Function || !fs->decl || fs->decl->kind != K::FunctionDeclaration) return {};
+        auto* fd = static_cast<nodes::FunctionDeclaration*>(fs->decl);
+        if (!fd->qualifiers().has(FQ::Memo)) return {};
+        std::vector<std::string> parts;
+
+        if (fd->memo_object) {
+            RecordInfo* r = owner_record_of(fs);
+            if (!r) { fail_at(t, "the class of this memo method has no generated definition"); return "(void)0"; }
+            std::string obj = "(*this)";
+            if (c->m_callee && c->m_callee->kind == K::MemberAccessExpression) {
+                std::string m = member_object(static_cast<nodes::MemberAccessExpression*>(c->m_callee));
+                if (m == "this->") obj = "(*this)";
+                else if (m.size() >= 2 && m.compare(m.size() - 2, 2, "->") == 0) obj = "(*" + m.substr(0, m.size() - 2) + ")";
+                else if (!m.empty() && m.back() == '.') obj = "(" + m.substr(0, m.size() - 1) + ")";
+            }
+            parts.push_back(r->cname + "(" + obj + ")");
+        }
+
+        std::size_t arg = 0;
+        if (const nodes::FunctionParameters* ps = fd->get_parameters()) {
+            for (const nodes::FunctionParameter* p : ps->m_params) {
+                if (p->get_name() == "self" && fd->memo_object) continue;
+                if (arg >= c->m_arguments.size()) { fail_at(t, "'invalidate' on a memo call needs every argument written out"); return "(void)0"; }
+                Type* pt = m_types.strip_cv(value_type(m_types.canonicalize(const_cast<nodes::FunctionParameter*>(p)->get_type())));
+                const std::string ct = cpp_type(pt, t);
+                parts.push_back("static_cast<" + ct + ">(" + conv(c->m_arguments[arg++], pt, t) + ")");
+            }
+        }
+
+        std::string key;
+        for (const std::string& part : parts) key += (key.empty() ? "" : ", ") + part;
+        return "walnut_rt::memo_erase(\"" + memo_id(fs) + "\", walnut_rt::memo_key(" + key + "))";
+    }
+
+    Sym* fs = t->kind == K::Identifier ? static_cast<nodes::Identifier*>(t)->resolved
+            : t->kind == K::QualifiedIdentifier ? static_cast<nodes::QualifiedIdentifier*>(t)->resolved
+            : t->kind == K::MemberAccessExpression ? static_cast<nodes::MemberAccessExpression*>(t)->resolved : nullptr;
+    if (!fs || fs->kind != SK::Function) return {};
+    return "walnut_rt::memo_clear(\"" + memo_id(fs) + "\")";
+}
+
+std::string CppEmitter::memo_wrap(nodes::FunctionDeclaration* fd, Sym* fs, const std::string& body) {
+    const modifiers::FunctionQualifiers& q = fd->qualifiers();
+    std::vector<std::string> keys;
+    if (fd->memo_object) keys.push_back("(*this)");
+    if (const nodes::FunctionParameters* ps = fd->get_parameters()) {
+        for (const nodes::FunctionParameter* p : ps->m_params) {
+            if (p->get_name() == "self" && fd->memo_object) continue;
+            keys.push_back(local_name(p->get_name()));
+        }
+    }
+    if (fd->memo_equal.size() != keys.size()) {
+        fail_at(fd, "memo function '" + std::string(fd->get_name()) + "' could not be checked for '=='");
+        return body;
+    }
+
+    std::string key_args;
+    for (const std::string& k : keys) key_args += (key_args.empty() ? "" : ", ") + k;
+    const std::string key_type = "decltype(walnut_rt::memo_key(" + key_args + "))";
+    const std::string rt = cpp_type(m_current_return, fd);
+
+    std::string eq = "+[](const " + key_type + "& walnut_memo_ka, const " + key_type + "& walnut_memo_kb) -> bool { ";
+    std::string terms;
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        eq += "const auto& " + local_name("walnut_memo_a" + std::to_string(i)) + " = std::get<" + std::to_string(i) + ">(walnut_memo_ka); ";
+        eq += "const auto& " + local_name("walnut_memo_b" + std::to_string(i)) + " = std::get<" + std::to_string(i) + ">(walnut_memo_kb); ";
+        terms += (terms.empty() ? "" : " && ") + std::string("static_cast<bool>(") + expr(fd->memo_equal[i]) + ")";
+    }
+    eq += "return " + (terms.empty() ? std::string("true") : terms) + "; }";
+
+    std::string out = "{\n";
+    out += "    static walnut_rt::memo_table<" + rt + ", " + (q.has(FQ::MemoThreadsafe) ? "true" : "false") + ", " + key_type + "> walnut_memo(\"" + memo_id(fs) + "\", " + std::to_string(q.memo_capacity()) + "u, " + eq + ");\n";
+    out += "    return walnut_memo.get(walnut_rt::memo_key(" + key_args + "), [&]() -> " + rt + " " + body + ");\n";
+    out += "}";
+    return out;
+}
+
 std::string CppEmitter::profile_name(const FuncInfo& f) {
     std::string name(f.sym->name);
     if (f.sym->owner && f.sym->owner->owner_symbol && f.sym->owner->owner_symbol->kind == semantics::SymbolKind::Type) name = std::string(f.sym->owner->owner_symbol->name) + "::" + name;
@@ -3066,6 +3281,20 @@ std::string CppEmitter::local_decl(nodes::VariableDeclaration* v, bool with_semi
     }
     Type* t = m_types.canonicalize(v->get_type_info());
     if (prim_auto(v)) t = v->get_type_info().canonical;
+    if (is_lazy_decl(v)) {
+        if (!with_semicolon) { unsupported(v, "a lazy variable in this position"); return ""; }
+        Type* lt = m_types.strip_cv(t);
+        const std::string ct = cpp_type(lt, v);
+        const std::string n = local_name(v->get_name());
+        const auto& lm = v->get_type_info().modifiers;
+        const std::string cell = "walnut_rt::lazy_cell<" + ct + ", " + (lm.has(RM::LazyThreadsafe) ? "true" : "false") + ">";
+        std::string out;
+        if (lm.has(RM::Static)) out += "static " + cell + " lz_cell_" + n + "; ";
+        out += "auto " + n + " = walnut_rt::make_lazy_local<" + ct + ", " + (lm.has(RM::LazyThreadsafe) ? "true" : "false") + ">(";
+        out += lm.has(RM::Static) ? "&lz_cell_" + n : "static_cast<" + cell + "*>(nullptr)";
+        out += ", [&]() -> " + ct + " { return " + conv(v->m_initializer, lt, v) + "; }, \"" + std::string(v->get_name()) + "\");";
+        return out;
+    }
     std::string out = align_prefix(v->get_type_info().alignment, cpp_type(t, v));
     const auto& mods = v->get_type_info().modifiers;
     if (mods.has(RM::Static)) out += "static ";
@@ -3371,9 +3600,13 @@ void CppEmitter::statement_body(CodeBuffer& os, nodes::ASTNode* s) {
 
         case K::InvalidateStatement:
             for (nodes::ASTNode* t : static_cast<nodes::InvalidateStatement*>(s)->targets) {
+                if (const std::string memo = memo_invalidate(t); !memo.empty()) { os << pad() << memo << ";\n"; continue; }
                 Sym* ts = t->kind == K::Identifier ? static_cast<nodes::Identifier*>(t)->resolved
+                        : t->kind == K::QualifiedIdentifier ? static_cast<nodes::QualifiedIdentifier*>(t)->resolved
                         : t->kind == K::MemberAccessExpression ? static_cast<nodes::MemberAccessExpression*>(t)->resolved : nullptr;
-                if (!is_lazy_field(ts)) { fail_at(t, "'invalidate' needs a lazy field"); continue; }
+                if (is_lazy_global(ts)) { os << pad() << global_var_name(lazy_target(ts)) << ".reset();\n"; continue; }
+                if (is_lazy_local(ts)) { os << pad() << local_name(ts->name) << ".reset();\n"; continue; }
+                if (!is_lazy_field(ts)) { fail_at(t, "'invalidate' needs a lazy variable or field"); continue; }
                 os << pad() << lazy_prefix(t) << local_name(ts->name) << ".reset(\"" << ts->name << "\");\n";
             }
             break;
@@ -4019,6 +4252,7 @@ void CppEmitter::emit_function_body(CodeBuffer& os, const FuncInfo& f) {
             }
             text.insert(open + 2, entry);
         }
+        if (f.decl->kind == K::FunctionDeclaration && static_cast<nodes::FunctionDeclaration*>(f.decl)->qualifiers().has(FQ::Memo)) text = memo_wrap(static_cast<nodes::FunctionDeclaration*>(f.decl), f.sym, text);
         os << text;
     } else {
         callable_body(os, body, m_current_return, async, caps, f.sym == m_main_fn);
@@ -4936,6 +5170,10 @@ void CppEmitter::emit_globals(CodeBuffer& os, bool as_extern) {
                 os << "inline auto " << global_var_name(v->symbol) << " = " << expr(v->m_initializer) << ";\n";
                 continue;
             }
+            if (is_lazy_decl(v)) {
+                os << lazy_global_type(v) << " " << global_var_name(v->symbol) << ";\n";
+                continue;
+            }
             const std::string late_type = "walnut_rt::late<" + cpp_type(m_types.strip_cv(value_type(t)), v) + ">";
             os << align_prefix(v->get_type_info().alignment, late_type) << late_type << " " << global_var_name(v->symbol) << ";\n";
         } else {
@@ -5195,6 +5433,29 @@ bool CppEmitter::is_lazy_field(const Sym* s) {
     return s && s->kind == SK::Variable && s->owner && s->owner->kind == semantics::Scope::Kind::Record && is_lazy_decl(s->decl);
 }
 
+std::string CppEmitter::lazy_global_type(nodes::VariableDeclaration* v) {
+    Type* t = m_types.strip_cv(value_type(declared_type(v)));
+    return "walnut_rt::lazy_global<" + cpp_type(t, v) + ", " + (v->get_type_info().modifiers.has(RM::LazyThreadsafe) ? "true" : "false") + ">";
+}
+
+const CppEmitter::Sym* CppEmitter::lazy_target(const Sym* s) {
+    for (int hops = 0; s && s->extern_target && hops < 64; ++hops) s = s->extern_target;
+    return s;
+}
+
+bool CppEmitter::is_lazy_global(const Sym* s) const {
+    s = lazy_target(s);
+    if (!s || s->kind != SK::Variable || !is_lazy_decl(s->decl)) return false;
+    const auto k = owner_kind(s);
+    return k == semantics::Scope::Kind::Module || k == semantics::Scope::Kind::Namespace;
+}
+
+bool CppEmitter::is_lazy_local(const Sym* s) {
+    if (!s || s->kind != SK::Variable || !is_lazy_decl(s->decl) || !s->owner) return false;
+    const auto k = s->owner->kind;
+    return k != semantics::Scope::Kind::Record && k != semantics::Scope::Kind::Module && k != semantics::Scope::Kind::Namespace;
+}
+
 std::string CppEmitter::lazy_prefix(nodes::ASTNode* target) {
     if (target && target->kind == K::MemberAccessExpression) {
         auto* m = static_cast<nodes::MemberAccessExpression*>(target);
@@ -5373,6 +5634,13 @@ void CppEmitter::emit_init_nodes(CodeBuffer& os, Span<nodes::ASTNode* const> nod
 
             if (t && t->is_reference()) {
                 os << pad() << global_var_name(v->symbol) << " = &(" << (v->m_initializer ? expr(v->m_initializer) : std::string("*static_cast<int*>(nullptr)")) << ");\n";
+                continue;
+            }
+
+            if (is_lazy_decl(v)) {
+                Type* lt = m_types.strip_cv(value_type(t));
+                const std::string ct = cpp_type(lt, v);
+                os << pad() << global_var_name(v->symbol) << ".init_lazy(+[]() -> " << ct << " { return " << conv(v->m_initializer, lt, v) << "; }, \"" << v->get_name() << "\");\n";
                 continue;
             }
 

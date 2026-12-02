@@ -156,6 +156,8 @@ struct FunctionDeclaration : ASTNode {
     std::string_view                             native_name;
     bool                                         returns_owned = false;
     bool                                         owned_array = false;
+    ArenaVector<ASTNode*>                        memo_equal;
+    semantics::Type*                             memo_object = nullptr;
     semantics::Symbol* symbol = nullptr; 
 
     FunctionDeclaration(

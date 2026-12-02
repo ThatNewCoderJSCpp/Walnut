@@ -822,7 +822,7 @@ namespace std {
 
     safe(compile) {
         namespace errors {
-            class empty_range {
+            hoist class empty_range {
             public:
                 string: message;
 

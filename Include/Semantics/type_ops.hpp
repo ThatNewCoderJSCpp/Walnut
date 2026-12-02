@@ -30,6 +30,8 @@ unsigned int enum_storage_bits(Type* underlying);
 
 std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, parser_types::TypeTrait trait, const std::vector<Type*>& args, std::string& error);
 
+std::optional<WideFloat> eval_value_trait(TypeContext& ctx, parser_types::TypeTrait trait, const std::vector<Type*>& args, std::string& error);
+
 std::vector<Type*> trait_operands(TypeContext& ctx, const parser_types::TemplateArgument* first, Span<parser_types::TemplateArgument* const> extra);
 bool trait_has_pack(Span<parser_types::TemplateArgument* const> extra);
 

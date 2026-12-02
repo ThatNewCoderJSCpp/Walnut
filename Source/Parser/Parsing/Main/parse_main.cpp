@@ -432,6 +432,22 @@ nodes::ASTNode* Parser::parse_statement() {
                 return parse_record_declaration(mods, line);
             }
 
+            if (current_token().is_one_of(tokenizing::Token::Kind::ConceptKeyword, tokenizing::Token::Kind::UsingKeyword) && mods.has(modifiers::RawModifiers::Hoisted)) {
+                const tokenizing::Token at = current_token();
+                if (!mods.exactly(modifiers::RawModifiers::Hoisted)) {
+                    throw ParserError::invalid_declaration(reporter, at, at.kind() == tokenizing::Token::Kind::ConceptKeyword ? "A concept can only be marked 'hoist'" : "A type alias can only be marked 'hoist'");
+                }
+                nodes::ASTNode* node = at.kind() == tokenizing::Token::Kind::ConceptKeyword ? parse_concept_declaration() : parse_using_declaration();
+                if (auto* cd = nodes::node_cast<nodes::ConceptDeclaration>(node)) {
+                    cd->hoisted = true;
+                } else if (auto* ud = nodes::node_cast<nodes::UsingDeclaration>(node); ud && (ud->is_alias() || ud->is_typedef())) {
+                    ud->hoisted = true;
+                } else {
+                    throw ParserError::invalid_declaration(reporter, at, "Only a concept or a type alias ('using Name = Type;') can be marked 'hoist' here");
+                }
+                return node;
+            }
+
             if (current_token().kind() == tokenizing::Token::Kind::OperatorKeyword) {
                 return parse_operator_function(mods, line);
             }
@@ -814,6 +830,7 @@ parser_types::TypeInfo Parser::parse_function_pointer_type() {
     expect(tokenizing::Token::Kind::RightParen, "Expected ')' after function pointer parameter types");
     parser_types::TypeInfo return_type;
     modifiers::FunctionQualifiers quals = parse_function_qualifiers();
+    if (quals.has(modifiers::FunctionQualifiers::Memo)) throw ParserError::invalid_declaration(reporter, current_token(), "A function type can't be 'memo'; memo belongs on the function itself");
 
     if (match(tokenizing::Token::Kind::SingleRightArrow) || match(tokenizing::Token::Kind::DoubleRightArrow)) {
         return_type = parse_type_info();

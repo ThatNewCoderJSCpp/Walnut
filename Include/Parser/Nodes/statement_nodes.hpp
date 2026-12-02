@@ -480,6 +480,7 @@ struct UsingDeclaration : ASTNode {
     parser_types::TypeInfo aliased_type;
     ArenaVector<std::string_view> target_parts;
     bool target_global = false;
+    bool hoisted = false;
     semantics::Symbol* symbol = nullptr; 
 
     UsingDeclaration(std::string_view n, ASTNode* expr, std::uint32_t ln = 0) : ASTNode(Kind::UsingDeclaration, ln), variant(Variant::Alias), name(n), aliased_expr(expr) {}
@@ -659,6 +660,7 @@ struct CoReturnStatement : ASTNode {
 struct ConceptDeclaration : ASTNode {
     std::string_view name;
     ASTNode*         constraint; 
+    bool             hoisted = false;
     semantics::Symbol* symbol = nullptr;   
 
     ConceptDeclaration(std::string_view n, ASTNode* c, std::uint32_t ln = 0) : ASTNode(Kind::ConceptDeclaration, ln), name(n), constraint(c) {}

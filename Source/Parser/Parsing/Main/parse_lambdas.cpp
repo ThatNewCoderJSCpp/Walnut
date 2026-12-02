@@ -67,6 +67,7 @@ nodes::ASTNode* Parser::parse_lambda_expression() {
     ParamFrame param_frame(*this, parameters);
     reject_receiver(parameters, "a lambda uses the object it captures with [this], so it");
     auto quals = parse_function_qualifiers();
+    if (quals.has(modifiers::FunctionQualifiers::Memo)) throw ParserError::invalid_declaration(reporter, current_token(), "A lambda can't be 'memo'; write a memo function and call it from the lambda");
     parser_types::TypeInfo return_type;
     bool has_arrow = match(tokenizing::Token::Kind::SingleRightArrow) || match(tokenizing::Token::Kind::DoubleRightArrow);
 
