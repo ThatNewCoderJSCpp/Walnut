@@ -72,6 +72,7 @@ public:
 
     std::function<const SubstEnv*(Symbol*)> env_of;
     std::function<int(nodes::TemplateInstantiation*)> concept_value;
+    std::function<int(nodes::RequiresExpression*)> requires_value;
     std::function<ConstValue(nodes::TemplateInstantiation*)> variable_template_value;
     std::function<ConstValue(nodes::MemberAccessExpression*)> scoped_member_value;
 

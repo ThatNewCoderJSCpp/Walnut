@@ -720,9 +720,41 @@ void attach_orphan_specializations(ErrorReporter& reporter) {
 }
 
 void ScopeBuilder::build_record_specialization(nodes::TemplateDeclaration* tmpl, nodes::RecordDeclaration* rec) {
-    Symbol* primary = m_current->find_local(rec->get_name());
-    const bool orphan = !primary || primary->kind != SymbolKind::Type || !primary->template_decl;
-    std::vector<std::string_view> path = orphan ? namespace_path() : std::vector<std::string_view>{};
+    std::vector<std::string_view> qualifier;
+    for (std::size_t i = 0; i + 1 < rec->m_name_parts.size(); ++i) qualifier.push_back(rec->m_name_parts[i]);
+
+    Symbol* primary = nullptr;
+    if (qualifier.empty()) {
+        primary = m_current->find_local(rec->get_name());
+    } else {
+        std::vector<std::string_view> parts = qualifier;
+        parts.push_back(rec->get_name());
+        for (Scope* sc = m_current; sc && !primary; sc = sc->parent) primary = resolve_qualified(sc, parts);
+        while (primary && primary->is_imported && primary->import_target) primary = primary->import_target;
+        if (primary && (primary->kind != SymbolKind::Type || !primary->template_decl)) primary = nullptr;
+    }
+    const bool orphan = !qualifier.empty() || !primary || primary->kind != SymbolKind::Type || !primary->template_decl;
+    std::vector<std::string_view> path = !qualifier.empty() ? qualifier : orphan ? namespace_path() : std::vector<std::string_view>{};
+
+    if (orphan && primary) {
+        Scope* params = push_scope(Scope::Kind::Template);
+        tmpl->scope = params;
+        for (nodes::TemplateParameter* p : tmpl->params()) {
+            if (!p->get_name().empty()) p->symbol = declare(*params, p->get_name(), SymbolKind::TemplateParam, p, true);
+            walk_expr(p->m_default_value);
+        }
+        walk_expr(tmpl->m_requires_clause);
+        for (auto* a : rec->get_spec_args()) if (a && a->is_value()) walk_expr(a->value);
+        Symbol* sym = make_in<Symbol>(m_arena, rec->get_name(), SymbolKind::Type, rec);
+        sym->decl_order = m_order++;
+        sym->owner = params;
+        sym->template_decl = tmpl;
+        rec->symbol = sym;
+        build_record_body(rec, sym);
+        pop_scope();
+        primary->specializations.push_back(tmpl);
+        return;
+    }
 
     if (orphan && path.empty()) {
         SemanticError::specialization_without_primary(m_reporter, rec->file_id, rec->line, rec->get_name());
@@ -749,9 +781,11 @@ void ScopeBuilder::build_record_specialization(nodes::TemplateDeclaration* tmpl,
         return;
     }
 
+    const auto& primary_params = primary->template_decl->params();
+    const bool primary_variadic = !primary_params.empty() && primary_params.back()->is_pack();
     if (
         tmpl->is_empty_template() && 
-        rec->get_spec_args().size() != primary->template_decl->params().size()
+        (primary_variadic ? rec->get_spec_args().size() + 1 < primary_params.size() : rec->get_spec_args().size() != primary_params.size())
     ) {
 
         SemanticError::specialization_arity(

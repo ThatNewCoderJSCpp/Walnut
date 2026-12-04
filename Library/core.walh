@@ -354,7 +354,7 @@ safe(compile) {
                 } end struct is_floating
 
                 template <typename T>
-                struct is_number inherits std::bool_constant<(__is_arithmetic(T) || std::traits::is_integer<T> || std::traits::is_float<T>)> {
+                struct is_number inherits std::bool_constant<(std::traits::is_arithmetic<T> || std::traits::is_integer<T> || std::traits::is_float<T>)> {
                 } end struct is_number
 
                 template <typename T>
@@ -564,6 +564,305 @@ safe(compile) {
                 template <typename A, typename B>
                 struct is_same_decayed inherits std::bool_constant<(std::traits::is_same<std::traits::decay<A>, std::traits::decay<B>>)> {
                 } end struct is_same_decayed
+                template <typename T>
+                struct integer_rank {
+                } end struct integer_rank
+
+                template <typename T>
+                    requires requires { __integer_rank(T); }
+                struct integer_rank<T> {
+                    static constexpr unsigned int: value = __integer_rank(T);
+                } end struct integer_rank
+
+                template <typename T>
+                struct float_rank {
+                } end struct float_rank
+
+                template <typename T>
+                    requires requires { __float_rank(T); }
+                struct float_rank<T> {
+                    static constexpr unsigned int: value = __float_rank(T);
+                } end struct float_rank
+
+                template <typename T>
+                struct integer_bits {
+                } end struct integer_bits
+
+                template <typename T>
+                    requires requires { __integer_bits(T); }
+                struct integer_bits<T> {
+                    static constexpr unsigned int: value = __integer_bits(T);
+                } end struct integer_bits
+
+                template <typename T>
+                struct integer_digits10 {
+                } end struct integer_digits10
+
+                template <typename T>
+                    requires requires { __integer_digits10(T); }
+                struct integer_digits10<T> {
+                    static constexpr unsigned int: value = __integer_digits10(T);
+                } end struct integer_digits10
+
+                template <typename T>
+                struct float_bits {
+                } end struct float_bits
+
+                template <typename T>
+                    requires requires { __float_bits(T); }
+                struct float_bits<T> {
+                    static constexpr unsigned int: value = __float_bits(T);
+                } end struct float_bits
+
+                template <typename T>
+                struct float_mantissa_bits {
+                } end struct float_mantissa_bits
+
+                template <typename T>
+                    requires requires { __float_mantissa_bits(T); }
+                struct float_mantissa_bits<T> {
+                    static constexpr unsigned int: value = __float_mantissa_bits(T);
+                } end struct float_mantissa_bits
+
+                template <typename T>
+                struct float_exponent_bits {
+                } end struct float_exponent_bits
+
+                template <typename T>
+                    requires requires { __float_exponent_bits(T); }
+                struct float_exponent_bits<T> {
+                    static constexpr unsigned int: value = __float_exponent_bits(T);
+                } end struct float_exponent_bits
+
+                template <typename T>
+                struct float_digits10 {
+                } end struct float_digits10
+
+                template <typename T>
+                    requires requires { __float_digits10(T); }
+                struct float_digits10<T> {
+                    static constexpr unsigned int: value = __float_digits10(T);
+                } end struct float_digits10
+
+                template <typename T>
+                struct float_max_digits10 {
+                } end struct float_max_digits10
+
+                template <typename T>
+                    requires requires { __float_max_digits10(T); }
+                struct float_max_digits10<T> {
+                    static constexpr unsigned int: value = __float_max_digits10(T);
+                } end struct float_max_digits10
+
+                template <typename T>
+                struct float_exponent_bias {
+                } end struct float_exponent_bias
+
+                template <typename T>
+                    requires requires { __float_exponent_bias(T); }
+                struct float_exponent_bias<T> {
+                    static constexpr unsigned int: value = __float_exponent_bias(T);
+                } end struct float_exponent_bias
+
+                template <typename T>
+                struct float_max_exponent {
+                } end struct float_max_exponent
+
+                template <typename T>
+                    requires requires { __float_max_exponent(T); }
+                struct float_max_exponent<T> {
+                    static constexpr unsigned int: value = __float_max_exponent(T);
+                } end struct float_max_exponent
+
+                template <typename T>
+                struct float_min_exponent {
+                } end struct float_min_exponent
+
+                template <typename T>
+                    requires requires { __float_min_exponent(T); }
+                struct float_min_exponent<T> {
+                    static constexpr int: value = __float_min_exponent(T);
+                } end struct float_min_exponent
+
+                template <typename T>
+                struct float_max_exponent10 {
+                } end struct float_max_exponent10
+
+                template <typename T>
+                    requires requires { __float_max_exponent10(T); }
+                struct float_max_exponent10<T> {
+                    static constexpr unsigned int: value = __float_max_exponent10(T);
+                } end struct float_max_exponent10
+
+                template <typename T>
+                struct float_min_exponent10 {
+                } end struct float_min_exponent10
+
+                template <typename T>
+                    requires requires { __float_min_exponent10(T); }
+                struct float_min_exponent10<T> {
+                    static constexpr int: value = __float_min_exponent10(T);
+                } end struct float_min_exponent10
+
+                template <typename T>
+                struct float_epsilon {
+                } end struct float_epsilon
+
+                template <typename T>
+                    requires requires { __float_epsilon(T); }
+                struct float_epsilon<T> {
+                    static constexpr T: value = __float_epsilon(T);
+                } end struct float_epsilon
+
+                template <typename T>
+                struct float_min {
+                } end struct float_min
+
+                template <typename T>
+                    requires requires { __float_min(T); }
+                struct float_min<T> {
+                    static constexpr T: value = __float_min(T);
+                } end struct float_min
+
+                template <typename T>
+                struct float_max {
+                } end struct float_max
+
+                template <typename T>
+                    requires requires { __float_max(T); }
+                struct float_max<T> {
+                    static constexpr T: value = __float_max(T);
+                } end struct float_max
+
+                template <typename T>
+                struct float_lowest {
+                } end struct float_lowest
+
+                template <typename T>
+                    requires requires { __float_lowest(T); }
+                struct float_lowest<T> {
+                    static constexpr T: value = __float_lowest(T);
+                } end struct float_lowest
+
+                template <typename T>
+                struct float_subnormal_min {
+                } end struct float_subnormal_min
+
+                template <typename T>
+                    requires requires { __float_subnormal_min(T); }
+                struct float_subnormal_min<T> {
+                    static constexpr T: value = __float_subnormal_min(T);
+                } end struct float_subnormal_min
+
+                template <typename T>
+                struct array_extent {
+                } end struct array_extent
+
+                template <typename T>
+                    requires requires { __array_extent(T); }
+                struct array_extent<T> {
+                    static constexpr unsigned int: value = __array_extent(T);
+                } end struct array_extent
+
+                template <typename T>
+                struct make_signed {
+                } end struct make_signed
+
+                template <typename T>
+                    requires requires { typename __make_signed(T); }
+                struct make_signed<T> {
+                    using type = __make_signed(T);
+                } end struct make_signed
+
+                template <typename T>
+                struct make_unsigned {
+                } end struct make_unsigned
+
+                template <typename T>
+                    requires requires { typename __make_unsigned(T); }
+                struct make_unsigned<T> {
+                    using type = __make_unsigned(T);
+                } end struct make_unsigned
+
+                template <typename T>
+                struct element_type {
+                } end struct element_type
+
+                template <typename T>
+                    requires requires { typename __element_type(T); }
+                struct element_type<T> {
+                    using type = __element_type(T);
+                } end struct element_type
+
+                template <typename T>
+                struct underlying_type {
+                } end struct underlying_type
+
+                template <typename T>
+                    requires requires { typename __underlying_type(T); }
+                struct underlying_type<T> {
+                    using type = __underlying_type(T);
+                } end struct underlying_type
+
+                template <typename T>
+                struct return_type {
+                } end struct return_type
+
+                template <typename T>
+                    requires requires { typename __return_type(T); }
+                struct return_type<T> {
+                    using type = __return_type(T);
+                } end struct return_type
+
+                template <typename T>
+                struct promote {
+                } end struct promote
+
+                template <typename T>
+                    requires requires { typename __promote(T); }
+                struct promote<T> {
+                    using type = __promote(T);
+                } end struct promote
+
+                template <typename T>
+                struct demote {
+                } end struct demote
+
+                template <typename T>
+                    requires requires { typename __demote(T); }
+                struct demote<T> {
+                    using type = __demote(T);
+                } end struct demote
+
+                template <typename T>
+                struct int_from_float {
+                } end struct int_from_float
+
+                template <typename T>
+                    requires requires { typename __int_from_float(T); }
+                struct int_from_float<T> {
+                    using type = __int_from_float(T);
+                } end struct int_from_float
+
+                template <typename T>
+                struct float_from_int {
+                } end struct float_from_int
+
+                template <typename T>
+                    requires requires { typename __float_from_int(T); }
+                struct float_from_int<T> {
+                    using type = __float_from_int(T);
+                } end struct float_from_int
+
+                template <typename... Ts>
+                struct common_type {
+                } end struct common_type
+
+                template <typename... Ts>
+                    requires requires { typename __common_type(Ts...); }
+                struct common_type<Ts...> {
+                    using type = __common_type(Ts...);
+                } end struct common_type
             } end namespace extend
 
             template <typename T>
@@ -906,53 +1205,179 @@ safe(compile) {
             template <typename T>
             constexpr bool: is_builtin_number = __is_integer(T) || __is_float(T);
 
+            hidden namespace detail {
             template <typename T>
-            constexpr int: integer_rank = __integer_rank(T);
+            concept has_integer_rank = requires { std::traits::extend::integer_rank<T>::value; }
 
             template <typename T>
-            constexpr int: float_rank = __float_rank(T);
+            concept has_float_rank = requires { std::traits::extend::float_rank<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: integer_bits = __integer_bits(T);
+            concept has_integer_bits = requires { std::traits::extend::integer_bits<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: float_bits = __float_bits(T);
+            concept has_integer_digits10 = requires { std::traits::extend::integer_digits10<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: float_mantissa_bits = __float_mantissa_bits(T);
+            concept has_float_bits = requires { std::traits::extend::float_bits<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: float_exponent_bits = __float_exponent_bits(T);
+            concept has_float_mantissa_bits = requires { std::traits::extend::float_mantissa_bits<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: float_digits10 = __float_digits10(T);
+            concept has_float_exponent_bits = requires { std::traits::extend::float_exponent_bits<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: float_max_digits10 = __float_max_digits10(T);
+            concept has_float_digits10 = requires { std::traits::extend::float_digits10<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: float_exponent_bias = __float_exponent_bias(T);
+            concept has_float_max_digits10 = requires { std::traits::extend::float_max_digits10<T>::value; }
 
             template <typename T>
-            constexpr unsigned int: float_max_exponent = __float_max_exponent(T);
+            concept has_float_exponent_bias = requires { std::traits::extend::float_exponent_bias<T>::value; }
 
             template <typename T>
-            constexpr int: float_min_exponent = __float_min_exponent(T);
+            concept has_float_max_exponent = requires { std::traits::extend::float_max_exponent<T>::value; }
 
             template <typename T>
-            constexpr T: float_epsilon = __float_epsilon(T);
+            concept has_float_min_exponent = requires { std::traits::extend::float_min_exponent<T>::value; }
 
             template <typename T>
-            constexpr T: float_min = __float_min(T);
+            concept has_float_max_exponent10 = requires { std::traits::extend::float_max_exponent10<T>::value; }
 
             template <typename T>
-            constexpr T: float_max = __float_max(T);
+            concept has_float_min_exponent10 = requires { std::traits::extend::float_min_exponent10<T>::value; }
 
             template <typename T>
-            constexpr T: float_lowest = __float_lowest(T);
+            concept has_add_ref = requires { typename __add_ref(T); }
 
             template <typename T>
-            constexpr T: float_subnormal_min = __float_subnormal_min(T);
+            concept has_add_rvalue_ref = requires { typename __add_rvalue_ref(T); }
+
+            template <typename T>
+            concept has_make_signed = requires { typename std::traits::extend::make_signed<T>::type; }
+
+            template <typename T>
+            concept has_make_unsigned = requires { typename std::traits::extend::make_unsigned<T>::type; }
+
+            template <typename T>
+            concept has_element_type = requires { typename std::traits::extend::element_type<T>::type; }
+
+            template <typename T>
+            concept has_underlying_type = requires { typename std::traits::extend::underlying_type<T>::type; }
+
+            template <typename T>
+            concept has_return_type = requires { typename std::traits::extend::return_type<T>::type; }
+
+            template <typename T>
+            concept has_promote = requires { typename std::traits::extend::promote<T>::type; }
+
+            template <typename T>
+            concept has_demote = requires { typename std::traits::extend::demote<T>::type; }
+
+            template <typename T>
+            concept has_int_from_float = requires { typename std::traits::extend::int_from_float<T>::type; }
+
+            template <typename T>
+            concept has_float_from_int = requires { typename std::traits::extend::float_from_int<T>::type; }
+
+            template <typename... Ts>
+            concept has_common_type = requires { typename std::traits::extend::common_type<Ts...>::type; }
+
+            template <typename T>
+            concept has_float_epsilon = requires { std::traits::extend::float_epsilon<T>::value; }
+
+            template <typename T>
+            concept has_float_min = requires { std::traits::extend::float_min<T>::value; }
+
+            template <typename T>
+            concept has_float_max = requires { std::traits::extend::float_max<T>::value; }
+
+            template <typename T>
+            concept has_float_lowest = requires { std::traits::extend::float_lowest<T>::value; }
+
+            template <typename T>
+            concept has_float_subnormal_min = requires { std::traits::extend::float_subnormal_min<T>::value; }
+
+            template <typename T>
+            concept has_array_extent = requires { std::traits::extend::array_extent<T>::value; }
+            } end namespace detail
+
+            template <typename T>
+                requires detail::has_integer_rank<T>
+            constexpr unsigned int: integer_rank = std::traits::extend::integer_rank<T>::value;
+
+            template <typename T>
+                requires detail::has_float_rank<T>
+            constexpr unsigned int: float_rank = std::traits::extend::float_rank<T>::value;
+
+            template <typename T>
+                requires detail::has_integer_bits<T>
+            constexpr unsigned int: integer_bits = std::traits::extend::integer_bits<T>::value;
+
+            template <typename T>
+                requires detail::has_integer_digits10<T>
+            constexpr unsigned int: integer_digits10 = std::traits::extend::integer_digits10<T>::value;
+
+            template <typename T>
+                requires detail::has_float_bits<T>
+            constexpr unsigned int: float_bits = std::traits::extend::float_bits<T>::value;
+
+            template <typename T>
+                requires detail::has_float_mantissa_bits<T>
+            constexpr unsigned int: float_mantissa_bits = std::traits::extend::float_mantissa_bits<T>::value;
+
+            template <typename T>
+                requires detail::has_float_exponent_bits<T>
+            constexpr unsigned int: float_exponent_bits = std::traits::extend::float_exponent_bits<T>::value;
+
+            template <typename T>
+                requires detail::has_float_digits10<T>
+            constexpr unsigned int: float_digits10 = std::traits::extend::float_digits10<T>::value;
+
+            template <typename T>
+                requires detail::has_float_max_digits10<T>
+            constexpr unsigned int: float_max_digits10 = std::traits::extend::float_max_digits10<T>::value;
+
+            template <typename T>
+                requires detail::has_float_exponent_bias<T>
+            constexpr unsigned int: float_exponent_bias = std::traits::extend::float_exponent_bias<T>::value;
+
+            template <typename T>
+                requires detail::has_float_max_exponent<T>
+            constexpr unsigned int: float_max_exponent = std::traits::extend::float_max_exponent<T>::value;
+
+            template <typename T>
+                requires detail::has_float_min_exponent<T>
+            constexpr int: float_min_exponent = std::traits::extend::float_min_exponent<T>::value;
+
+            template <typename T>
+                requires detail::has_float_max_exponent10<T>
+            constexpr unsigned int: float_max_exponent10 = std::traits::extend::float_max_exponent10<T>::value;
+
+            template <typename T>
+                requires detail::has_float_min_exponent10<T>
+            constexpr int: float_min_exponent10 = std::traits::extend::float_min_exponent10<T>::value;
+
+            template <typename T>
+                requires detail::has_float_epsilon<T>
+            constexpr T: float_epsilon = std::traits::extend::float_epsilon<T>::value;
+
+            template <typename T>
+                requires detail::has_float_min<T>
+            constexpr T: float_min = std::traits::extend::float_min<T>::value;
+
+            template <typename T>
+                requires detail::has_float_max<T>
+            constexpr T: float_max = std::traits::extend::float_max<T>::value;
+
+            template <typename T>
+                requires detail::has_float_lowest<T>
+            constexpr T: float_lowest = std::traits::extend::float_lowest<T>::value;
+
+            template <typename T>
+                requires detail::has_float_subnormal_min<T>
+            constexpr T: float_subnormal_min = std::traits::extend::float_subnormal_min<T>::value;
 
             template <typename T>
             constexpr bool: is_hardware = __is_hardware(T);
@@ -964,7 +1389,8 @@ safe(compile) {
             constexpr bool: is_hardware_float = __is_hardware(T) && __is_float(T);
 
             template <typename T>
-            constexpr unsigned int: array_extent = __array_extent(T);
+                requires detail::has_array_extent<T>
+            constexpr unsigned int: array_extent = std::traits::extend::array_extent<T>::value;
 
             template <typename T>
             constexpr __underlying_type(T): enum_min = __enum_min(T);
@@ -998,43 +1424,55 @@ safe(compile) {
             using add_volatile = __add_volatile(T);
 
             template <typename T>
+                requires detail::has_add_ref<T>
             using add_ref = __add_ref(T);
 
             template <typename T>
+                requires detail::has_add_rvalue_ref<T>
             using add_rvalue_ref = __add_rvalue_ref(T);
 
             template <typename T>
             using add_pointer = __add_pointer(T);
 
             template <typename T>
-            using make_signed = __make_signed(T);
+                requires detail::has_make_signed<T>
+            using make_signed = std::traits::extend::make_signed<T>::type;
 
             template <typename T>
-            using make_unsigned = __make_unsigned(T);
+                requires detail::has_make_unsigned<T>
+            using make_unsigned = std::traits::extend::make_unsigned<T>::type;
 
             template <typename T>
-            using element_type = __element_type(T);
+                requires detail::has_element_type<T>
+            using element_type = std::traits::extend::element_type<T>::type;
 
             template <typename T>
-            using underlying_type = __underlying_type(T);
+                requires detail::has_underlying_type<T>
+            using underlying_type = std::traits::extend::underlying_type<T>::type;
 
             template <typename T>
-            using return_type = __return_type(T);
+                requires detail::has_return_type<T>
+            using return_type = std::traits::extend::return_type<T>::type;
 
             template <typename T>
-            using promote = __promote(T);
+                requires detail::has_promote<T>
+            using promote = std::traits::extend::promote<T>::type;
 
             template <typename T>
-            using demote = __demote(T);
+                requires detail::has_demote<T>
+            using demote = std::traits::extend::demote<T>::type;
 
             template <typename T>
-            using int_from_float = __int_from_float(T);
+                requires detail::has_int_from_float<T>
+            using int_from_float = std::traits::extend::int_from_float<T>::type;
 
             template <typename T>
-            using float_from_int = __float_from_int(T);
+                requires detail::has_float_from_int<T>
+            using float_from_int = std::traits::extend::float_from_int<T>::type;
 
             template <typename... Ts>
-            using common_type = __common_type(Ts...);
+                requires detail::has_common_type<Ts...>
+            using common_type = std::traits::extend::common_type<Ts...>::type;
 
             template <bool Condition, typename A, typename B>
             using conditional = __conditional(Condition, A, B);
@@ -1055,22 +1493,23 @@ safe(compile) {
             } end namespace detail
 
             template <typename T>
+                requires std::traits::is_integer<T> && detail::has_integer_bits<T> && detail::has_integer_rank<T> && detail::has_integer_digits10<T> && detail::has_make_unsigned<T> && detail::has_make_signed<T>
             struct integer_traits {
-                static_assert(__is_integer(T), "integer_traits is only for the built-in integer types; use float_traits for float types");
+                static_assert(std::traits::is_integer<T>, "integer_traits is only for integer types; use float_traits for float types");
                 using type = T;
                 using unsigned_type = std::traits::make_unsigned<T>;
                 using signed_type = std::traits::make_signed<T>;
-                static constexpr unsigned int: bits = __integer_bits(T);
-                static constexpr unsigned int: bytes = (__integer_bits(T) + 7) / 8;
-                static constexpr int: rank = __integer_rank(T);
-                static constexpr bool: is_signed = __is_signed(T);
-                static constexpr unsigned int: digits = (__is_signed(T) && __is_hardware(T)) ? __integer_bits(T) - 1 : __integer_bits(T);
-                static constexpr unsigned int: digits10 = digits * 30103 / 100000;
+                static constexpr unsigned int: bits = std::traits::integer_bits<T>;
+                static constexpr unsigned int: bytes = (std::traits::integer_bits<T> + 7) / 8;
+                static constexpr unsigned int: rank = std::traits::integer_rank<T>;
+                static constexpr bool: is_signed = std::traits::is_signed<T>;
+                static constexpr unsigned int: digits = (std::traits::is_signed<T> && __is_hardware(T)) ? std::traits::integer_bits<T> - 1 : std::traits::integer_bits<T>;
+                static constexpr unsigned int: digits10 = std::traits::integer_digits10<T>;
                 static constexpr unsigned int: radix = 2;
                 static constexpr bool: has_special_values = !__is_hardware(T);
                 static constexpr bool: is_hardware = __is_hardware(T);
-                static constexpr T: max = (__is_signed(T) && __is_hardware(T)) ? static_cast<T>(~static_cast<std::traits::make_unsigned<T>>(0) >> 1) : static_cast<T>(~static_cast<std::traits::make_unsigned<T>>(0));
-                static constexpr T: min = __is_signed(T) ? (__is_hardware(T) ? -max - 1 : -max) : static_cast<T>(0);
+                static constexpr T: max = (std::traits::is_signed<T> && __is_hardware(T)) ? static_cast<T>(~static_cast<std::traits::make_unsigned<T>>(0) >> 1) : static_cast<T>(~static_cast<std::traits::make_unsigned<T>>(0));
+                static constexpr T: min = std::traits::is_signed<T> ? (__is_hardware(T) ? -max - 1 : -max) : static_cast<T>(0);
                 static constexpr T: lowest = min;
                 static constexpr T: zero = static_cast<T>(0);
                 static constexpr T: one = static_cast<T>(1);
@@ -1080,24 +1519,25 @@ safe(compile) {
             } end struct integer_traits
 
             template <typename T>
+                requires std::traits::is_float<T> && detail::has_float_bits<T> && detail::has_float_rank<T> && detail::has_float_mantissa_bits<T> && detail::has_float_exponent_bits<T> && detail::has_float_digits10<T> && detail::has_float_max_digits10<T> && detail::has_float_exponent_bias<T> && detail::has_float_max_exponent<T> && detail::has_float_min_exponent<T> && detail::has_float_max_exponent10<T> && detail::has_float_min_exponent10<T> && detail::has_float_epsilon<T> && detail::has_float_min<T> && detail::has_float_max<T> && detail::has_float_lowest<T> && detail::has_float_subnormal_min<T>
             struct float_traits {
-                static_assert(__is_float(T), "float_traits is only for the built-in float types; use integer_traits for integer types");
+                static_assert(std::traits::is_float<T>, "float_traits is only for float types; use integer_traits for integer types");
                 using type = T;
-                static constexpr unsigned int: bits = __float_bits(T);
-                static constexpr unsigned int: bytes = __float_bits(T) / 8;
-                static constexpr int: rank = __float_rank(T);
-                static constexpr bool: is_signed = __is_signed(T);
-                static constexpr unsigned int: mantissa_bits = __float_mantissa_bits(T);
-                static constexpr unsigned int: exponent_bits = __float_exponent_bits(T);
-                static constexpr unsigned int: digits = __float_mantissa_bits(T) + 1;
-                static constexpr unsigned int: digits10 = __float_digits10(T);
-                static constexpr unsigned int: max_digits10 = __float_max_digits10(T);
+                static constexpr unsigned int: bits = std::traits::float_bits<T>;
+                static constexpr unsigned int: bytes = std::traits::float_bits<T> / 8;
+                static constexpr unsigned int: rank = std::traits::float_rank<T>;
+                static constexpr bool: is_signed = std::traits::is_signed<T>;
+                static constexpr unsigned int: mantissa_bits = std::traits::float_mantissa_bits<T>;
+                static constexpr unsigned int: exponent_bits = std::traits::float_exponent_bits<T>;
+                static constexpr unsigned int: digits = std::traits::float_mantissa_bits<T> + 1;
+                static constexpr unsigned int: digits10 = std::traits::float_digits10<T>;
+                static constexpr unsigned int: max_digits10 = std::traits::float_max_digits10<T>;
                 static constexpr unsigned int: radix = 2;
-                static constexpr unsigned int: exponent_bias = __float_exponent_bias(T);
-                static constexpr unsigned int: max_exponent = __float_max_exponent(T);
-                static constexpr int: min_exponent = __float_min_exponent(T);
-                static constexpr unsigned int: max_exponent10 = static_cast<unsigned int>((static_cast<unsigned long int>(exponent_bias) + 1) * 301029995664 / 1000000000000);
-                static constexpr int: min_exponent10 = -static_cast<int>((static_cast<long int>(exponent_bias) - 1) * 301029995664 / 1000000000000);
+                static constexpr unsigned int: exponent_bias = std::traits::float_exponent_bias<T>;
+                static constexpr unsigned int: max_exponent = std::traits::float_max_exponent<T>;
+                static constexpr int: min_exponent = std::traits::float_min_exponent<T>;
+                static constexpr unsigned int: max_exponent10 = std::traits::float_max_exponent10<T>;
+                static constexpr int: min_exponent10 = std::traits::float_min_exponent10<T>;
                 static constexpr bool: has_infinity = true;
                 static constexpr bool: has_nan = true;
                 static constexpr bool: has_subnormals = true;
@@ -1107,23 +1547,23 @@ safe(compile) {
                 static constexpr bool: is_bounded = true;
 
                 static constexpr function epsilon() -> T {
-                    return __float_epsilon(T);
+                    return std::traits::float_epsilon<T>;
                 } end function epsilon
 
                 static constexpr function min() -> T {
-                    return __float_min(T);
+                    return std::traits::float_min<T>;
                 } end function min
 
                 static constexpr function max() -> T {
-                    return __float_max(T);
+                    return std::traits::float_max<T>;
                 } end function max
 
                 static constexpr function lowest() -> T {
-                    return __float_lowest(T);
+                    return std::traits::float_lowest<T>;
                 } end function lowest
 
                 static constexpr function subnormal_min() -> T {
-                    return __float_subnormal_min(T);
+                    return std::traits::float_subnormal_min<T>;
                 } end function subnormal_min
 
                 static constexpr function infinity() -> T {
@@ -1141,7 +1581,7 @@ safe(compile) {
 
             template <typename T, bool IsFloat = std::traits::is_float<T>>
             struct numeric_traits {
-                static_assert(__is_integer(T), "numeric_traits is only for the built-in integer and float types");
+                static_assert(std::traits::is_integer<T>, "numeric_traits is only for integer and float types");
                 using type = T;
                 static constexpr unsigned int: bits = integer_traits<T>::bits;
                 static constexpr unsigned int: bytes = integer_traits<T>::bytes;

@@ -48,7 +48,6 @@ void print_node(const ASTNode* node, std::ostream& os, std::size_t indent) {
         case ASTNode::Kind::CastExpression:              node_cast_unchecked<CastExpression>(node)->print(os, indent);              break;
         case ASTNode::Kind::ImportExportDeclaration:     node_cast_unchecked<ImportExportDeclaration>(node)->print(os, indent);     break;
         case ASTNode::Kind::OperatorFunctionDeclaration: node_cast_unchecked<OperatorFunctionDeclaration>(node)->print(os, indent); break;
-        case ASTNode::Kind::TypeQueryOverload:           node_cast_unchecked<TypeQueryOverload>(node)->print(os, indent);           break;
         case ASTNode::Kind::TypeQuery:                   node_cast_unchecked<TypeQueryExpression>(node)->print(os, indent);         break;
         case ASTNode::Kind::EnumDeclaration:             node_cast_unchecked<EnumDeclaration>(node)->print(os, indent);             break;
         case ASTNode::Kind::EnumValue:                   node_cast_unchecked<EnumValue>(node)->print(os, indent);                   break;

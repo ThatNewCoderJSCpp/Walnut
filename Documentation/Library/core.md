@@ -312,15 +312,16 @@ Every `bool` trait comes in two parts: the value `std::traits::is_integer<T>` th
 | Trait | Is |
 |---|---|
 | `integer_bits<T>`, `float_bits<T>` | How many bits an integer or float type has |
+| `integer_digits10<T>` | How many decimal digits an integer type always holds, the same as `integer_traits<T>::digits10` |
 | `float_mantissa_bits<T>`, `float_exponent_bits<T>` | How the bits of a float type are split |
-| `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>` | A float type's decimal precision and exponent range, the same as in [float_traits](#integer_traits-float_traits-and-numeric_traits) |
+| `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>`, `float_max_exponent10<T>`, `float_min_exponent10<T>` | A float type's decimal precision and exponent range, the same as in [float_traits](#integer_traits-float_traits-and-numeric_traits) |
 | `float_epsilon<T>`, `float_min<T>`, `float_max<T>`, `float_lowest<T>`, `float_subnormal_min<T>` | Not `int`s but values of the float type `T` itself: the same as `float_traits<T>::epsilon()` and the others, worked out while compiling |
-| `integer_rank<T>`, `float_rank<T>` | The width step of an integer or float type, where `int` and `float` are `0`, each wider type adds one and each narrower one takes one away |
+| `integer_rank<T>`, `float_rank<T>` | The width step of an integer or float type, as an `unsigned int`. The narrowest type is `0` (`short short int`, `short short float`) and each wider one adds one, so `int` and `float` are both `2` and `long int` is `3` |
 | `array_extent<T>` | The number of elements of a fixed-size array type |
 | `enum_min<E>`, `enum_max<E>` | The smallest and largest value of an enum's enumerators, in the enum's underlying type |
 | `enum_bits<E>` | Each enumerator's value used as a bit position and put together, so `enum P { A, B, D = 3 }` gives `0b1011`, which is `11`. It's an `unsigned long long integer` (2048 bits), so every enumerator has to be below 2048 |
 
-See [Traits](../../documentation.md#traits) for details, and [Trait overloads](../../documentation.md#trait-overloads) for another way a class of your own can change the answers.
+See [Traits](../../documentation.md#traits) for details, and [Extending traits for your types](../../documentation.md#extending-traits-for-your-types) for an overview of changing the answers for a type of your own.
 
 ### Checking what a type can do
 
@@ -398,6 +399,53 @@ function main() -> int {
 
 Here `whole`, `number` and `ok` are all `true`: `is_number` is built from `is_integer`, so it follows. A partial specialization works the same way, as in `template <typename T> struct is_integer<Wrapper<T>> inherits std::true_type { }`. The [math](math.md) library uses this to make `is_float` true for `BigFloat`.
 
+The number traits and type operations extend the same way, with a struct in `std::traits::extend` of the same name. A number trait's struct has a `value`, and a type operation's struct has a `type`:
+
+```walnut
+class Half {
+public:
+    unsigned short int: raw = 0;
+} end class Half
+
+namespace std {
+    namespace traits {
+        namespace extend {
+            template <>
+            struct is_float<Half> inherits std::true_type {
+            } end struct is_float
+
+            template <>
+            struct float_bits<Half> {
+                static constexpr unsigned int: value = 16;
+            } end struct float_bits
+
+            template <>
+            struct make_unsigned<Half> {
+                using type = unsigned short int;
+            } end struct make_unsigned
+
+            template <>
+            struct common_type<Half, int> {
+                using type = Half;
+            } end struct common_type
+        } end namespace extend
+    } end namespace traits
+} end namespace std
+
+function main() -> int {
+    static_assert(std::traits::float_bits<Half> == 16, "16 bits");
+    static_assert(std::traits::is_same<std::traits::make_unsigned<Half>, unsigned short int>, "its unsigned type");
+    static_assert(std::traits::is_same<std::traits::common_type<Half, int>, Half>, "Half and int meet at Half");
+    return 0;
+} end function main
+```
+
+- The number traits with a struct are `integer_rank`, `float_rank`, `integer_bits`, `integer_digits10`, `float_bits`, `float_mantissa_bits`, `float_exponent_bits`, `float_digits10`, `float_max_digits10`, `float_exponent_bias`, `float_max_exponent`, `float_min_exponent`, `float_max_exponent10`, `float_min_exponent10`, `array_extent`, and `float_epsilon`, `float_min`, `float_max`, `float_lowest` and `float_subnormal_min`, whose `value` is a `T`.
+- The type operations with a struct are `make_signed`, `make_unsigned`, `promote`, `demote`, `int_from_float`, `float_from_int`, `element_type`, `underlying_type`, `return_type` and `common_type`. `common_type` takes every type, so you specialize it for the exact list, such as `common_type<Half, int>`.
+- Each struct starts out with the built-in answer. A type with no answer gets an empty struct, so the trait is a constraint error for it and `requires { std::traits::float_bits<T>; }` is `false`.
+- `integer_traits<T>` and `float_traits<T>` are built from these, so a type works with them once it has every one they use: `is_integer`, `integer_bits`, `integer_rank`, `integer_digits10`, `make_signed` and `make_unsigned` for `integer_traits`, and `is_float` and every float number trait above for `float_traits`. Leaving one out is a constraint error that names it, such as `has_float_rank<Half> is not satisfied`.
+- `is_hardware`, `is_builtin_integer`, `is_builtin_float` and the others that describe the compiler's own types can't be extended, and neither can the ones that try the code (`has_operator`, `is_callable`, `can_for_each`), since those follow what your type really does.
+
 ### integer_traits, float_traits and numeric_traits
 
 `std::traits::integer_traits<T>` and `std::traits::float_traits<T>` describe a built-in integer or float type, like C++'s `std::numeric_limits` but split in two, so each only has what makes sense for its kind. Using the wrong one is an error.
@@ -449,7 +497,11 @@ Here `biggest` is `4294967295`, `smallest` is `-18446744073709551615`, `bits` is
 | `infinity()`, `nan()` | Infinity and NaN |
 | `round_error()` | `0.5` |
 
-**Where the numbers come from.** Walnut's own floats are Fizmo's multiprecision floats, so for them `float_traits` gives what Fizmo's own `fizmo_float_traits` says: `digits10` is the whole decimal digits in `digits` binary digits (counting the hidden bit), `max_exponent` is the exponent bias and `min_exponent` is `1 - exponent_bias`, all in powers of 2 of a value written as `1.xxx`, and the values come from Fizmo's functions. The hardware floats are C++'s own `float` and `double`, so for them every member is what C++'s `std::numeric_limits` gives: `float_traits<std::hardware_float>::digits10` is `6`, `max_exponent` is `128` and `min_exponent` is `-125`. `max_exponent10` and `min_exponent10` are the largest and smallest powers of 10 that stay finite and normal for both kinds.
+The type operations that can fail (`make_signed`, `make_unsigned`, `promote`, `demote`, `int_from_float`, `float_from_int`, `element_type`, `underlying_type`, `return_type`, `common_type`, `add_ref` and `add_rvalue_ref`) have a `requires` the same way, so using one on a type it doesn't work for is a constraint error that names it, such as `has_make_unsigned<std::hardware_double> is not satisfied`.
+
+Each of these layout constants has a `requires`: it only exists for a type that has an answer (a built-in integer or float, or a type given one in [`std::traits::extend`](#extending-a-trait)), so `std::traits::float_bits<int>` is a constraint error at the place you wrote it, and `requires { std::traits::float_bits<T>; }` is simply `false` for such a `T`.
+
+**Where the numbers come from.** Walnut's own floats are Fizmo's multiprecision floats, so for them `float_traits` gives what Fizmo's own `fizmo_float_traits` says: `digits10` is the whole decimal digits in `digits` binary digits (counting the hidden bit), `max_exponent` is the exponent bias and `min_exponent` is `1 - exponent_bias`, all in powers of 2 of a value written as `1.xxx`, and the values come from Fizmo's functions. The hardware floats are C++'s own `float` and `double`, so for them every member is what C++'s `std::numeric_limits` gives: `float_traits<std::hardware_float>::digits10` is `6`, `max_exponent` is `128` and `min_exponent` is `-125`. `max_exponent10` and `min_exponent10` are the largest and smallest powers of 10 that stay finite and normal for both kinds; they come from Fizmo's `fizmo_float_traits::max_exp10` and `min_exp10`, or from `std::numeric_limits` for the hardware floats. `integer_traits<T>::digits10` likewise comes from Fizmo's `max_digits_base10()` (minus one), or `std::numeric_limits` for the hardware integers.
 
 **`numeric_traits<T>`** works for both kinds, like C++'s `std::numeric_limits`, which is handy in a template that takes either an integer or a float. It has the same names for both: the sizes (`bits`, `bytes`, `digits`, `digits10`, `max_digits10`, `radix`, the exponent ranges), the `bool`s (`is_signed`, `is_integer`, `is_exact`, `is_bounded`, `has_infinity`, `has_nan`, `has_subnormals`, `has_special_values`), and the values as functions: `max()`, `min()`, `lowest()`, `epsilon()`, `round_error()`, `subnormal_min()`, `infinity()` and `nan()`.
 
@@ -502,7 +554,7 @@ function main() -> int {
 | `discard_volatile<T>`, `discard_cv<T>` | `T` without `volatile`, or without `const` and `volatile` |
 | `discard_ref<T>`, `discard_pointer<T>`, `decay<T>` | `T` without a reference, without a pointer, or as it would be passed by value (arrays become pointers) |
 | `add_const<T>`, `add_volatile<T>`, `add_ref<T>`, `add_rvalue_ref<T>`, `add_pointer<T>` | `T` with that added |
-| `make_signed<T>`, `make_unsigned<T>` | The signed or unsigned number type of the same width |
+| `make_signed<T>`, `make_unsigned<T>` | The signed or unsigned number type of the same width. Only for types that have one: C++'s own `float` and `double` (the hardware floats) have no unsigned version, so `make_unsigned` of them is a constraint error, and `requires { typename std::traits::make_unsigned<T>; }` is `false` for them |
 | `promote<T>`, `demote<T>` | The next wider or narrower type of the same kind |
 | `int_from_float<T>`, `float_from_int<T>` | The integer or float type of the same width |
 | `element_type<T>` | The element type of an array, or `char` for strings |
@@ -1085,26 +1137,29 @@ Has a `type` only when `Condition` is true.
 | `is_builtin_integer` (constant) | `= __is_integer(T)` | `constexpr bool` | Whether `T` is one of Walnut's integer types |
 | `is_builtin_float` (constant) | `= __is_float(T)` | `constexpr bool` | Whether `T` is one of Walnut's float types |
 | `is_builtin_number` (constant) | `= __is_integer(T) \|\| __is_float(T)` | `constexpr bool` | Whether `T` is one of Walnut's number types |
-| `integer_rank` (constant) | `= __integer_rank(T)` | `constexpr int` | The width step of an integer type: `int` is 0, each wider type adds one |
-| `float_rank` (constant) | `= __float_rank(T)` | `constexpr int` | The width step of a float type: `float` is 0 |
-| `integer_bits` (constant) | `= __integer_bits(T)` | `constexpr unsigned int` | How many bits an integer type has |
-| `float_bits` (constant) | `= __float_bits(T)` | `constexpr unsigned int` | How many bits a float type has |
-| `float_mantissa_bits` (constant) | `= __float_mantissa_bits(T)` | `constexpr unsigned int` | The stored mantissa bits |
-| `float_exponent_bits` (constant) | `= __float_exponent_bits(T)` | `constexpr unsigned int` | The exponent bits |
-| `float_digits10` (constant) | `= __float_digits10(T)` | `constexpr unsigned int` | Decimal digits that always survive a round trip |
-| `float_max_digits10` (constant) | `= __float_max_digits10(T)` | `constexpr unsigned int` | Decimal digits needed to write any value exactly |
-| `float_exponent_bias` (constant) | `= __float_exponent_bias(T)` | `constexpr unsigned int` | The exponent bias |
-| `float_max_exponent` (constant) | `= __float_max_exponent(T)` | `constexpr unsigned int` | The largest binary exponent |
-| `float_min_exponent` (constant) | `= __float_min_exponent(T)` | `constexpr int` | The smallest normal binary exponent |
-| `float_epsilon` (constant) | `= __float_epsilon(T)` | `constexpr T` | The gap between 1 and the next float |
-| `float_min` (constant) | `= __float_min(T)` | `constexpr T` | The smallest positive normal value |
-| `float_max` (constant) | `= __float_max(T)` | `constexpr T` | The largest finite value |
-| `float_lowest` (constant) | `= __float_lowest(T)` | `constexpr T` | The most negative finite value |
-| `float_subnormal_min` (constant) | `= __float_subnormal_min(T)` | `constexpr T` | The smallest positive subnormal value |
+| `integer_rank` (constant) |  | `constexpr unsigned int` | The width step of an integer type: `short short int` is 0, `int` is 2, each wider type adds one |
+| `float_rank` (constant) |  | `constexpr unsigned int` | The width step of a float type: `short short float` is 0, `float` is 2, each wider type adds one |
+| `integer_bits` (constant) |  | `constexpr unsigned int` | How many bits an integer type has |
+| `integer_digits10` (constant) |  | `constexpr unsigned int` | Decimal digits an integer type always holds |
+| `float_bits` (constant) |  | `constexpr unsigned int` | How many bits a float type has |
+| `float_mantissa_bits` (constant) |  | `constexpr unsigned int` | The stored mantissa bits |
+| `float_exponent_bits` (constant) |  | `constexpr unsigned int` | The exponent bits |
+| `float_digits10` (constant) |  | `constexpr unsigned int` | Decimal digits that always survive a round trip |
+| `float_max_digits10` (constant) |  | `constexpr unsigned int` | Decimal digits needed to write any value exactly |
+| `float_exponent_bias` (constant) |  | `constexpr unsigned int` | The exponent bias |
+| `float_max_exponent` (constant) |  | `constexpr unsigned int` | The largest binary exponent |
+| `float_min_exponent` (constant) |  | `constexpr int` | The smallest normal binary exponent |
+| `float_max_exponent10` (constant) |  | `constexpr unsigned int` | The largest power of 10 that stays finite |
+| `float_min_exponent10` (constant) |  | `constexpr int` | The smallest power of 10 that stays normal |
+| `float_epsilon` (constant) |  | `constexpr T` | The gap between 1 and the next float |
+| `float_min` (constant) |  | `constexpr T` | The smallest positive normal value |
+| `float_max` (constant) |  | `constexpr T` | The largest finite value |
+| `float_lowest` (constant) |  | `constexpr T` | The most negative finite value |
+| `float_subnormal_min` (constant) |  | `constexpr T` | The smallest positive subnormal value |
 | `is_hardware` (constant) | `= __is_hardware(T)` | `constexpr bool` | Whether `T` is a hardware number type |
 | `is_hardware_int` (constant) | `= __is_hardware(T) && __is_integer(T)` | `constexpr bool` | Whether `T` is a hardware integer |
 | `is_hardware_float` (constant) | `= __is_hardware(T) && __is_float(T)` | `constexpr bool` | Whether `T` is a hardware float |
-| `array_extent` (constant) | `= __array_extent(T)` | `constexpr unsigned int` | How many elements an array type has |
+| `array_extent` (constant) |  | `constexpr unsigned int` | How many elements an array type has |
 | `enum_min` (constant) | `= __enum_min(T)` | `constexpr __underlying_type(T)` | The smallest enumerator value |
 | `enum_max` (constant) | `= __enum_max(T)` | `constexpr __underlying_type(T)` | The largest enumerator value |
 | `enum_bits` (constant) | `= __enum_bits(T)` | `constexpr unsigned long long integer` | A mask with a bit for each enumerator |
@@ -1118,16 +1173,16 @@ Has a `type` only when `Condition` is true.
 | `add_ref<T>` (type) | | `__add_ref(T)` | `T&` |
 | `add_rvalue_ref<T>` (type) | | `__add_rvalue_ref(T)` | `T&&` |
 | `add_pointer<T>` (type) | | `__add_pointer(T)` | `T*` |
-| `make_signed<T>` (type) | | `__make_signed(T)` | The signed integer type of the same width |
-| `make_unsigned<T>` (type) | | `__make_unsigned(T)` | The unsigned integer type of the same width |
-| `element_type<T>` (type) | | `__element_type(T)` | The element type of an array, pointer or container |
-| `underlying_type<T>` (type) | | `__underlying_type(T)` | The integer type an enum is stored as |
-| `return_type<T>` (type) | | `__return_type(T)` | The type a function type returns |
-| `promote<T>` (type) | | `__promote(T)` | The next wider type of the same kind |
-| `demote<T>` (type) | | `__demote(T)` | The next narrower type of the same kind |
-| `int_from_float<T>` (type) | | `__int_from_float(T)` | The integer type as wide as a float type |
-| `float_from_int<T>` (type) | | `__float_from_int(T)` | The float type as wide as an integer type |
-| `common_type<Ts>` (type) | | `__common_type(Ts...)` | The type both `A` and `B` convert to |
+| `make_signed<T>` (type) | | `std::traits::extend::make_signed<T>::type` | The signed integer type of the same width |
+| `make_unsigned<T>` (type) | | `std::traits::extend::make_unsigned<T>::type` | The unsigned integer type of the same width |
+| `element_type<T>` (type) | | `std::traits::extend::element_type<T>::type` | The element type of an array, pointer or container |
+| `underlying_type<T>` (type) | | `std::traits::extend::underlying_type<T>::type` | The integer type an enum is stored as |
+| `return_type<T>` (type) | | `std::traits::extend::return_type<T>::type` | The type a function type returns |
+| `promote<T>` (type) | | `std::traits::extend::promote<T>::type` | The next wider type of the same kind |
+| `demote<T>` (type) | | `std::traits::extend::demote<T>::type` | The next narrower type of the same kind |
+| `int_from_float<T>` (type) | | `std::traits::extend::int_from_float<T>::type` | The integer type as wide as a float type |
+| `float_from_int<T>` (type) | | `std::traits::extend::float_from_int<T>::type` | The float type as wide as an integer type |
+| `common_type<Ts>` (type) | | `std::traits::extend::common_type<Ts...>::type` | The type both `A` and `B` convert to |
 | `conditional<Condition, A, B>` (type) | | `__conditional(Condition, A, B)` | `A` when the condition is true, otherwise `B` |
 
 ### `std::traits::op`: 40 types
@@ -1188,7 +1243,7 @@ Facts about an integer type, like C++'s `numeric_limits`
 | `signed_type` (type) | | `std::traits::make_signed<T>` | The signed type of the same width |
 | `bits` (field) | | `static constexpr unsigned int` | How many bits |
 | `bytes` (field) | | `static constexpr unsigned int` | How many bytes |
-| `rank` (field) | | `static constexpr int` | The same as `integer_rank` |
+| `rank` (field) | | `static constexpr unsigned int` | The same as `integer_rank` |
 | `is_signed` (field) | | `static constexpr bool` | Whether it can be negative |
 | `digits` (field) | | `static constexpr unsigned int` | Value bits, not counting the sign |
 | `digits10` (field) | | `static constexpr unsigned int` | Decimal digits it can always hold |
@@ -1213,7 +1268,7 @@ Facts about a float type.
 | `type` (type) | | `T` | The type |
 | `bits` (field) | | `static constexpr unsigned int` | How many bits |
 | `bytes` (field) | | `static constexpr unsigned int` | How many bytes |
-| `rank` (field) | | `static constexpr int` | The same as `float_rank` |
+| `rank` (field) | | `static constexpr unsigned int` | The same as `float_rank` |
 | `is_signed` (field) | | `static constexpr bool` | Whether it can be negative |
 | `mantissa_bits` (field) | | `static constexpr unsigned int` | The stored mantissa bits |
 | `exponent_bits` (field) | | `static constexpr unsigned int` | The exponent bits |

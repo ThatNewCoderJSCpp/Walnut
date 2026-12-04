@@ -274,8 +274,8 @@ is_builtin_number	Whether `T` is one of Walnut's number types
 is_hardware	Whether `T` is a hardware number type
 is_hardware_int	Whether `T` is a hardware integer
 is_hardware_float	Whether `T` is a hardware float
-integer_rank	The width step of an integer type: `int` is 0, each wider type adds one
-float_rank	The width step of a float type: `float` is 0
+integer_rank	The width step of an integer type: `short short int` is 0, `int` is 2, each wider type adds one
+float_rank	The width step of a float type: `short short float` is 0, `float` is 2, each wider type adds one
 integer_bits	How many bits an integer type has
 float_bits	How many bits a float type has
 float_mantissa_bits	The stored mantissa bits
@@ -285,6 +285,35 @@ float_max_digits10	Decimal digits needed to write any value exactly
 float_exponent_bias	The exponent bias
 float_max_exponent	The largest binary exponent
 float_min_exponent	The smallest normal binary exponent
+float_max_exponent10	The largest power of 10 that stays finite
+float_min_exponent10	The smallest power of 10 that stays normal
+integer_digits10	Decimal digits an integer type always holds
+has_integer_rank	Whether the compiler can give `integer_rank` for `T`
+has_float_rank	Whether the compiler can give `float_rank` for `T`
+has_integer_bits	Whether the compiler can give `integer_bits` for `T`
+has_integer_digits10	Whether the compiler can give `integer_digits10` for `T`
+has_float_bits	Whether the compiler can give `float_bits` for `T`
+has_float_mantissa_bits	Whether the compiler can give `float_mantissa_bits` for `T`
+has_float_exponent_bits	Whether the compiler can give `float_exponent_bits` for `T`
+has_float_digits10	Whether the compiler can give `float_digits10` for `T`
+has_float_max_digits10	Whether the compiler can give `float_max_digits10` for `T`
+has_float_exponent_bias	Whether the compiler can give `float_exponent_bias` for `T`
+has_float_max_exponent	Whether the compiler can give `float_max_exponent` for `T`
+has_float_min_exponent	Whether the compiler can give `float_min_exponent` for `T`
+has_float_max_exponent10	Whether the compiler can give `float_max_exponent10` for `T`
+has_float_min_exponent10	Whether the compiler can give `float_min_exponent10` for `T`
+has_add_ref	Whether `add_ref` works for `T`
+has_add_rvalue_ref	Whether `add_rvalue_ref` works for `T`
+has_make_signed	Whether `make_signed` works for `T`
+has_make_unsigned	Whether `make_unsigned` works for `T`
+has_element_type	Whether `element_type` works for `T`
+has_underlying_type	Whether `underlying_type` works for `T`
+has_return_type	Whether `return_type` works for `T`
+has_promote	Whether `promote` works for `T`
+has_demote	Whether `demote` works for `T`
+has_int_from_float	Whether `int_from_float` works for `T`
+has_float_from_int	Whether `float_from_int` works for `T`
+has_common_type	Whether `common_type` works for `Ts...`
 float_epsilon	The gap between 1 and the next float
 float_min	The smallest positive normal value
 float_max	The largest finite value

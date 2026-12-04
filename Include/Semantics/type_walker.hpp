@@ -45,6 +45,7 @@ public:
 
     ~TypeWalker() {
         if (m_inst) m_inst->check_constraints = nullptr;
+        m_types.alias_constraint_hook = nullptr;
         m_types.closure_hook = nullptr;
         m_types.expr_walk_hook = m_saved_walk_hook;
         m_types.type_error_hook = m_saved_error_hook;
@@ -480,6 +481,9 @@ private:
     ConstValue variable_template_value(nodes::TemplateInstantiation* t);
 
     bool requires_satisfied(nodes::RequiresExpression* r);
+    int m_requirement_depth = 0;
+    bool m_requirement_dependent = false;
+    std::set<std::pair<const void*, const void*>> m_reported_alias_uses;
 
     bool constraint_holds(nodes::ASTNode* e, std::string& failed);
     using ConstraintNames = std::unordered_map<std::string, std::string>;
@@ -534,7 +538,6 @@ private:
     void ensure_conversions(Type* t);
 
     void check_operator_signature(nodes::OperatorFunctionDeclaration* od, Symbol* sym);
-    void check_type_query_overload(nodes::TypeQueryOverload* q);
 
     Type* resolve_member_operator(Type* recv, nodes::OverloadableOperator wanted, const std::vector<Type*>& extra, Symbol** chosen = nullptr);
 

@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <map>
+#include <optional>
+#include <cstdint>
 #include <limits>
 #include <string>
 
@@ -112,6 +114,8 @@ struct FloatFacts {
     std::int64_t exponent_bias = 0;
     std::int64_t max_exponent = 0;
     std::int64_t min_exponent = 0;
+    std::int64_t max_exponent10 = 0;
+    std::int64_t min_exponent10 = 0;
 };
 
 template <typename I>
@@ -129,6 +133,8 @@ FloatFacts fizmo_float_facts_for() {
     f.exponent_bias = fizmo_int_value(Traits::exp_bias);
     f.max_exponent = fizmo_int_value(Traits::max_exp);
     f.min_exponent = fizmo_int_value(Traits::min_exp);
+    f.max_exponent10 = static_cast<std::int64_t>(Traits::max_exp10);
+    f.min_exponent10 = static_cast<std::int64_t>(Traits::min_exp10);
     return f;
 }
 
@@ -143,6 +149,8 @@ FloatFacts hardware_float_facts_for() {
     f.max_exponent = L::max_exponent;
     f.min_exponent = L::min_exponent;
     f.exponent_bias = L::max_exponent - 1;
+    f.max_exponent10 = L::max_exponent10;
+    f.min_exponent10 = L::min_exponent10;
     return f;
 }
 
@@ -167,6 +175,43 @@ const FloatFacts* walnut_float_facts(std::int64_t bits) {
         case 1024: return &f1024;
         case 2048: return &f2048;
         default: return nullptr;
+    }
+}
+
+template <std::size_t Bits>
+std::int64_t fizmo_integer_digits10(bool is_signed) {
+    if (is_signed) return static_cast<std::int64_t>(mp::integer<Bits, mp::sign::is_signed>::max_digits_base10()) - 1;
+    return static_cast<std::int64_t>(mp::integer<Bits, mp::sign::is_unsigned>::max_digits_base10()) - 1;
+}
+
+template <typename I>
+std::int64_t hardware_integer_digits10() {
+    return std::numeric_limits<I>::digits10;
+}
+
+std::optional<std::int64_t> integer_digits10_of(BuiltinType* b) {
+    const std::int64_t bits = static_cast<std::int64_t>(bit_width_of_rank(b->width()));
+    const bool is_signed = !b->is_unsigned();
+    if (b->is_hardware()) {
+        switch (bits) {
+            case 8:  return is_signed ? hardware_integer_digits10<std::int8_t>()  : hardware_integer_digits10<std::uint8_t>();
+            case 16: return is_signed ? hardware_integer_digits10<std::int16_t>() : hardware_integer_digits10<std::uint16_t>();
+            case 32: return is_signed ? hardware_integer_digits10<std::int32_t>() : hardware_integer_digits10<std::uint32_t>();
+            case 64: return is_signed ? hardware_integer_digits10<std::int64_t>() : hardware_integer_digits10<std::uint64_t>();
+            default: break;
+        }
+    }
+    switch (bits) {
+        case 8:    return fizmo_integer_digits10<8>(is_signed);
+        case 16:   return fizmo_integer_digits10<16>(is_signed);
+        case 32:   return fizmo_integer_digits10<32>(is_signed);
+        case 64:   return fizmo_integer_digits10<64>(is_signed);
+        case 128:  return fizmo_integer_digits10<128>(is_signed);
+        case 256:  return fizmo_integer_digits10<256>(is_signed);
+        case 512:  return fizmo_integer_digits10<512>(is_signed);
+        case 1024: return fizmo_integer_digits10<1024>(is_signed);
+        case 2048: return fizmo_integer_digits10<2048>(is_signed);
+        default:   return std::nullopt;
     }
 }
 
@@ -208,7 +253,6 @@ constexpr int kMinIntWidth   = -2;
 constexpr int kMaxIntWidth   = 6;
 constexpr int kMinFloatWidth = 0;
 constexpr int kMaxFloatWidth = 6;
-constexpr int kFloatRankBase = 2;
 
 bool is_numeric(BuiltinType* b) {
     return b && (b->base() == BK::Int || b->base() == BK::Float);
@@ -221,13 +265,6 @@ nodes::EnumDeclaration* enum_decl_of(Type* v) {
     return static_cast<nodes::EnumDeclaration*>(e->decl);
 }
 
-TypeQueryOverloadResult overload_of(TypeContext& ctx, Type* t, std::string_view name, const std::vector<Type*>& others) {
-    Type* v = ctx.strip_cv(unref(t));
-    if (!v || !v->is_record() || !ctx.type_query_overload_hook) return {};
-    if (parser_types::type_query_overload_policy(name) == parser_types::OverloadPolicy::Never) return {};
-    return ctx.type_query_overload_hook(static_cast<RecordType*>(v), name, others);
-}
-
 void load_conversions(TypeContext& ctx, Type* t) {
     Type* v = ctx.strip_cv(unref(t));
     if (v && v->is_record() && ctx.conversions_hook) ctx.conversions_hook(v);
@@ -237,14 +274,6 @@ Type* common_of(TypeContext& ctx, Type* a, Type* b, std::string& error) {
     a = decayed(ctx, a);
     b = decayed(ctx, b);
     if (a == b) return a;
-
-    TypeQueryOverloadResult custom = overload_of(ctx, a, "common_type", { b });
-    if (!custom.found) custom = overload_of(ctx, b, "common_type", { a });
-
-    if (custom.found) {
-        if (!custom.error.empty()) { error = custom.error; return nullptr; }
-        return decayed(ctx, custom.type);
-    }
 
     load_conversions(ctx, a);
     load_conversions(ctx, b);
@@ -301,15 +330,6 @@ Type* apply_type_op(TypeContext& ctx, Op op, const std::vector<Type*>& args, std
 
     Type* t = args.empty() ? nullptr : args.front();
     const std::string name(parser_types::type_op_name(op));
-
-    if (op != Op::CommonType && args.size() == 1) {
-        TypeQueryOverloadResult custom = overload_of(ctx, t, name, {});
-
-        if (custom.found) {
-            if (!custom.error.empty()) { error = custom.error; return nullptr; }
-            return custom.type;
-        }
-    }
 
     switch (op) {
         case Op::Typeof:
@@ -579,16 +599,6 @@ std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const
         return r;
     }
 
-    if (args.size() == 1) {
-        TypeQueryOverloadResult custom = overload_of(ctx, args.front(), parser_types::type_trait_name(trait), {});
-        if (!custom.found && trait == Trait::IsFloating) custom = overload_of(ctx, args.front(), "is_floating", {});
-
-        if (custom.found) {
-            if (!custom.error.empty()) error = custom.error;
-            return custom.value;
-        }
-    }
-
     Type* raw = args.empty() ? nullptr : args.front();
     Type* t = unref(raw);
     Type* v = ctx.strip_cv(t);
@@ -635,11 +645,11 @@ std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const
 
         case Trait::IntegerRank:
             if (!b || b->base() != BK::Int) { error = "integer_rank needs an integer type, not '" + text(v) + "'"; return std::nullopt; }
-            return b->width();
+            return b->width() - kMinIntWidth;
 
         case Trait::FloatRank:
             if (!b || b->base() != BK::Float) { error = "float_rank needs a float type, not '" + text(v) + "'"; return std::nullopt; }
-            return b->width() - kFloatRankBase;
+            return b->width() - kMinFloatWidth;
 
         case Trait::IsText:        return b && b->base() == BK::Text ? 1 : 0;
         case Trait::IsStringView:  return b && b->base() == BK::StringView ? 1 : 0;
@@ -685,10 +695,19 @@ std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const
             if (!b || b->base() != BK::Int) { error = "integer_bits needs an integer type, not '" + text(v) + "'"; return std::nullopt; }
             return int_bits_of(b);
 
+        case Trait::IntegerDigits10: {
+            if (!b || b->base() != BK::Int) { error = "integer_digits10 needs an integer type, not '" + text(v) + "'"; return std::nullopt; }
+            const std::optional<std::int64_t> d = integer_digits10_of(b);
+            if (!d) { error = "integer_digits10 doesn't know the layout of '" + text(v) + "'"; return std::nullopt; }
+            return *d;
+        }
+
         case Trait::FloatDigits10:
         case Trait::FloatMaxDigits10:
         case Trait::FloatExponentBias:
         case Trait::FloatMaxExponent:
+        case Trait::FloatMaxExponent10:
+        case Trait::FloatMinExponent10:
         case Trait::FloatMinExponent: {
             if (!b || b->base() != BK::Float) { error = std::string(parser_types::type_trait_name(trait)) + " needs a float type, not '" + text(v) + "'"; return std::nullopt; }
             const FloatFacts* f = float_facts(b);
@@ -697,6 +716,8 @@ std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const
             if (trait == Trait::FloatMaxDigits10) return f->max_digits10;
             if (trait == Trait::FloatExponentBias) return f->exponent_bias;
             if (trait == Trait::FloatMaxExponent) return f->max_exponent;
+            if (trait == Trait::FloatMaxExponent10) return f->max_exponent10;
+            if (trait == Trait::FloatMinExponent10) return f->min_exponent10;
             return f->min_exponent;
         }
 

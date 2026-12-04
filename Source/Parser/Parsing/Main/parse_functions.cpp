@@ -906,63 +906,14 @@ nodes::ASTNode* Parser::parse_operator_function_body(
 }
 
 nodes::ASTNode* Parser::parse_type_query_overload(const parser_types::TypeQueryInfo& info, std::size_t line_number) {
-    using K = tokenizing::Token::Kind;
     const std::string name(info.name);
     const tokenizing::Token name_token = current_token();
-    advance();
-    expect(K::RightParen, "Expected ')' after '" + name + "'");
-
-    if (info.overload == parser_types::OverloadPolicy::Never) {
-        throw ParserError::invalid_expression(reporter, name_token, "'" + name + "' cannot be overloaded; its answer depends only on how the type is written");
-    }
-
-    auto* node = make<nodes::TypeQueryOverload>(info.name, static_cast<std::uint32_t>(line_number));
-    node->is_trait = info.is_trait;
-    node->op       = info.op;
-    node->trait    = info.trait;
-
-    expect(K::FunctionKeyword, "Expected 'function' after 'operator(" + name + ")'");
-    expect(K::LeftParen, "Expected '(' to start the parameter types of 'operator(" + name + ")'");
-
-    if (!match(K::RightParen)) {
-        do {
-            node->m_params.push_back(parse_type_info());
-        } while (match(K::Comma));
-
-        expect(K::RightParen, "Expected ')' to end the parameter types of 'operator(" + name + ")'");
-    }
-
-    expect(K::SingleRightArrow, "'operator(" + name + ")' needs a result type: '-> <type>'");
-    node->m_return_type = parse_type_info();
-
-    if (!info.is_trait) {
-        if (current_token().is(K::LeftCurly)) {
-            throw ParserError::invalid_expression(reporter, current_token(), "'operator(" + name + ")' has no body; the type after '->' is the result");
-        }
-
-        if (!concrete_match(K::Semicolon) && !concrete_match(K::DoubleSemicolon)) {
-            throw ParserError::missing_token(reporter, current_token(), K::Semicolon, "'operator(" + name + ")' must end with a semicolon");
-        }
-
-        consume_semicolons();
-        return node;
-    }
-
-    if (!current_token().is(K::LeftCurly)) {
-        throw ParserError::invalid_expression(reporter, current_token(), "'operator(" + name + ")' needs a body: '{ return <constant>; }'");
-    }
-
-    const tokenizing::Token body_token = current_token();
-    nodes::ASTNode* body = parse_block();
-    auto* block = body && body->kind == nodes::ASTNode::Kind::BlockStatement ? static_cast<nodes::BlockStatement*>(body) : nullptr;
-
-    if (!block || block->statements.size() != 1 || !block->statements[0] || block->statements[0]->kind != nodes::ASTNode::Kind::ReturnStatement
-        || !static_cast<nodes::ReturnStatement*>(block->statements[0])->get_value()) {
-        throw ParserError::invalid_expression(reporter, body_token, "the body of 'operator(" + name + ")' must be a single 'return <constant>;'");
-    }
-
-    node->m_value = static_cast<nodes::ReturnStatement*>(block->statements[0])->get_value();
-    return node;
+    (void)line_number;
+    std::string how;
+    if (!info.is_trait) how = "{ using type = ...; }";
+    else if (info.gives_int) how = "{ static constexpr unsigned int: value = ...; }";
+    else how = "inherits std::true_type { }";
+    throw ParserError::invalid_expression(reporter, name_token, "a class can't overload '" + name + "'; to change it for a type, specialize its struct in std::traits::extend instead, as in 'template <> struct std::traits::extend::" + name + "<YourType> " + how + "'");
 }
 
 bool Parser::template_value_ahead() {

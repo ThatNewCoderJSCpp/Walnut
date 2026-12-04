@@ -1,5 +1,6 @@
 #include "Semantics/const_evaluator.hpp"
 #include "Semantics/type_ops.hpp"
+#include "Parser/Nodes/requires_expression_node.hpp"
 #include "Lexer/escapes.hpp"
 #include "Lexer/numeric_literal.hpp"
 
@@ -543,6 +544,12 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
             if (!concept_value) return {};
             const int r = concept_value(static_cast<nodes::TemplateInstantiation*>(e));
             return r < 0 ? ConstValue{} : make_bool(r == 1);
+        }
+        case K::RequiresExpression: {
+            auto* r = static_cast<nodes::RequiresExpression*>(e);
+            int v = r->constant_result;
+            if (v < 0 && requires_value) v = requires_value(r);
+            return v < 0 ? ConstValue{} : make_bool(v == 1);
         }
         case K::Identifier:          return eval_symbol(static_cast<nodes::Identifier*>(e)->resolved);
         case K::QualifiedIdentifier: return eval_symbol(static_cast<nodes::QualifiedIdentifier*>(e)->resolved);

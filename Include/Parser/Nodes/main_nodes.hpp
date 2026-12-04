@@ -83,7 +83,6 @@ struct ASTNode {
         ImportExportDeclaration,
         ModuleDeclaration,
         OperatorFunctionDeclaration,
-        TypeQueryOverload,
         ForEachStatement,
         CoReturnStatement,
         InvalidateStatement,

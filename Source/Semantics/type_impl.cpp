@@ -463,6 +463,12 @@ Type* TypeContext::alias_template_target(Symbol* alias, const parser_types::Type
     }
 
     if (ok && next < info.template_args.size() && !(params.size() && params.back()->is_pack())) ok = false;
+    if (ok && alias_constraint_hook && tmpl->has_requires_clause() && env.forwarded.empty()) {
+        bool dependent = false;
+        for (const auto& [param, t] : env.types) if (!t || t->is_dependent()) dependent = true;
+        for (const auto& [param, ts] : env.packs) for (Type* t : ts) if (!t || t->is_dependent()) dependent = true;
+        if (!dependent) ok = alias_constraint_hook(tmpl, env, &info);
+    }
     ++m_no_type_cache;
     Type* out = ok ? canonicalize(*alias->type) : nullptr;
     --m_no_type_cache;

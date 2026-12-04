@@ -683,14 +683,6 @@ void NameResolver::build(nodes::ASTNode* node) {
             break;
         }
 
-        case K::TypeQueryOverload: {
-            auto* q = static_cast<nodes::TypeQueryOverload*>(node);
-            for (parser_types::TypeInfo& p : q->m_params) resolve_type(p, q);
-            resolve_type(q->m_return_type, q);
-            if (q->m_value) walk_expr(q->m_value);
-            break;
-        }
-
         case K::ConstructorDeclaration: {
             auto* ct = static_cast<nodes::ConstructorDeclaration*>(node);
             Scope* saved = m_current;

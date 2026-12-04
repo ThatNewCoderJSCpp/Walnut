@@ -155,7 +155,6 @@ private:
 
     Symbol* call_operator_for(Type* rec, Type* sig);
 
-    TypeQueryOverloadResult type_query_overload(RecordType* rt, std::string_view name, const std::vector<Type*>& others);
 
     std::unordered_set<Type*> m_call_probe;
 

@@ -22,6 +22,7 @@ struct RequiresExpression : ASTNode {
     FunctionParameters*      m_parameters;   
     ArenaVector<Requirement> m_requirements;
     semantics::Scope*        scope = nullptr;   
+    int                      constant_result = -1;
 
     RequiresExpression(FunctionParameters* params, std::uint32_t ln = 0) : ASTNode(Kind::RequiresExpression, ln), m_parameters(params) {}
 

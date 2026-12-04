@@ -558,7 +558,6 @@ void CppEmitter::collect_decl(nodes::ASTNode* n, bool top_level) {
         case K::UsingDeclaration:
         case K::ImportExportDeclaration:
         case K::ModuleDeclaration:
-        case K::TypeQueryOverload:
             break;
 
         default:
@@ -5062,7 +5061,6 @@ void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
             case K::TemplateDeclaration:
             case K::StaticAssertDeclaration:
             case K::UsingDeclaration:
-            case K::TypeQueryOverload:
                 break;
 
             default:

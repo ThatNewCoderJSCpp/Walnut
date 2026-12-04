@@ -406,24 +406,6 @@ struct OperatorFunctionDeclaration : ASTNode {
     ASTNode* clone_into(Arena& a) const override;
 };
 
-struct TypeQueryOverload : ASTNode {
-    std::string_view                    name;
-    bool                                is_trait = false;
-    parser_types::TypeOp                op       = parser_types::TypeOp::Typeof;
-    parser_types::TypeTrait             trait    = parser_types::TypeTrait::IsSame;
-    ArenaVector<parser_types::TypeInfo> m_params;
-    parser_types::TypeInfo              m_return_type;
-    ASTNode*                            m_value  = nullptr;
-
-    TypeQueryOverload(std::string_view n, std::uint32_t ln = 0) : ASTNode(Kind::TypeQueryOverload, ln), name(n) {}
-
-    static bool classof(const ASTNode* n) { return n->kind == Kind::TypeQueryOverload; }
-
-    void print(std::ostream& os, std::size_t indent) const;
-
-    ASTNode* clone_into(Arena& a) const override;
-};
-
 } // namespace nodes
 } // namespace walnut
 

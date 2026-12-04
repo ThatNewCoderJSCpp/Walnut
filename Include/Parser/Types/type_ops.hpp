@@ -35,18 +35,11 @@ enum class TypeOp : std::uint8_t {
     Hardware
 };
 
-enum class OverloadPolicy : std::uint8_t {
-    Never = 0,
-    Allowed,
-    Warns
-};
-
 struct TypeOpInfo {
     std::string_view name;
     TypeOp           op;
     int              min_types;
     int              max_types;
-    OverloadPolicy   overload = OverloadPolicy::Never;
 };
 
 inline constexpr TypeOpInfo kTypeOps[] = {
@@ -60,17 +53,17 @@ inline constexpr TypeOpInfo kTypeOps[] = {
     { "add_ref",          TypeOp::AddRef,          1, 1  },
     { "add_rvalue_ref",   TypeOp::AddRvalueRef,    1, 1  },
     { "add_pointer",      TypeOp::AddPointer,      1, 1  },
-    { "make_signed",      TypeOp::MakeSigned,      1, 1, OverloadPolicy::Allowed },
-    { "make_unsigned",    TypeOp::MakeUnsigned,    1, 1, OverloadPolicy::Allowed },
-    { "element_type",     TypeOp::ElementType,     1, 1, OverloadPolicy::Allowed },
-    { "underlying_type",  TypeOp::UnderlyingType,  1, 1, OverloadPolicy::Allowed },
-    { "return_type",      TypeOp::ReturnType,      1, 1, OverloadPolicy::Allowed },
-    { "common_type",      TypeOp::CommonType,      1, -1, OverloadPolicy::Allowed },
+    { "make_signed",      TypeOp::MakeSigned,      1, 1 },
+    { "make_unsigned",    TypeOp::MakeUnsigned,    1, 1 },
+    { "element_type",     TypeOp::ElementType,     1, 1 },
+    { "underlying_type",  TypeOp::UnderlyingType,  1, 1 },
+    { "return_type",      TypeOp::ReturnType,      1, 1 },
+    { "common_type",      TypeOp::CommonType,      1, -1 },
     { "conditional",      TypeOp::Conditional,     2, 2  },
-    { "promote",          TypeOp::Promote,         1, 1, OverloadPolicy::Allowed },
-    { "demote",           TypeOp::Demote,          1, 1, OverloadPolicy::Allowed },
-    { "int_from_float",   TypeOp::IntFromFloat,    1, 1, OverloadPolicy::Allowed },
-    { "float_from_int",   TypeOp::FloatFromInt,    1, 1, OverloadPolicy::Allowed },
+    { "promote",          TypeOp::Promote,         1, 1 },
+    { "demote",           TypeOp::Demote,          1, 1 },
+    { "int_from_float",   TypeOp::IntFromFloat,    1, 1 },
+    { "float_from_int",   TypeOp::FloatFromInt,    1, 1 },
     { "hardware",         TypeOp::Hardware,        1, 1 },
 };
 
@@ -164,6 +157,9 @@ enum class TypeTrait : std::uint8_t {
     FloatExponentBias,
     FloatMaxExponent,
     FloatMinExponent,
+    IntegerDigits10,
+    FloatMaxExponent10,
+    FloatMinExponent10,
     FloatEpsilon,
     FloatMin,
     FloatMax,
@@ -177,7 +173,6 @@ struct TypeTraitInfo {
     TypeTrait        trait;
     int              arity;
     bool             gives_int = false;
-    OverloadPolicy   overload  = OverloadPolicy::Never;
 };
 
 inline constexpr TypeTraitInfo kTypeTraits[] = {
@@ -187,29 +182,29 @@ inline constexpr TypeTraitInfo kTypeTraits[] = {
     { "is_ref",         TypeTrait::IsRef,         1 },
     { "is_lvalue_ref",  TypeTrait::IsLvalueRef,   1 },
     { "is_rvalue_ref",  TypeTrait::IsRvalueRef,   1 },
-    { "is_pointer",     TypeTrait::IsPointer,     1, false, OverloadPolicy::Warns },
-    { "is_array",       TypeTrait::IsArray,       1, false, OverloadPolicy::Warns },
-    { "is_integer",     TypeTrait::IsInteger,     1, false, OverloadPolicy::Allowed },
-    { "is_float",       TypeTrait::IsFloating,    1, false, OverloadPolicy::Allowed },
-    { "is_floating",    TypeTrait::IsFloating,    1, false, OverloadPolicy::Allowed },
-    { "is_arithmetic",  TypeTrait::IsArithmetic,  1, false, OverloadPolicy::Allowed },
-    { "is_signed",      TypeTrait::IsSigned,      1, false, OverloadPolicy::Allowed },
-    { "is_unsigned",    TypeTrait::IsUnsigned,    1, false, OverloadPolicy::Allowed },
-    { "is_bool",        TypeTrait::IsBool,        1, false, OverloadPolicy::Warns },
-    { "is_char",        TypeTrait::IsChar,        1, false, OverloadPolicy::Warns },
-    { "is_string",      TypeTrait::IsString,      1, false, OverloadPolicy::Allowed },
+    { "is_pointer",     TypeTrait::IsPointer,     1, false },
+    { "is_array",       TypeTrait::IsArray,       1, false },
+    { "is_integer",     TypeTrait::IsInteger,     1, false },
+    { "is_float",       TypeTrait::IsFloating,    1, false },
+    { "is_floating",    TypeTrait::IsFloating,    1, false },
+    { "is_arithmetic",  TypeTrait::IsArithmetic,  1, false },
+    { "is_signed",      TypeTrait::IsSigned,      1, false },
+    { "is_unsigned",    TypeTrait::IsUnsigned,    1, false },
+    { "is_bool",        TypeTrait::IsBool,        1, false },
+    { "is_char",        TypeTrait::IsChar,        1, false },
+    { "is_string",      TypeTrait::IsString,      1, false },
     { "is_enum",        TypeTrait::IsEnum,        1 },
-    { "is_class",       TypeTrait::IsClass,       1, false, OverloadPolicy::Warns },
+    { "is_class",       TypeTrait::IsClass,       1, false },
     { "is_void",        TypeTrait::IsVoid,        1 },
-    { "is_function",    TypeTrait::IsFunction,    1, false, OverloadPolicy::Warns },
+    { "is_function",    TypeTrait::IsFunction,    1, false },
     { "is_dynamic",     TypeTrait::IsDynamic,     1 },
     { "is_convertible", TypeTrait::IsConvertible, 2 },
     { "is_base_of",     TypeTrait::IsBaseOf,      2 },
-    { "integer_rank",   TypeTrait::IntegerRank,   1, true, OverloadPolicy::Allowed },
-    { "float_rank",     TypeTrait::FloatRank,     1, true, OverloadPolicy::Allowed },
-    { "is_text",        TypeTrait::IsText,        1, false, OverloadPolicy::Allowed },
-    { "is_string_view", TypeTrait::IsStringView,  1, false, OverloadPolicy::Allowed },
-    { "is_str",         TypeTrait::IsStr,         1, false, OverloadPolicy::Allowed },
+    { "integer_rank",   TypeTrait::IntegerRank,   1, true },
+    { "float_rank",     TypeTrait::FloatRank,     1, true },
+    { "is_text",        TypeTrait::IsText,        1, false },
+    { "is_string_view", TypeTrait::IsStringView,  1, false },
+    { "is_str",         TypeTrait::IsStr,         1, false },
     { "is_null_pointer", TypeTrait::IsNullPointer, 1 },
     { "is_special",     TypeTrait::IsSpecial,     1 },
     { "is_variant",     TypeTrait::IsVariant,     1 },
@@ -222,15 +217,18 @@ inline constexpr TypeTraitInfo kTypeTraits[] = {
     { "is_polymorphic", TypeTrait::IsPolymorphic, 1 },
     { "is_empty",       TypeTrait::IsEmpty,       1 },
     { "is_native",      TypeTrait::IsNative,      1 },
-    { "integer_bits",   TypeTrait::IntegerBits,   1, true, OverloadPolicy::Allowed },
-    { "float_bits",     TypeTrait::FloatBits,     1, true, OverloadPolicy::Allowed },
-    { "float_mantissa_bits", TypeTrait::FloatMantissaBits, 1, true, OverloadPolicy::Allowed },
-    { "float_exponent_bits", TypeTrait::FloatExponentBits, 1, true, OverloadPolicy::Allowed },
-    { "float_digits10", TypeTrait::FloatDigits10, 1, true, OverloadPolicy::Allowed },
-    { "float_max_digits10", TypeTrait::FloatMaxDigits10, 1, true, OverloadPolicy::Allowed },
-    { "float_exponent_bias", TypeTrait::FloatExponentBias, 1, true, OverloadPolicy::Allowed },
-    { "float_max_exponent", TypeTrait::FloatMaxExponent, 1, true, OverloadPolicy::Allowed },
-    { "float_min_exponent", TypeTrait::FloatMinExponent, 1, true, OverloadPolicy::Allowed },
+    { "integer_bits",   TypeTrait::IntegerBits,   1, true },
+    { "float_bits",     TypeTrait::FloatBits,     1, true },
+    { "float_mantissa_bits", TypeTrait::FloatMantissaBits, 1, true },
+    { "float_exponent_bits", TypeTrait::FloatExponentBits, 1, true },
+    { "float_digits10", TypeTrait::FloatDigits10, 1, true },
+    { "float_max_digits10", TypeTrait::FloatMaxDigits10, 1, true },
+    { "float_exponent_bias", TypeTrait::FloatExponentBias, 1, true },
+    { "float_max_exponent", TypeTrait::FloatMaxExponent, 1, true },
+    { "float_min_exponent", TypeTrait::FloatMinExponent, 1, true },
+    { "integer_digits10", TypeTrait::IntegerDigits10, 1, true },
+    { "float_max_exponent10", TypeTrait::FloatMaxExponent10, 1, true },
+    { "float_min_exponent10", TypeTrait::FloatMinExponent10, 1, true },
     { "array_extent",   TypeTrait::ArrayExtent,   1, true },
     { "is_constructible",           TypeTrait::IsConstructible,          -1 },
     { "is_nothrow_constructible",   TypeTrait::IsNothrowConstructible,   -1 },
@@ -240,7 +238,7 @@ inline constexpr TypeTraitInfo kTypeTraits[] = {
     { "is_constexpr_assignable",    TypeTrait::IsConstexprAssignable,    2 },
     { "is_destructible",            TypeTrait::IsDestructible,           1 },
     { "is_nothrow_destructible",    TypeTrait::IsNothrowDestructible,    1 },
-    { "is_hardware",                TypeTrait::IsHardware,               1, false, OverloadPolicy::Allowed },
+    { "is_hardware",                TypeTrait::IsHardware,               1, false },
     { "enum_min",                   TypeTrait::EnumMin,                  1, true },
     { "enum_max",                   TypeTrait::EnumMax,                  1, true },
     { "enum_bits",                  TypeTrait::EnumBits,                 1, true },
@@ -295,28 +293,22 @@ struct TypeQueryInfo {
     bool             is_trait = false;
     TypeOp           op       = TypeOp::Typeof;
     TypeTrait        trait    = TypeTrait::IsSame;
-    OverloadPolicy   overload = OverloadPolicy::Never;
     bool             gives_int = false;
 };
 
 inline bool find_type_query(std::string_view name, TypeQueryInfo& out) {
     if (const TypeOpInfo* o = find_type_op(name)) {
-        out = TypeQueryInfo{ o->name, false, o->op, TypeTrait::IsSame, o->overload, false };
+        out = TypeQueryInfo{ o->name, false, o->op, TypeTrait::IsSame, false };
         return true;
     }
 
     for (const TypeTraitInfo& t : kTypeTraits) {
         if (t.name != name) continue;
-        out = TypeQueryInfo{ t.name, true, TypeOp::Typeof, t.trait, t.overload, t.gives_int };
+        out = TypeQueryInfo{ t.name, true, TypeOp::Typeof, t.trait, t.gives_int };
         return true;
     }
 
     return false;
-}
-
-inline OverloadPolicy type_query_overload_policy(std::string_view name) {
-    TypeQueryInfo q;
-    return find_type_query(name, q) ? q.overload : OverloadPolicy::Never;
 }
 
 inline std::string_view type_trait_name(TypeTrait trait) {

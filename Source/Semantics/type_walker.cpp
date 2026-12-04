@@ -78,7 +78,9 @@ TypeWalker::TypeWalker(
             std::string failed;
             if (constraints_satisfied(tmpl, env, failed)) return true;
             m_last_constraint_failure = failed;
-            if (!quiet) {
+            if (!quiet && m_requirement_depth > 0) {
+                SemanticError::constraints_not_satisfied(m_reporter, file_of(site), site ? site->line : 0, template_name_of(tmpl), failed);
+            } else if (!quiet) {
                 const FileId file = file_of(site);
                 const std::size_t line = site ? site->line : 0;
                 const bool seen_template = m_reported_constraints.count({ tmpl, FileId(), 0 }) > 0;
@@ -88,6 +90,11 @@ TypeWalker::TypeWalker(
                 }
             }
             return false;
+        };
+        m_types.alias_constraint_hook = [this](nodes::TemplateDeclaration* tmpl, const SubstEnv& env, const void* use) {
+            if (!m_inst || !m_inst->check_constraints) return true;
+            const bool reported = m_requirement_depth == 0 && !m_reported_alias_uses.insert({ tmpl, use }).second;
+            return m_inst->check_constraints(tmpl, env, m_site, reported);
         };
     }
 }
@@ -421,8 +428,6 @@ void TypeWalker::build(nodes::ASTNode* node) {
             break;
         }
 
-        case K::TypeQueryOverload:
-            check_type_query_overload(static_cast<nodes::TypeQueryOverload*>(node));
             break;
 
         case K::ConstructorDeclaration: {
@@ -1515,8 +1520,20 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
             Scope* saved = m_current;
             if (r->scope) m_current = r->scope;
             // Satisfaction is checked at instantiation
-            for (auto& req : r->get_requirements()) if (req.expr) walk_expr(req.expr);
+            {
+                DiagnosticTrap trap(m_reporter);
+                ++m_requirement_depth;
+                for (auto& req : r->get_requirements()) if (req.expr) walk_expr(req.expr);
+                --m_requirement_depth;
+            }
             m_current = saved;
+            {
+                const bool outer_dependent = m_requirement_dependent;
+                m_requirement_dependent = false;
+                const bool satisfied = requires_satisfied(r);
+                r->constant_result = m_requirement_dependent ? -1 : (satisfied ? 1 : 0);
+                m_requirement_dependent = outer_dependent || m_requirement_dependent;
+            }
             assign_typed(e, m_types.bool_(), VC::RValue);
             break;
         }
@@ -1562,6 +1579,7 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
                 if (parser_types::type_trait_gives_value(q->trait)) eval_value_trait(m_types, q->trait, args, error);
                 else eval_type_trait(m_types, q->trait, args, error);
                 if (!error.empty() && m_types.type_error_hook) m_types.type_error_hook(error);
+                const bool failed_in_requirement = !error.empty() && m_requirement_depth > 0 && std::none_of(args.begin(), args.end(), [](Type* a) { return !a || a->is_dependent(); });
 
                 Type* trait_type = parser_types::type_trait_gives_int(q->trait) ? m_types.builtin(parser_types::PrimitiveType::BaseKind::Int) : m_types.bool_();
                 if (parser_types::type_trait_gives_value(q->trait) && !args.empty() && args.front()) {
@@ -1574,7 +1592,7 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
                     et = m_types.strip_cv(et);
                     trait_type = et && et->is_enum() ? enum_underlying_type(m_types, et) : widest_unsigned_int(m_types);
                 }
-                assign_typed(e, trait_type, VC::RValue);
+                assign_typed(e, failed_in_requirement ? m_types.error_() : trait_type, VC::RValue);
                 break;
             }
 
@@ -1724,7 +1742,10 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
                 std::vector<Instantiator::Arg> args = m_inst->canon_args(t->m_args, ok);
                     
                 if (ok) {
-                    if (auto* I = m_inst->instantiate(g, std::move(args), t)) {
+                    const std::size_t failures_before = m_inst->constraint_failures;
+                    auto* I = m_inst->instantiate(g, std::move(args), t);
+                    if (!I && is_variable_template(g) && m_inst->constraint_failures != failures_before) result = m_types.error_();
+                    if (I) {
                         if (I->decl && I->decl->kind == K::FunctionDeclaration) ensure_typed(I);   // functions: eager
                         result = I->type;                                                          // records: lazy members
                         if (I->decl && I->decl->kind == K::FunctionDeclaration && !is_variable_template(g)) t->fn_instance = I->sym;

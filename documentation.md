@@ -2684,6 +2684,7 @@ function main() -> int {
 - Its parameters can be types, values (`template <int N> using Buf = Buffer<char, N>;`) and packs, and can have defaults.
 - It can't be specialized; specialize the class it names instead.
 - The [type operations](#type-operations) are alias templates in `std::traits`.
+- An alias template can have a `requires` clause, like any template: `template <typename T> requires std::traits::is_integer<T> using Bits = unsigned int;`. `Bits<float>` is then a constraint error where you wrote it, and `requires { typename Bits<float>; }` is `false`. The type operations that can fail, such as `make_unsigned` (a hardware `double` has no unsigned version), `promote` (the widest type can't be promoted) and `element_type`, are constrained this way.
 
 ### Specialization
 
@@ -2793,6 +2794,7 @@ Here `a` is `42`, `b` is `"abab"` and `c` is `4`.
 - `typename T::name;` checks that a type has a member type, as in `template <typename U> concept HasDims = requires { typename U::dims; }`. The parameter list can be left out when nothing needs a value.
 - A concept can take a parameter pack, and so can the parameters of a `requires` block: `template <typename F, typename... Args> concept CallableWith = requires (F&: f, Args&&...: args) { f(args...); }`. `CallableWith<F, int, string>` checks `f(an_int, a_string)`.
 - Template parameters can have defaults: `template <typename A, typename B = A> concept AddableTo = requires (A: a, B: b) { a + b; }` makes `AddableTo<int>` mean `AddableTo<int, int>`.
+- A `requires { ... }` block is a `bool` constant on its own too, without a concept around it: `static_assert(requires { typename std::traits::make_unsigned<int>; }, "...")`, `constexpr bool: ok = requires { ... };` and `if constexpr (requires (T: a) { a + a; })` all work. Outside a template it's worked out right away; inside one it's worked out for each type the template is used with. A name that doesn't exist anywhere inside the braces is still an error rather than `false`, so a typo doesn't quietly turn into `false`.
 - A concept definition has no `;` after it.
 - Calling a constrained template with a type that doesn't qualify names what failed, such as `Addable<P> is not satisfied` or `std::traits::is_integer<float> is not satisfied`.
 - **The more constrained template wins.** When two templates fit a call equally well, the one whose constraints include all of the other's, and more, is picked, as in C++20:
@@ -3871,39 +3873,54 @@ If a class has neither `==` nor `!=`, Walnut generates an `==` that compares the
 
 `<` and the other ordering operators are never generated automatically.
 
-### Trait overloads
+### Extending traits for your types
 
-A class can tell the [type traits](#type-operations-and-traits) how to treat it, so that your own number types behave like the built-in ones in templates.
+A [type trait](#type-operations-and-traits) or type operation can be told how to treat a type of your own, so that your number types behave like the built-in ones in templates. Each one that can be changed has a struct of the same name in `std::traits::extend`, and you specialize it for your type. That works the same for a type you wrote and one you didn't.
 
-**Traits.** A trait overload's body must be a single `return` of a constant. It changes the built-in answer the trait starts from; the traits built on top (such as `is_number` from `is_arithmetic`) follow it. To change a trait from outside the class, or for a type you didn't write, specialize it instead; see [Extending a trait](Documentation/Library/core.md#extending-a-trait). It returns `bool`, or `int` for the rank queries.
-
-**Type operations.** A type operation overload has no body; the type after `->` is the answer. Only `common_type` takes a parameter: the other type.
+- A yes/no trait (`is_integer`, `is_float` and the rest) inherits `std::true_type` or `std::false_type`.
+- A number trait (`float_bits`, `integer_rank` and the rest) has a `static constexpr` `value`.
+- A type operation (`make_unsigned`, `promote`, `common_type` and the rest) has a `using type`.
 
 ```walnut
 class Fixed {
 public:
     int: raw;
-    operator(is_arithmetic) function() -> bool { return true; }
-    operator(is_integer) function() -> bool { return false; }
-    operator(float_rank) function() -> int { return -1; }
-    operator(promote) function() -> double;
-    operator(common_type) function(int) -> Fixed;
 } end class Fixed
+
+template <>
+struct std::traits::extend::is_arithmetic<Fixed> inherits std::true_type {
+} end struct std::traits::extend::is_arithmetic
+
+template <>
+struct std::traits::extend::float_rank<Fixed> {
+    static constexpr unsigned int: value = 1;
+} end struct std::traits::extend::float_rank
+
+template <>
+struct std::traits::extend::promote<Fixed> {
+    using type = double;
+} end struct std::traits::extend::promote
+
+template <>
+struct std::traits::extend::common_type<Fixed, int> {
+    using type = Fixed;
+} end struct std::traits::extend::common_type
 
 function main() -> int {
     static_assert(std::traits::is_arithmetic<Fixed>, "Fixed counts as arithmetic");
     static_assert(!std::traits::is_integer<Fixed>, "but not as an integer");
-    static_assert(std::traits::float_rank<Fixed> == -1, "ranked like short float");
+    static_assert(std::traits::float_rank<Fixed> == 1, "ranked like short float");
     static_assert(std::traits::is_same<std::traits::promote<Fixed>, double>, "promotes to double");
     return 0;
 } end function main
 ```
 
-| | Names |
-|---|---|
-| Can be overloaded | `is_integer`, `is_float` (or `is_floating`), `is_arithmetic`, `is_signed`, `is_unsigned`, `is_string`, `is_text`, `is_str`, `integer_rank`, `float_rank`, `integer_bits`, `float_bits`, `float_mantissa_bits`, `float_exponent_bits`, `float_digits10`, `float_max_digits10`, `float_exponent_bias`, `float_max_exponent`, `float_min_exponent`, `make_signed`, `make_unsigned`, `element_type`, `underlying_type`, `return_type`, `common_type`, `promote`, `demote`, `int_from_float`, `float_from_int` |
-| Can be overloaded, with a warning | `is_pointer`, `is_array`, `is_bool`, `is_char`, `is_class`, `is_function` |
-| Can't be overloaded | All other traits and type operations, and `sizeof`. Their answer depends only on how the type is written |
+- A specialization can be written anywhere with the full name, as above, or inside `namespace std::traits::extend { ... }` with the short one.
+- A class template is covered with a partial specialization: `template <typename T> struct std::traits::extend::is_arithmetic<Fixed<T>> inherits std::true_type { }`.
+- The traits built on top follow, so `is_number` is `true` for `Fixed` because `is_arithmetic` is, and `float_traits<T>` is built from the number traits.
+- A class can't change a trait from inside itself: `operator(is_integer)` and the like are an error that shows the struct to write instead.
+
+The full list, and how a missing answer behaves, is in [Extending a trait](Documentation/Library/core.md#extending-a-trait). The traits that describe the compiler's own types (`is_hardware`, `is_builtin_integer`, `is_builtin_float`), the ones that try the code (`has_operator`, `is_callable`, `can_for_each`), and the purely structural type operations (`discard_ref`, `add_pointer`, `decay` and the like) can't be changed.
 
 ## Compile-time code
 
@@ -4022,10 +4039,10 @@ Traits are [variable templates](#variable-templates) in the namespace `std::trai
 | `is_integer<T>`, `is_float<T>`, `is_number<T>`, `is_signed<T>`, `is_unsigned<T>`, `is_bool<T>`, `is_char<T>`, `is_string<T>`, `is_enum<T>`, `is_class<T>`, `is_dynamic<T>` and [about 60 more](Documentation/Library/core.md#stdtraits) | `bool` |
 | `is_constructible<T, Args...>`, `is_nothrow_constructible<T, Args...>`, `is_constexpr_constructible<T, Args...>`, `is_assignable<T, U>`, `is_nothrow_assignable<T, U>`, `is_constexpr_assignable<T, U>`, `is_destructible<T>`, `is_nothrow_destructible<T>`, and `nothrow`/`constexpr` versions of the default, copy and move ones | `bool`: whether `T(args...)` or `t = u` works, can't throw, or can run while compiling; see [What a type can do](Documentation/Library/core.md#stdtraits) |
 | `is_callable<F, Args...>`, `is_function_like<F>`, `can_for_each<T>`, `is_container<T>`, `is_stringifiable<T>`, `has_operator<Op, A, B>`, `overloads_operator<Op, A, B>` | `bool`: whether an `F` can be called with those arguments, whether `T` works in a for-each loop, and whether an operator works on those types; the compiler tries the code quietly to answer. See [Checking what a type can do](Documentation/Library/core.md#checking-what-a-type-can-do) |
-| `integer_rank<T>` | An `int`: the width step of an integer type. `int` is 0, `long int` 1, `short int` -1, and so on up to 6 for `long long integer` |
-| `float_rank<T>` | The same for floats: `float` is 0, `short float` -1, `double` 2 |
+| `integer_rank<T>` | An `unsigned int`: the width step of an integer type. The narrowest, `short short int`, is 0, `short int` 1, `int` 2, `long int` 3, and so on up to 8 for `long long integer` |
+| `float_rank<T>` | The same for floats: `short short float` is 0, `short float` 1, `float` 2, `double` 4. `int` and `float` share rank 2 |
 | `integer_bits<T>`, `float_bits<T>`, `float_mantissa_bits<T>`, `float_exponent_bits<T>`, `array_extent<T>` | `int` sizes |
-| `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>` | `int`s describing a float's precision and exponent range, the same as the members of [float_traits](Documentation/Library/core.md#integer_traits-float_traits-and-numeric_traits) |
+| `float_digits10<T>`, `float_max_digits10<T>`, `float_exponent_bias<T>`, `float_max_exponent<T>`, `float_min_exponent<T>`, `float_max_exponent10<T>`, `float_min_exponent10<T>`, `integer_digits10<T>` | `int`s describing a number type's precision and exponent range, the same as the members of [float_traits](Documentation/Library/core.md#integer_traits-float_traits-and-numeric_traits) |
 | `float_epsilon<T>`, `float_min<T>`, `float_max<T>`, `float_lowest<T>`, `float_subnormal_min<T>` | Values of the float type `T`, worked out while compiling from Fizmo's own float traits (C++'s `std::numeric_limits` for the hardware floats) |
 
 `is_integer` is only for integer types: `bool` and `char` are their own kinds, with `is_bool` and `is_char`. `using std::traits::is_integer;` brings one in under its short name.
@@ -4048,14 +4065,14 @@ function main() -> int {
     static_assert(std::traits::is_const<typeof(cx)>, "typeof keeps const");
     static_assert(std::traits::is_same<typeof(x + 2.5), float>, "int + float is float");
     static_assert(std::traits::is_unsigned<typeof(u)>, "make_unsigned made it unsigned");
-    static_assert(std::traits::integer_rank<long int> == 1 && std::traits::float_rank<double> == 2, "ranks");
+    static_assert(std::traits::integer_rank<long int> == 3 && std::traits::float_rank<double> == 4, "ranks");
     static_assert(std::traits::is_nothrow_constructible<int, float> && std::traits::is_constexpr_copy_constructible<string>, "numbers and strings");
     static_assert(std::traits::is_assignable<int, short int> && !std::traits::is_assignable<const int, int>, "a const can't be assigned");
     return 0;
 } end function main
 ```
 
-Classes can overload some of these; see [Trait overloads](#trait-overloads).
+Most of these can be told about a type of your own; see [Extending traits for your types](#extending-traits-for-your-types).
 
 ## Namespaces
 

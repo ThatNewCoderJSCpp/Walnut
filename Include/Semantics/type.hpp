@@ -20,7 +20,7 @@
 #include "const_value.hpp"
 
 namespace walnut {
-namespace nodes        { struct ASTNode; }
+namespace nodes        { struct ASTNode; struct TemplateDeclaration; }
 namespace semantics    { struct Symbol; }
 namespace parser_types { class  TypeInfo; struct TemplateArgument; }
 
@@ -32,13 +32,6 @@ class Type;
 class RecordType;
 enum class ConversionRank : std::uint8_t;
 class SubstEnv;
-
-struct TypeQueryOverloadResult {
-    bool                        found = false;
-    Type*                       type  = nullptr;
-    std::optional<std::int64_t> value;
-    std::string                 error;
-};
 
 enum class TypeKind : std::uint8_t {
     Builtin = 0, // int, float, bool, char, string, text, void, dynamic
@@ -480,12 +473,12 @@ public:
     std::function<bool(nodes::ASTNode*, TemplateArg&)> value_eval_hook;
     std::function<void(nodes::ASTNode*)>               expr_walk_hook;
     std::function<void(const std::string&)>            type_error_hook;
+    std::function<bool(nodes::TemplateDeclaration*, const SubstEnv&, const void*)> alias_constraint_hook;
     std::function<void(Type*)>                         conversions_hook;
     std::function<Symbol*(Symbol*, Type*)>             template_conversion_hook;
     bool conversion_source_lvalue = false;
     std::function<ConversionRank(std::size_t, Type*)> brace_arg_rank;
     std::function<Type*(std::size_t, std::size_t)> spread_arg_element;
-    std::function<TypeQueryOverloadResult(RecordType*, std::string_view, const std::vector<Type*>&)> type_query_overload_hook;
     std::function<int(Symbol*, TemplateArg&)>          value_symbol_hook;
     std::function<Scope*(RecordType*)>                 record_scope_hook;
     std::function<Type*(Symbol*)>                      instance_type_hook;

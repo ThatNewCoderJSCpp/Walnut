@@ -1,3 +1,4 @@
+#include <functional>
 #include "Semantics/type_walker.hpp"
 #include "Semantics/type_ops.hpp"
 #include "Semantics/substitution.hpp"
@@ -154,6 +155,7 @@ std::string_view TypeWalker::template_name_of(nodes::TemplateDeclaration* tmpl) 
         case K::FunctionDeclaration: return static_cast<nodes::FunctionDeclaration*>(d)->get_name();
         case K::RecordDeclaration:   return static_cast<nodes::RecordDeclaration*>(d)->get_name();
         case K::ConceptDeclaration:  return static_cast<nodes::ConceptDeclaration*>(d)->get_name();
+        case K::UsingDeclaration:    return static_cast<nodes::UsingDeclaration*>(d)->name;
         default:                     return "<template>";
     }
 }
@@ -329,6 +331,7 @@ bool TypeWalker::requires_satisfied(nodes::RequiresExpression* r) {
     Scope* saved = m_current;
     if (r->scope) m_current = r->scope;
     bool ok = true;
+    ++m_requirement_depth;
 
     struct SavedPack {
         nodes::FunctionParameter* param;
@@ -375,14 +378,20 @@ bool TypeWalker::requires_satisfied(nodes::RequiresExpression* r) {
         if (!ok) break;
 
         switch (req.form) {
-            case Form::Simple:
-                walk_expr(requirement_expr(req.expr));
+            case Form::Simple: {
+                nodes::ASTNode* expr = requirement_expr(req.expr);
+                walk_expr(expr);
+                if (Type* t = type_of(expr); t && t->is_dependent()) m_requirement_dependent = true;
+                else if (t && t->is_error()) ok = false;
                 break;
+            }
 
             case Form::Compound: {
                 nodes::ASTNode* expr = requirement_expr(req.expr);
                 walk_expr(expr);
                 Type* t = type_of(expr);
+                if (t && t->is_dependent()) { m_requirement_dependent = true; break; }
+                if (t && t->is_error()) { ok = false; break; }
                 if (!req.has_type_constraint || !t) break;
                 Symbol* cs = req.type.resolved;
 
@@ -404,6 +413,7 @@ bool TypeWalker::requires_satisfied(nodes::RequiresExpression* r) {
                 Type* t = m_types.canonicalize(req.type);
                 if (t && !t->is_error()) t = m_types.apply_subst(t);
                 ok = t && !t->is_error() && !contains_error(t);
+                if (t && t->is_dependent()) m_requirement_dependent = true;
                 if (ok && t->kind() == TypeKind::Dependent) {
                     const Type* base = static_cast<const DependentType*>(t)->base();
                     if (base && (base->kind() == TypeKind::Record || base->kind() == TypeKind::Builtin || base->kind() == TypeKind::Enum || base->kind() == TypeKind::Pointer)) ok = false;
@@ -412,6 +422,20 @@ bool TypeWalker::requires_satisfied(nodes::RequiresExpression* r) {
             }
 
             case Form::Nested: {
+                std::function<void(nodes::ASTNode*)> scan = [&](nodes::ASTNode* n) {
+                    if (!n || m_requirement_dependent) return;
+                    if (Type* t = type_of(n); t && t->is_dependent()) { m_requirement_dependent = true; return; }
+                    if (n->kind == K::Identifier && !m_types.active_subst()) {
+                        const Symbol* sym = static_cast<nodes::Identifier*>(n)->resolved;
+                        if (sym && sym->kind == SymbolKind::TemplateParam) { m_requirement_dependent = true; return; }
+                    }
+                    if (n->kind == K::TypeQuery) {
+                        auto* q = static_cast<nodes::TypeQueryExpression*>(n);
+                        if (q->queried && q->queried->is_dependent()) { m_requirement_dependent = true; return; }
+                    }
+                    nodes::for_each_child<true>(n, scan);
+                };
+                scan(req.expr);
                 std::string ignored;
                 ok = constraint_holds(req.expr, ignored);
                 break;
@@ -426,6 +450,7 @@ bool TypeWalker::requires_satisfied(nodes::RequiresExpression* r) {
         for (Symbol* s : sp.symbols) sp.param->pack_symbols.push_back(s);
     }
 
+    --m_requirement_depth;
     m_current = saved;
     const bool had_errors = trap.discard();
     return ok && !had_errors && !unbound_pack;
@@ -1042,48 +1067,6 @@ void TypeWalker::ensure_conversions(Type* t) {
             m_types.user_conversions().add(key, uc);
             own.push_back(uc.dst);
         }
-    }
-}
-
-void TypeWalker::check_type_query_overload(nodes::TypeQueryOverload* q) {
-    const std::string name(q->name);
-    const std::string spelled = "'operator(" + name + ")'";
-    const bool in_record = m_current && m_current->node && m_current->node->kind == K::RecordDeclaration;
-
-    if (!in_record) {
-        SemanticError::emit(m_reporter, file_of(q), q->line, "Overload", spelled + " can only be declared inside a class, struct or union");
-        return;
-    }
-
-    const std::string owner = m_current->owner_symbol ? std::string(m_current->owner_symbol->name) : std::string("this class");
-
-    if (parser_types::type_query_overload_policy(q->name) == parser_types::OverloadPolicy::Warns) {
-        SemanticWarning::emit(m_warnings, file_of(q), q->line, "Overload", "'" + owner + "' overloads '" + name + "', which normally reports what kind of type it is; '" + name + "(" + owner + ")' will now use this overload");
-    }
-
-    const std::size_t wanted = (!q->is_trait && q->op == parser_types::TypeOp::CommonType) ? 1 : 0;
-
-    if (q->m_params.size() != wanted) {
-        SemanticError::emit(m_reporter, file_of(q), q->line, "Overload", wanted == 1
-            ? spelled + " takes exactly one parameter type: the type '" + owner + "' is combined with"
-            : spelled + " takes no parameters");
-    }
-
-    for (parser_types::TypeInfo& p : q->m_params) m_types.canonicalize(p);
-    Type* result = m_types.canonicalize(q->m_return_type);
-    if (!q->is_trait || !result || result->is_error()) return;
-
-    const bool gives_int = parser_types::type_trait_gives_int(q->trait);
-    Type* expected = gives_int ? m_types.builtin(parser_types::PrimitiveType::BaseKind::Int) : m_types.bool_();
-
-    if (m_types.strip_cv(result) != expected) {
-        SemanticError::emit(m_reporter, file_of(q), q->line, "Overload", spelled + " must return '" + std::string(gives_int ? "int" : "bool") + "', not '" + type_str(result) + "'");
-    }
-
-    walk_expr(q->m_value);
-
-    if (m_current->owner_symbol && !m_current->owner_symbol->template_decl && !m_eval.eval(q->m_value).ok()) {
-        SemanticError::emit(m_reporter, file_of(q), q->line, "Overload", spelled + " must return a constant");
     }
 }
 

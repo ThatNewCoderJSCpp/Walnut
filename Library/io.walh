@@ -860,7 +860,7 @@ namespace std {
             requires std::traits::is_builtin_integer<T> && std::traits::is_signed<T>
             operator(<<) function(T: v) -> ostream& {
                 const unsigned int: f = m_s->flags;
-                if constexpr (std::traits::integer_rank<T> <= 1) then {
+                if constexpr (std::traits::integer_rank<T> <= 3) then {
                     if (!(v is inf) && !(v is nan) && !(v is undefined) && !(v is indeterminate)) then {
                         const long int: narrow = v;
                         emit_field(walnut_rt::io_native::format_int64(narrow, number_base(), (f & ios_base::uppercase) != 0, (f & ios_base::showbase) != 0, (f & ios_base::showpos) != 0));
@@ -876,7 +876,7 @@ namespace std {
             requires std::traits::is_builtin_integer<T> && std::traits::is_unsigned<T>
             operator(<<) function(T: v) -> ostream& {
                 const unsigned int: f = m_s->flags;
-                if constexpr (std::traits::integer_rank<T> <= 1) then {
+                if constexpr (std::traits::integer_rank<T> <= 3) then {
                     if (!(v is inf) && !(v is nan) && !(v is undefined) && !(v is indeterminate)) then {
                         const unsigned long int: narrow = v;
                         emit_field(walnut_rt::io_native::format_uint64(narrow, number_base(), (f & ios_base::uppercase) != 0, (f & ios_base::showbase) != 0, (f & ios_base::showpos) != 0));
