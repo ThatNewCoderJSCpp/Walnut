@@ -225,7 +225,68 @@ inline bool is_password_hash(const std::string& encoded) {
     fc::Argon2Params p;
     std::vector<std::uint8_t> salt;
     std::vector<std::uint8_t> hash;
-    return fc::argon2_decode(encoded, p, salt, hash);
+    return fc::argon2_decode(encoded, p, salt, hash) || fc::is_bcrypt_hash(encoded) || fc::is_scrypt_hash(encoded);
+}
+
+inline std::uint32_t bcrypt_cost(unsigned long long cost, const char* what) {
+    if (cost < fc::bcrypt_min_cost || cost > fc::bcrypt_max_cost) fail(std::string(what) + ": the cost has to be from 4 to 31, not " + std::to_string(cost));
+    return static_cast<std::uint32_t>(cost);
+}
+
+inline std::string bcrypt_hash(const std::string& password, unsigned long long cost) {
+    const std::uint32_t c = bcrypt_cost(cost, "bcrypt_hash");
+    if (password.size() > fc::bcrypt_max_password) fail("bcrypt_hash: the password is " + std::to_string(password.size()) + " bytes, but bcrypt only reads the first 72; use hash_password (Argon2id) for longer passwords");
+    if (password.find('\0') != std::string::npos) fail("bcrypt_hash: the password can't contain a zero byte, because bcrypt stops reading at one");
+    return crypto_guard([&] { return fc::bcrypt_hash(password, c); });
+}
+
+inline bool bcrypt_verify(const std::string& password, const std::string& encoded) {
+    return crypto_guard([&] { return fc::bcrypt_verify(password, encoded); });
+}
+
+inline bool is_bcrypt_hash(const std::string& encoded) { return fc::is_bcrypt_hash(encoded); }
+
+inline bool bcrypt_needs_rehash(const std::string& encoded, unsigned long long cost) {
+    return fc::bcrypt_needs_rehash(encoded, bcrypt_cost(cost, "bcrypt_needs_rehash"));
+}
+
+inline fc::ScryptParams scrypt_settings(unsigned long long log_n, unsigned long long block_size, unsigned long long parallelism, unsigned long long hash_length, unsigned long long salt_length, const char* what) {
+    const std::string w(what);
+    if (log_n < 1 || log_n > 63) fail(w + ": log_n has to be from 1 to 63 (the cost N is 2^log_n), not " + std::to_string(log_n));
+    if (block_size < 1 || block_size > 0xFFFFFFFFULL) fail(w + ": the block size (r) has to be at least 1");
+    if (parallelism < 1 || parallelism > 0xFFFFFFFFULL) fail(w + ": the parallelism (p) has to be at least 1");
+    if (block_size * parallelism >= (1ULL << 30)) fail(w + ": block size (r) times parallelism (p) has to be below 2^30");
+    if (hash_length < 16 || hash_length > 1024) fail(w + ": the hash length has to be from 16 to 1024 bytes");
+    if (salt_length < 8 || salt_length > 1024) fail(w + ": the salt length has to be from 8 to 1024 bytes");
+    fc::ScryptParams p;
+    p.log_n = static_cast<std::uint32_t>(log_n);
+    p.block_size = static_cast<std::uint32_t>(block_size);
+    p.parallelism = static_cast<std::uint32_t>(parallelism);
+    p.hash_length = static_cast<std::uint32_t>(hash_length);
+    p.salt_length = static_cast<std::uint32_t>(salt_length);
+    return p;
+}
+
+inline std::string scrypt(const std::string& password, const std::string& salt, unsigned long long log_n, unsigned long long block_size, unsigned long long parallelism, unsigned long long length) {
+    const fc::ScryptParams p = scrypt_settings(log_n, block_size, parallelism, 32, 16, "scrypt");
+    if (salt.size() < 8) fail("scrypt: the salt has to be at least 8 bytes; generate_salt() makes a 16-byte one");
+    if (length < 1 || length > 0xFFFFFFFFULL) fail("scrypt: the length has to be from 1 to 4294967295 bytes");
+    return crypto_guard([&] { return raw_bytes(fc::scrypt(password, salt, p.cost(), p.block_size, p.parallelism, static_cast<std::size_t>(length))); });
+}
+
+inline std::string scrypt_hash(const std::string& password, unsigned long long log_n, unsigned long long block_size, unsigned long long parallelism, unsigned long long hash_length, unsigned long long salt_length) {
+    const fc::ScryptParams p = scrypt_settings(log_n, block_size, parallelism, hash_length, salt_length, "scrypt_hash");
+    return crypto_guard([&] { return fc::scrypt_hash(password, p); });
+}
+
+inline bool scrypt_verify(const std::string& password, const std::string& encoded) {
+    return crypto_guard([&] { return fc::scrypt_verify(password, encoded); });
+}
+
+inline bool is_scrypt_hash(const std::string& encoded) { return fc::is_scrypt_hash(encoded); }
+
+inline bool scrypt_needs_rehash(const std::string& encoded, unsigned long long log_n, unsigned long long block_size, unsigned long long parallelism, unsigned long long hash_length, unsigned long long salt_length) {
+    return fc::scrypt_needs_rehash(encoded, scrypt_settings(log_n, block_size, parallelism, hash_length, salt_length, "scrypt_needs_rehash"));
 }
 
 inline bool password_needs_rehash(const std::string& encoded, long long memory_kib, long long iterations, long long parallelism, long long hash_length) {

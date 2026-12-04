@@ -37,15 +37,28 @@ inline constexpr std::uint32_t busy_reader  = 0x10000u;
 inline constexpr std::uint32_t busy_readers = 0xFFFF0000u;
 inline constexpr std::uint32_t busy_any     = busy_writers | busy_readers;
 
+inline std::string busy_text(std::uint32_t state, const char* what) {
+    const bool writing = (state & busy_writers) != 0;
+    return std::string("collection error: ") + what + " while " + (writing ? "a parallel operation is changing its elements" : "a parallel operation is reading it")
+         + "; wait for the parallel operation to finish, or use a separate collection for each thread";
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+[[noreturn]] __attribute__((noinline, cold))
+#else
+[[noreturn]]
+#endif
+inline void busy_halt(std::uint32_t state, const char* what) noexcept {
+    halt(safety::where_now() + busy_text(state, what));
+}
+
 #if defined(__GNUC__) || defined(__clang__)
 [[noreturn]] __attribute__((noinline, cold))
 #else
 [[noreturn]]
 #endif
 inline void busy_fail(std::uint32_t state, const char* what) {
-    const bool writing = (state & busy_writers) != 0;
-    fail(std::string("collection error: ") + what + " while " + (writing ? "a parallel operation is changing its elements" : "a parallel operation is reading it")
-         + "; wait for the parallel operation to finish, or use a separate collection for each thread");
+    fail(busy_text(state, what));
 }
 
 class order_flag {
@@ -58,17 +71,22 @@ public:
         return *this;
     }
 
-    std::uint8_t get() const noexcept { return m_bits.load(std::memory_order_relaxed); }
+#if defined(__GNUC__) || defined(__clang__)
+    std::uint8_t get() const noexcept { return __atomic_load_n(&m_bits, __ATOMIC_RELAXED); }
+#else
+    std::uint8_t get() const noexcept { return m_bits; }
+#endif
+    WALNUT_FORCE_INLINE std::uint8_t plain() const noexcept { return m_bits; }
     std::uint32_t busy() const noexcept { return m_busy.load(std::memory_order_relaxed); }
     std::uint32_t raw() const noexcept { return busy() | get(); }
 
     void set(std::uint8_t bits) const noexcept {
         const std::uint8_t want = static_cast<std::uint8_t>(bits & order_mask);
-        if (m_bits.load(std::memory_order_relaxed) != want) m_bits.store(want, std::memory_order_relaxed);
+        if (get() != want) store(want);
     }
 
     void clear() const noexcept {
-        if (m_bits.load(std::memory_order_relaxed) != 0) m_bits.store(0, std::memory_order_relaxed);
+        if (get() != 0) store(0);
     }
 
     bool try_enter(bool writer) const noexcept {
@@ -83,7 +101,13 @@ public:
     void leave(bool writer) const noexcept { m_busy.fetch_sub(writer ? busy_writer : busy_reader, std::memory_order_release); }
 
 private:
-    mutable std::atomic<std::uint8_t> m_bits{0};
+#if defined(__GNUC__) || defined(__clang__)
+    void store(std::uint8_t v) const noexcept { __atomic_store_n(&m_bits, v, __ATOMIC_RELAXED); }
+#else
+    void store(std::uint8_t v) const noexcept { m_bits = v; }
+#endif
+
+    mutable std::uint8_t m_bits = 0;
     mutable std::atomic<std::uint32_t> m_busy{0};
 };
 
@@ -167,8 +191,12 @@ public:
     }
 
     WALNUT_FORCE_INLINE void touch() const {
+#if defined(WALNUT_CHECK_PARALLEL)
         const std::uint32_t v = m_order.raw();
         if (WALNUT_UNLIKELY(v != 0)) touch_slow(v);
+#else
+        if (WALNUT_UNLIKELY(m_order.plain() != 0)) m_order.clear();
+#endif
     }
 
     bool enter_parallel(bool writer) const noexcept { return m_order.try_enter(writer); }
@@ -400,7 +428,7 @@ private:
     __attribute__((noinline))
 #endif
     void touch_slow(std::uint32_t v) const {
-        if (v & busy_writers) busy_fail(v, "its elements were reached through the collection");
+        if (v & busy_writers) busy_halt(v, "its elements were reached through the collection");
         m_order.clear();
     }
 
@@ -518,6 +546,91 @@ WALNUT_FORCE_INLINE auto& fast_at(C& c, const I& i) {
     else return reinterpret_cast<E*>(b.data())[loop_index(i)];
 }
 
+template <typename I>
+#if defined(__GNUC__) || defined(__clang__)
+[[noreturn]] __attribute__((noinline, cold))
+#else
+[[noreturn]]
+#endif
+inline void index_fail(const I& i, std::size_t n, const safety::site& where) {
+    std::string at;
+    if constexpr (std::is_integral_v<I>) at = std::to_string(i);
+    else at = std::to_string(to_ll(i));
+    safety::use_site(where);
+    halt(safety::where_now() + "index " + at + " is outside the collection's " + std::to_string(n) + " item" + (n == 1 ? "" : "s"));
+}
+
+template <typename C, typename I>
+WALNUT_FORCE_INLINE std::size_t slot(const C& c, const I& i, const safety::site& where = safety::site{}) noexcept {
+#if defined(WALNUT_CHECK_BOUNDS)
+    if (WALNUT_UNLIKELY(!below_size(i, c))) index_fail(i, raw_base(c).size(), where);
+#else
+    (void)c;
+    (void)where;
+#endif
+    return loop_index(i);
+}
+
+template <typename C, typename I>
+WALNUT_FORCE_INLINE void check_bounds(const C& c, const I& i) noexcept {
+    (void)slot(c, i);
+}
+
+template <typename C, typename I>
+WALNUT_FORCE_INLINE const auto& read_at(const C& c, const I& i, const safety::site& where = safety::site{}) noexcept {
+    using E = element_t<std::remove_const_t<C>>;
+#if defined(WALNUT_CHECK_PARALLEL)
+    if constexpr (is_order_tracked<std::remove_const_t<C>>::value) {
+        const std::uint32_t v = c.busy_state();
+        if (WALNUT_UNLIKELY((v & busy_writers) != 0)) busy_halt(v, "its elements were reached through the collection");
+    }
+#endif
+    const std::size_t k = slot(c, i, where);
+    return reinterpret_cast<const E*>(raw_base(c).data())[k];
+}
+
+template <typename C, typename I>
+WALNUT_FORCE_INLINE auto& write_at(C& c, const I& i, const safety::site& where = safety::site{}) noexcept {
+    if constexpr (std::is_const_v<C>) {
+        return read_at(c, i, where);
+    } else {
+        using E = element_t<C>;
+        const std::size_t k = slot(c, i, where);
+        if constexpr (is_order_tracked<C>::value) c.touch();
+        return reinterpret_cast<E*>(raw_base(c).data())[k];
+    }
+}
+
+template <typename C, typename N>
+WALNUT_FORCE_INLINE bool covers(const C& c, const N& n) noexcept {
+    const std::size_t size = raw_base(c).size();
+    if constexpr (std::is_integral_v<N>) {
+        if constexpr (std::is_signed_v<N>) {
+            if (n <= 0) return true;
+        }
+        return static_cast<std::size_t>(n) <= size;
+    } else {
+        if (n.is_special()) return false;
+        if (n.is_negative()) return true;
+        return !static_cast<bool>(N(static_cast<unsigned long long>(size)) < n);
+    }
+}
+
+template <typename C, typename I>
+WALNUT_FORCE_INLINE auto& write_at_touched(C& c, const I& i, const safety::site& where = safety::site{}) noexcept {
+#if defined(WALNUT_CHECK_PARALLEL)
+    return write_at(c, i, where);
+#else
+    if constexpr (std::is_const_v<C>) {
+        return read_at(c, i, where);
+    } else {
+        using E = element_t<C>;
+        const std::size_t k = slot(c, i, where);
+        return reinterpret_cast<E*>(raw_base(c).data())[k];
+    }
+#endif
+}
+
 template <typename C>
 inline std::int64_t hardware_size(const C& c) { return static_cast<std::int64_t>(c.size()); }
 
@@ -597,6 +710,14 @@ inline void reverse(C& c) {
 
 template <typename C>
 inline void sort(C& c) {
+    auto& raw = coll::untracked(c);
+    using E = std::remove_reference_t<decltype(*coll::data(raw))>;
+    std::stable_sort(coll::data(raw), coll::data(raw) + raw.size(), [](const E& a, const E& b) { return sorting::ordered_less(a, b); });
+    coll::remember_order(c, u32(static_cast<unsigned long long>(order_ascending)));
+}
+
+template <typename C>
+inline void sort_unstable(C& c) {
     auto& raw = coll::untracked(c);
     using E = std::remove_reference_t<decltype(*coll::data(raw))>;
     std::sort(coll::data(raw), coll::data(raw) + raw.size(), [](const E& a, const E& b) { return sorting::ordered_less(a, b); });

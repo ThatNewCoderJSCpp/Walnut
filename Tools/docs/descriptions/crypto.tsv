@@ -1,0 +1,108 @@
+## std::errors
+crypto_error	Thrown for bad input: text that isn't valid hex or base64, a salt or key of the wrong length, an unsupported algorithm, or sealed data that fails its check
+## std::crypto
+to_hex	The bytes as hex, lowercase unless `upper`
+from_hex	The bytes that hex text stands for. Throws a `crypto_error` for anything that isn't hex
+is_hex	Whether the text is valid hex
+hash	The raw digest of `data` with the chosen algorithm
+hash_hex	The digest of `data` as hex
+sha1	The SHA-1 digest as hex. SHA-1 is broken for security; use it only for compatibility
+sha224	The SHA-224 digest as hex
+sha256	The SHA-256 digest as hex
+sha384	The SHA-384 digest as hex
+sha512	The SHA-512 digest as hex
+sha1_bytes	The raw SHA-1 digest
+sha224_bytes	The raw SHA-224 digest
+sha256_bytes	The raw SHA-256 digest
+sha384_bytes	The raw SHA-384 digest
+sha512_bytes	The raw SHA-512 digest
+hmac	The raw HMAC of `data` with `key`
+hmac_hex	The HMAC as hex
+hmac_sha256	The HMAC-SHA-256 as hex
+hmac_sha512	The HMAC-SHA-512 as hex
+hmac_sha1	The HMAC-SHA-1 as hex
+verify_hmac	Checks an HMAC given as hex, in constant time
+pbkdf2	`length` bytes derived from a password with PBKDF2 and SHA-1, SHA-256 or SHA-512. The salt has to be at least 8 bytes
+pbkdf2_sha256	PBKDF2 with SHA-256
+hkdf	`length` bytes from HKDF (RFC 5869) with SHA-256 or SHA-512
+hkdf_sha256	HKDF with SHA-256
+base64_encode	The bytes as base64, padded with `=` unless `pad` is false
+base64_decode	The bytes that base64 text stands for. Throws a `crypto_error` for invalid text
+base64url_encode	The bytes as URL-safe base64, unpadded unless `pad`
+base64url_decode	The bytes that URL-safe base64 text stands for
+base32_encode	The bytes as base32, padded unless `pad` is false
+base32_decode	The bytes that base32 text stands for
+url_encode	Percent-encodes everything but letters, digits and `-._~`, with spaces as `+` if asked
+url_decode	Undoes percent-encoding, with `+` as a space if asked
+random_bytes	`count` bytes from the operating system's secure random source
+random_token	That many random bytes as hex
+random_token_base64url	That many random bytes as base64url
+uuid_v4	A random UUID such as `0f8fad5b-d9cb-469f-a165-70867728950e`
+secure_equals	Compares two strings in time that doesn't depend on where they differ. Answers at once when the lengths differ
+strequal	Compares two strings in time that depends only on the longer length, never stopping early. Use it for a typed password or token
+crc32	The CRC-32 checksum. Not for security
+fnv1a64	The 64-bit FNV-1a hash. Not for security
+adler32	The Adler-32 checksum. Not for security
+generate_salt	`length` random bytes (8 to 1024) for `argon2id`, `derive_key` and `pbkdf2`
+hash_password	Hashes a password with Argon2id and a new random salt, at a `Strength` or with `PasswordSettings`. The result holds everything needed to check it
+hash_password_with_pepper	Like `hash_password`, with a secret pepper of at least 16 bytes mixed in
+verify_password_with_pepper	Checks a password against a hash made with that pepper
+verify_password	Checks a password against an Argon2id, bcrypt or scrypt hash, in constant time
+is_password_hash	Whether the text is an Argon2id, bcrypt or scrypt hash
+password_needs_rehash	Whether the hash was made with weaker settings than these, or isn't Argon2 at all
+bcrypt_hash	Hashes a password with bcrypt at `cost` (4 to 31). Throws a `crypto_error` for a password over 72 bytes
+bcrypt_verify	Checks a password against a bcrypt hash (`$2a$`, `$2b$` or `$2y$`)
+is_bcrypt_hash	Whether the text is a bcrypt hash
+bcrypt_needs_rehash	Whether the bcrypt hash's cost is below `cost`
+scrypt	Raw scrypt output of `length` bytes
+scrypt_hash	Hashes a password with scrypt and a new random salt, as `$scrypt$ln=…,r=…,p=…$salt$hash`
+scrypt_verify	Checks a password against an scrypt hash
+is_scrypt_hash	Whether the text is an scrypt hash
+scrypt_needs_rehash	Whether the scrypt hash used weaker settings than these
+argon2id	Raw Argon2id output of `length` bytes, optionally with a secret key mixed in
+blake2b_bytes	The raw BLAKE2b digest of `length` bytes (1 to 64), keyed when `key` is given
+blake2b	The BLAKE2b digest as hex. With a key it works as a fast MAC
+generate_key	A new random 32-byte key for `encrypt`
+derive_key	A 32-byte key from a password and a salt of at least 8 bytes, with Argon2id. The same inputs always give the same key
+encrypt	Encrypts with a 32-byte key using XChaCha20-Poly1305 and a new random nonce. The result is 44 bytes longer than the plaintext
+try_decrypt	Decrypts into `plaintext` and gives `true`, or gives `false` if the key is wrong or the data was changed
+decrypt	Decrypts. Throws a `crypto_error` if the key is wrong or the data was changed
+encrypt_with_password	Derives a key from the password with Argon2id and encrypts. The salt and settings are stored in the result
+try_decrypt_with_password	Decrypts password-encrypted data into `plaintext`, or gives `false`
+decrypt_with_password	Decrypts password-encrypted data. Throws a `crypto_error` on failure
+Algorithm	A SHA hash: `sha1`, `sha224`, `sha256`, `sha384` or `sha512`
+Strength	How much memory and time a password hash takes: `minimum` (19 MiB), `interactive` (64 MiB, the default), `moderate` (256 MiB) or `sensitive` (1 GiB)
+Hasher	Hashes data that arrives in pieces
+Mac	Computes an HMAC over data that arrives in pieces
+PasswordSettings	Argon2id settings: memory, passes, lanes and lengths
+ScryptSettings	scrypt settings: N as a power of two, block size, parallelism and lengths
+## std::crypto::Hasher
+constructor	A SHA-256 hasher
+make	A hasher for an algorithm given as a number. `of` is the usual way
+update	Adds more data
+finish	The raw digest of everything added, then starts over
+reset	Starts over
+bytes_hashed	How many bytes have been added
+of	A hasher for `algorithm`
+finish_hex	The digest as hex, then starts over
+## std::crypto::Mac
+constructor	An HMAC-SHA-256 with an empty key
+make	A MAC for an algorithm given as a number. `of` is the usual way
+update	Adds more data
+finish	The raw HMAC of everything added, then starts over
+reset	Starts over
+of	A MAC for `algorithm` with `key`
+finish_hex	The HMAC as hex, then starts over
+## std::crypto::PasswordSettings
+memory_kib	Memory per hash in KiB
+iterations	How many passes over the memory
+parallelism	How many lanes
+hash_length	The length of the hash in bytes
+salt_length	The length of the random salt in bytes
+of	The settings for a `Strength`
+## std::crypto::ScryptSettings
+log_n	N as a power of two; 17 means N = 131072
+block_size	r, the block size
+parallelism	p, how many independent lanes
+hash_length	The length of the hash in bytes
+salt_length	The length of the random salt in bytes

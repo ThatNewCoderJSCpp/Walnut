@@ -103,13 +103,13 @@ safe(compile) {
                     const T: two = T(2);
                     const T: pi = std::constants::pi<T>();
                     const unsigned long int: pairs = (points + 1) / 2;
-                    for (unsigned long int: i = 1; i <= pairs; i++) {
+                    for (unsigned long int: i = 1; i <= pairs; ++i) {
                         T: x = std::math::cos(pi * T(4 * i - 1) / T(4 * points + 2));
                         T: slope = one;
-                        for (unsigned int: iteration = 0; iteration < 200; iteration++) {
+                        for (unsigned int: iteration = 0; iteration < 200; ++iteration) {
                             T: p0 = one;
                             T: p1 = x;
-                            for (unsigned long int: k = 2; k <= points; k++) {
+                            for (unsigned long int: k = 2; k <= points; ++k) {
                                 const T: p2 = ((two * T(k) - one) * x * p1 - (T(k) - one) * p0) / T(k);
                                 p0 = p1;
                                 p1 = p2;
@@ -140,7 +140,7 @@ safe(compile) {
                     const T: mid = (b + a) / T(2);
                     T: total = T(0);
                     const unsigned long int: slots = 2 * ((rule.count + 1) / 2);
-                    for (unsigned long int: i = 0; i < slots; i++) {
+                    for (unsigned long int: i = 0; i < slots; ++i) {
                         if (rule.weights[i] != T(0)) then {
                             total += rule.weights[i] * f(mid + half * rule.nodes[i]);
                         }
@@ -229,7 +229,7 @@ safe(compile) {
                         }
                         total += term;
                         if (magnitude(term) < cutoff) then {
-                            quiet++;
+                            ++quiet;
                             if (quiet >= 2) then {
                                 break;
                             }
@@ -251,7 +251,7 @@ safe(compile) {
                     T: h = T(1);
                     T: sum = tanh_sinh_level(f, a, b, h, 0, 1, cutoff);
                     T: estimate = sum * h * half;
-                    for (unsigned long int: level = 1; level <= max_level; level++) {
+                    for (unsigned long int: level = 1; level <= max_level; ++level) {
                         h = h / T(2);
                         sum += tanh_sinh_level(f, a, b, h, 1, 2, cutoff);
                         const T: next = sum * h * half;
@@ -371,7 +371,7 @@ safe(compile) {
                 detail::check_steps("trapezoid", steps);
                 const T: h = (b - a) / static_cast<T>(steps);
                 T: total = (f(a) + f(b)) / static_cast<T>(2);
-                for (unsigned long int: i = 1; i < steps; i++) {
+                for (unsigned long int: i = 1; i < steps; ++i) {
                     total += f(a + h * static_cast<T>(i));
                 }
                 return total * h;
@@ -383,7 +383,7 @@ safe(compile) {
                 detail::check_steps("midpoint", steps);
                 const T: h = (b - a) / static_cast<T>(steps);
                 T: total = static_cast<T>(0);
-                for (unsigned long int: i = 0; i < steps; i++) {
+                for (unsigned long int: i = 0; i < steps; ++i) {
                     total += f(a + h * (static_cast<T>(i) + static_cast<T>(0.5)));
                 }
                 return total * h;
@@ -396,7 +396,7 @@ safe(compile) {
                 const unsigned long int: n = steps % 2 == 0 ? steps : steps + 1;
                 const T: h = (b - a) / static_cast<T>(n);
                 T: total = f(a) + f(b);
-                for (unsigned long int: i = 1; i < n; i++) {
+                for (unsigned long int: i = 1; i < n; ++i) {
                     const T: weight = i % 2 == 1 ? static_cast<T>(4) : static_cast<T>(2);
                     total += weight * f(a + h * static_cast<T>(i));
                 }
@@ -420,16 +420,16 @@ safe(compile) {
                 const unsigned long int: rows = max_steps < 32 ? max_steps : 32;
                 T: h = b - a;
                 previous[0] = h / static_cast<T>(2) * (f(a) + f(b));
-                for (unsigned long int: i = 1; i < rows; i++) {
+                for (unsigned long int: i = 1; i < rows; ++i) {
                     h = h / static_cast<T>(2);
                     T: sum = static_cast<T>(0);
                     const unsigned long int: count = static_cast<unsigned long int>(1) << (i - 1);
-                    for (unsigned long int: k = 1; k <= count; k++) {
+                    for (unsigned long int: k = 1; k <= count; ++k) {
                         sum += f(a + static_cast<T>(2 * k - 1) * h);
                     }
                     current[0] = previous[0] / static_cast<T>(2) + h * sum;
                     T: factor = static_cast<T>(1);
-                    for (unsigned long int: j = 1; j <= i; j++) {
+                    for (unsigned long int: j = 1; j <= i; ++j) {
                         factor = factor * static_cast<T>(4);
                         current[j] = current[j - 1] + (current[j - 1] - previous[j - 1]) / (factor - static_cast<T>(1));
                     }
@@ -438,7 +438,7 @@ safe(compile) {
                     if (size <= tolerance) then {
                         return current[i];
                     }
-                    for (unsigned long int: j = 0; j <= i; j++) {
+                    for (unsigned long int: j = 0; j <= i; ++j) {
                         previous[j] = current[j];
                     }
                 }

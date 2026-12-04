@@ -1,0 +1,127 @@
+## std::errors
+graph_error	Thrown for a node id that isn't in the graph, a missing edge's weight, or a sort or path that can't exist
+## std::graphs
+Weight	True for any number type, which edge weights must be
+directed_graph	An empty directed `Graph<T, W>`
+undirected_graph	An empty undirected `Graph<T, W>`
+Direction	Whether edges go one way (`directed`) or both ways (`undirected`)
+Edge	One edge: where it starts, where it ends, and its weight
+Path	A path through a graph as a list of node ids, with its total cost
+Traversal	What a breadth-first or depth-first search gives: the order nodes were reached, the search tree, and for depth-first, the loops found
+Distances	What `shortest_distances` and `bellman_ford` give: the least cost to every node and the tree of shortest paths
+Graph	A graph whose nodes hold values of type `T` and whose edges have weights of type `W` (`float` by default). Nodes are numbered from 0 in the order they were added
+## std::graphs::Edge
+source	The node it starts at
+target	The node it ends at
+weight	Its weight
+constructor	An empty edge, or one from `source_node` to `target_node` with a weight
+reversed	The same edge pointing the other way
+to_string	Text such as `0 -> 2 (5)`
+## std::graphs::Path
+constructor	No path, a path of just `start`, or a list of nodes with its cost
+found	Whether there is a path
+operator bool	The same as `found()`
+empty	True when there is no path
+nodes	The node ids in order
+cost	The total weight
+node_count	The number of nodes
+edge_count	The number of edges, one fewer than the nodes
+size	The number of nodes
+front	The first node
+back	The last node
+start	The first node
+goal	The last node
+operator[]	The node at `index`
+contains	Whether `node` is on the path
+is_simple	Whether no node repeats
+is_cycle	Whether it ends where it starts
+extend	Adds `next` at the end, adding `step_cost` to the cost
+reversed	The same path backwards
+begin	The first node id, for `for` loops
+end	Just past the last node id
+to_string	Text such as `0 -> 2 -> 1`
+## std::graphs::Traversal
+order	The nodes in the order they were reached
+depth	How many edges from the start each node is in the search tree (`std::npos` when not reached)
+parent	Each node's parent in the search tree (-1 for the start and unreached nodes)
+has_cycle	Only from `depth_first_search`: whether a loop can be reached from the start
+cycle	Only from `depth_first_search`: the first loop found, beginning and ending at the same node
+loop_from	Only from `depth_first_search`: where each loop's closing edge starts
+loop_to	Only from `depth_first_search`: where each loop's closing edge ends
+loop_count	How many loops `depth_first_search` ran into
+loop	Loop `index` as a list of ids, like `cycle`
+loops	Every loop as a list of ids
+reached	Whether `node` was reached
+depth_of	The depth of `node`, or `std::npos`
+parent_of	The parent of `node`
+path_to	The search tree's path from the start to `node`
+count	How many nodes were reached
+## std::graphs::Distances
+distance	The least total weight to each node
+reached	Whether each node can be reached
+parent	Each node's parent on its shortest path
+has_negative_cycle	Whether a loop of negative total weight can be reached, which makes some distances meaningless
+reachable	Whether `node` can be reached
+distance_to	The least total weight to `node`
+path_to	The shortest path to `node`
+## std::graphs::Graph
+constructor	An empty directed graph, or one with the given `Direction`
+undirected	An empty undirected graph
+directed	An empty directed graph
+is_directed	Whether edges go one way
+add_node	Adds a node holding `value` and gives its id
+add_nodes	Adds a node for each value and gives their ids
+add_edge	Adds an edge, both ways in an undirected graph
+connect	The same as `add_edge`
+remove_edge	Removes an edge and says whether there was one
+set_weight	Changes an edge's weight, adding the edge if needed
+has_edge	Whether there is an edge from `source` to `target`
+weight	The weight of an edge. Throws a `graph_error` when there is none
+contains	Whether `node` is a node of this graph
+node_count	The number of nodes
+size	The number of nodes
+empty	True when there are no nodes
+edge_count	The number of edges
+value	The value at `node`, which can be changed
+operator[]	The same as `value(node)`
+values	Every node's value, in id order
+nodes	Every node id
+find	The ids of every node holding `value`
+find_first	The first id holding `value`, or `std::npos`
+edges_from	The edges leaving `node`
+edges_to	The edges arriving at `node`
+edges	Every edge
+neighbors	The nodes an edge from `node` leads to
+predecessors	The nodes with an edge leading to `node`
+out_degree	How many edges leave `node`
+in_degree	How many edges arrive at `node`
+degree	How many edges touch `node`
+clear	Removes every node and edge
+reversed	A copy with every edge turned around
+breadth_first_search	Visits nodes level by level from `start`. With `visit(node, depth)`, calls it for each node and stops when it returns `false`
+parallel_breadth_first_search	The same as `breadth_first_search`, splitting each level across `threads` threads (0 means one per core). `visit` runs on the calling thread
+depth_first_search	Visits nodes as deep as possible first from `start`, noting every loop it runs into. With `visit`, stops when it returns `false`
+depth_first_postorder	The nodes in the order a depth-first search finished with them
+reachable	Whether there is any path from `source` to `target`
+hop_distances	The fewest edges from `start` to each node (`std::npos` when unreachable)
+breadth_first_path	A path from `start` to `goal` with the fewest edges
+depth_first_path	The first path from `start` to `goal` that depth-first search finds
+shortest_distances	The least total weight from `start` to every node, by Dijkstra's algorithm, or Bellman–Ford when some weight is negative
+bellman_ford	The same as `shortest_distances`, always by Bellman–Ford
+shortest_path	The path of least total weight. Throws a `graph_error` when a negative loop makes it meaningless
+a_star	The least-weight path guided by `heuristic(node)`, an estimate of the remaining cost that never overestimates
+all_simple_paths	Every path from `start` to `goal` that doesn't repeat a node, with at most `max_edges` edges
+connected_components	The groups of nodes joined by edges, ignoring direction
+undirected_copy	An undirected copy
+is_connected	Whether every node is in one group
+strongly_connected_components	The groups where every node can reach every other, following direction
+topological_sort	The nodes of a directed graph with every edge pointing forward. Throws a `graph_error` when there is a loop
+find_cycle	A loop anywhere in the graph, or an empty path
+has_cycle	Whether there is a loop anywhere
+is_acyclic	Whether there is no loop
+is_tree	Whether it is connected with no loops
+is_bipartite	Whether the nodes split into two groups with every edge going between them
+minimum_spanning_tree	The edges of a minimum spanning tree (a forest when the graph isn't connected), by Kruskal's algorithm
+path_values	The node values along `path`
+path_is_valid	Whether every step of `path` is an edge of this graph
+to_string	A summary line, then one line per edge, such as `0 -> 2 (5)`

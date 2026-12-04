@@ -416,6 +416,11 @@ Type* TypeWalker::type_binary(nodes::BinaryExpression* b, Symbol*& resolved_op) 
             SemanticError::emit(m_reporter, file_of(b), b->line, "Lazy", why);
             return l;
         }
+        const std::string final_why = final_write_problem(b->left);
+        if (!final_why.empty()) {
+            SemanticError::emit(m_reporter, file_of(b), b->line, "Final", final_why);
+            return l;
+        }
     }
 
     if (record_symbol_of(l) || record_symbol_of(r)) {
@@ -551,6 +556,10 @@ Type* TypeWalker::type_unary(nodes::UnaryExpression* u, Symbol*& resolved_op) {
     }
 
     if (u->op == K::DoublePlus || u->op == K::DoubleMinus) {
+        if (const std::string final_why = final_write_problem(u->operand); !final_why.empty()) {
+            SemanticError::emit(m_reporter, file_of(u), u->line, "Final", final_why);
+            return t;
+        }
         if (record_symbol_of(t)) {
             nodes::OverloadableOperator want = nodes::classify_single_operator(u->op);
             OpResult res = resolve_incdec(t, want, !u->is_prefix());
@@ -608,6 +617,7 @@ void TypeWalker::walk_param_defaults(const nodes::FunctionParameters* ps) {
     if (!ps) return;
 
     for (nodes::FunctionParameter* p : ps->m_params) {
+        if (p) check_final_modifiers(p->get_type().modifiers, p, "the parameter '" + std::string(p->get_name()) + "'");
         if (!p || !p->has_initializer()) continue;
         nodes::ASTNode* d = const_cast<nodes::ASTNode*>(p->get_initializer());
         walk_expr(d);
@@ -845,6 +855,13 @@ Type* TypeWalker::type_call(nodes::CallExpression* c, const std::vector<Type*>& 
         std::vector<std::size_t> fixed_params;
         for (Symbol* s : cand_syms) fixed_params.push_back(fixed_parameter_count(s));
         Selection sel = select_overload(matches, from_template, fixed_params);
+        if (sel.status == SelectStatus::Ambiguous) {
+            std::vector<CandidateMatch> narrowed = matches;
+            if (prefer_more_constrained(narrowed, cand_origins)) {
+                const Selection again = select_overload(narrowed, from_template, fixed_params);
+                if (again.status == SelectStatus::Ok) sel = again;
+            }
+        }
 
         if (sel.status == SelectStatus::NoMatch) {
             if (m_inst && m_inst->constraint_failures != constraint_failures_before) {
@@ -1740,10 +1757,14 @@ void TypeWalker::mark_safe_subtree(nodes::ASTNode* n, std::uint8_t level) {
 }
 
 TypeWalker::SelfRules TypeWalker::enter_self_rules(nodes::ASTNode* fn, Symbol* sym, nodes::FunctionParameters* params, bool special) {
-    SelfRules saved{ m_explicit_self, m_self_by_value, m_receiver_this };
+    SelfRules saved{ m_explicit_self, m_self_by_value, m_receiver_this, m_final_self };
     m_explicit_self = false;
     m_self_by_value = false;
     m_receiver_this = nullptr;
+    m_final_self = params && params->receiver_final && !params->receiver_by_value();
+    if (params && params->receiver_final && (params->receiver == nodes::Receiver::ConstRef || params->receiver == nodes::Receiver::ConstValue)) {
+        SemanticWarning::emit(m_warnings, file_of(fn), params->receiver_line ? params->receiver_line : fn->line, "Final", "'final const self' is the same as 'const self': a const receiver already can't be assigned, so 'final' adds nothing");
+    }
 
     const Scope* owner = sym ? sym->owner : nullptr;
     while (owner && owner->kind == Scope::Kind::Template) owner = owner->parent;
@@ -1798,6 +1819,34 @@ void TypeWalker::restore_self_rules(const SelfRules& saved) {
     m_explicit_self = saved.explicit_self;
     m_self_by_value = saved.by_value;
     m_receiver_this = saved.receiver_this;
+    m_final_self = saved.final_self;
+}
+
+std::string TypeWalker::final_write_problem(nodes::ASTNode* target) {
+    if (!target) return std::string();
+    if (target->kind == K::Identifier) {
+        const Symbol* s = static_cast<nodes::Identifier*>(target)->resolved;
+        if (!s || !s->decl) return std::string();
+        const modifiers::RawModifiers* mods = nullptr;
+        if (s->decl->kind == K::VariableDeclaration) mods = &static_cast<nodes::VariableDeclaration*>(s->decl)->m_type_info.modifiers;
+        else if (s->decl->kind == K::FunctionParameter) mods = &static_cast<nodes::FunctionParameter*>(s->decl)->get_type().modifiers;
+        if (!mods || !mods->is_final()) return std::string();
+        return "'" + std::string(s->name) + "' is final, so it can't be assigned again; it can still change through its methods and fields";
+    }
+    if (m_final_self && target->kind == K::DereferenceExpression) {
+        const nodes::ASTNode* op = static_cast<nodes::DereferenceExpression*>(target)->operand;
+        if (op && op->kind == K::Literal && static_cast<const nodes::Literal*>(op)->get_kind() == tokenizing::Token::Kind::ThisKeyword) {
+            return "the receiver is 'final self', so 'self' can't be assigned again; it can still change through its methods and fields";
+        }
+    }
+    return std::string();
+}
+
+void TypeWalker::check_final_modifiers(const modifiers::RawModifiers& m, const nodes::ASTNode* site, std::string_view what) {
+    if (!m.is_final()) return;
+    if (m.has(modifiers::RawModifiers::Const) || m.has(modifiers::RawModifiers::Constexpr) || m.has(modifiers::RawModifiers::Constinit)) {
+        SemanticWarning::emit(m_warnings, file_of(site), site->line, "Final", std::string(what) + " is already constant, so 'final' adds nothing");
+    }
 }
 
 void TypeWalker::check_bare_member(nodes::Identifier* id) {

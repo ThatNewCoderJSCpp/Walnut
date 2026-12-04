@@ -136,8 +136,8 @@ safe(compile) {
                 } end function contains
 
                 function is_simple(const self&) -> bool {
-                    for (unsigned long int: i = 0; i < self.steps.size(); i++) {
-                        for (unsigned long int: j = i + 1; j < self.steps.size(); j++) {
+                    for (unsigned long int: i = 0; i < self.steps.size(); ++i) {
+                        for (unsigned long int: j = i + 1; j < self.steps.size(); ++j) {
                             if (self.steps[i] == self.steps[j]) then {
                                 return false;
                             }
@@ -161,7 +161,7 @@ safe(compile) {
                 function reversed(const self&) -> Path {
                     std::collections::Vector<unsigned long int>: out;
                     for (unsigned long int: i = self.steps.size(); i > 0;) {
-                        i--;
+                        --i;
                         out.push_back(self.steps[i]);
                     }
                     return Path(out, self.total);
@@ -188,7 +188,7 @@ safe(compile) {
                         return "(no path)";
                     }
                     string: out;
-                    for (unsigned long int: i = 0; i < self.steps.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.steps.size(); ++i) {
                         if (i > 0) then {
                             out += " -> ";
                         }
@@ -226,7 +226,7 @@ safe(compile) {
                     }
                     std::collections::Vector<unsigned long int>: out;
                     for (unsigned long int: i = back.size(); i > 0;) {
-                        i--;
+                        --i;
                         out.push_back(back[i]);
                     }
                     out.push_back(self.loop_to[index]);
@@ -235,7 +235,7 @@ safe(compile) {
 
                 function loops(const self&) -> std::collections::Vector<std::collections::Vector<unsigned long int>> {
                     std::collections::Vector<std::collections::Vector<unsigned long int>>: out;
-                    for (unsigned long int: i = 0; i < self.loop_from.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.loop_from.size(); ++i) {
                         out.push_back(self.loop(i));
                     }
                     return out;
@@ -265,7 +265,7 @@ safe(compile) {
                     }
                     std::collections::Vector<unsigned long int>: forward;
                     for (unsigned long int: i = out.size(); i > 0;) {
-                        i--;
+                        --i;
                         forward.push_back(out[i]);
                     }
                     return forward;
@@ -305,11 +305,11 @@ safe(compile) {
                     while (at != std::npos && guard <= self.parent.size()) {
                         back.push_back(at);
                         at = self.parent[at];
-                        guard++;
+                        ++guard;
                     }
                     std::collections::Vector<unsigned long int>: forward;
                     for (unsigned long int: i = back.size(); i > 0;) {
-                        i--;
+                        --i;
                         forward.push_back(back[i]);
                     }
                     return Path<W>(forward, self.distance[node]);
@@ -336,7 +336,7 @@ safe(compile) {
                         return;
                     }
                     std::collections::Vector<std::threading::Thread>: helpers;
-                    for (unsigned long int: p = 1; p < parts; p++) {
+                    for (unsigned long int: p = 1; p < parts; ++p) {
                         helpers.push_back(std::threading::Thread([&work, p]() -> void {
                             work(p);
                         }));
@@ -372,7 +372,7 @@ safe(compile) {
                         unsigned long int: i = self.items.size() - 1;
                         while (i > 0) {
                             const unsigned long int: up = (i - 1) / 2;
-                            if (!(self.items[i].cost < self.items[up].cost)) then {
+                            if (self.items[i].cost >= self.items[up].cost) then {
                                 break;
                             }
                             const HeapItem<W>: held = self.items[i];
@@ -412,7 +412,7 @@ safe(compile) {
                 function reverse_ids(const std::collections::Vector<unsigned long int>&: ids) -> std::collections::Vector<unsigned long int> {
                     std::collections::Vector<unsigned long int>: out;
                     for (unsigned long int: i = ids.size(); i > 0;) {
-                        i--;
+                        --i;
                         out.push_back(ids[i]);
                     }
                     return out;
@@ -477,7 +477,7 @@ safe(compile) {
                     }
                     const std::collections::Vector<unsigned long int>: forward = detail::reverse_ids(back);
                     Path<W>: out(start);
-                    for (unsigned long int: i = 1; i < forward.size(); i++) {
+                    for (unsigned long int: i = 1; i < forward.size(); ++i) {
                         out.extend(forward[i], self.edge_cost(forward[static_cast<unsigned long int>(i - 1)], forward[i]));
                     }
                     return out;
@@ -607,11 +607,11 @@ safe(compile) {
                 function edge_count(const self&) -> unsigned long int {
                     unsigned long int: total = 0;
                     unsigned long int: loops = 0;
-                    for (unsigned long int: i = 0; i < self.adjacency.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.adjacency.size(); ++i) {
                         for (const Edge<W>&: e in self.adjacency[i]) {
-                            total++;
+                            ++total;
                             if (e.target == i) then {
-                                loops++;
+                                ++loops;
                             }
                         }
                     }
@@ -642,7 +642,7 @@ safe(compile) {
 
                 function nodes(const self&) -> std::collections::Vector<unsigned long int> {
                     std::collections::Vector<unsigned long int>: out;
-                    for (unsigned long int: i = 0; i < self.node_values.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.node_values.size(); ++i) {
                         out.push_back(i);
                     }
                     return out;
@@ -650,7 +650,7 @@ safe(compile) {
 
                 function find(const self&, const T&: value) -> std::collections::Vector<unsigned long int> {
                     std::collections::Vector<unsigned long int>: out;
-                    for (unsigned long int: i = 0; i < self.node_values.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.node_values.size(); ++i) {
                         if (self.node_values[i] == value) then {
                             out.push_back(i);
                         }
@@ -659,7 +659,7 @@ safe(compile) {
                 } end function find
 
                 function find_first(const self&, const T&: value) -> unsigned long int {
-                    for (unsigned long int: i = 0; i < self.node_values.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.node_values.size(); ++i) {
                         if (self.node_values[i] == value) then {
                             return i;
                         }
@@ -675,7 +675,7 @@ safe(compile) {
                 function edges_to(const self&, unsigned long int: node) -> std::collections::Vector<Edge<W>> {
                     self.check(node);
                     std::collections::Vector<Edge<W>>: out;
-                    for (unsigned long int: i = 0; i < self.adjacency.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.adjacency.size(); ++i) {
                         for (const Edge<W>&: e in self.adjacency[i]) {
                             if (e.target == node) then {
                                 out.push_back(e);
@@ -687,7 +687,7 @@ safe(compile) {
 
                 function edges(const self&) -> std::collections::Vector<Edge<W>> {
                     std::collections::Vector<Edge<W>>: out;
-                    for (unsigned long int: i = 0; i < self.adjacency.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.adjacency.size(); ++i) {
                         for (const Edge<W>&: e in self.adjacency[i]) {
                             if (self.is_directed_graph || e.source <= e.target) then {
                                 out.push_back(e);
@@ -709,7 +709,7 @@ safe(compile) {
                 function predecessors(const self&, unsigned long int: node) -> std::collections::Vector<unsigned long int> {
                     self.check(node);
                     std::collections::Vector<unsigned long int>: out;
-                    for (unsigned long int: i = 0; i < self.adjacency.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.adjacency.size(); ++i) {
                         for (const Edge<W>&: e in self.adjacency[i]) {
                             if (e.target == node) then {
                                 out.push_back(i);
@@ -743,7 +743,7 @@ safe(compile) {
                     for (const T&: v in self.node_values) {
                         out.add_node(v);
                     }
-                    for (unsigned long int: i = 0; i < self.adjacency.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.adjacency.size(); ++i) {
                         for (const Edge<W>&: e in self.adjacency[i]) {
                             if (self.is_directed_graph) then {
                                 out.link(e.target, e.source, e.weight);
@@ -767,7 +767,7 @@ safe(compile) {
                     queue.push_back(start);
                     while (head < queue.size()) {
                         const unsigned long int: at = queue[head];
-                        head++;
+                        ++head;
                         out.order.push_back(at);
                         for (const Edge<W>&: e in self.adjacency[at]) {
                             if (out.depth[static_cast<unsigned long int>(e.target)] == std::npos) then {
@@ -792,7 +792,7 @@ safe(compile) {
                     queue.push_back(start);
                     while (head < queue.size()) {
                         const unsigned long int: at = queue[head];
-                        head++;
+                        ++head;
                         out.order.push_back(at);
                         if (!visit(at, out.depth[at])) then {
                             break;
@@ -854,7 +854,7 @@ safe(compile) {
                             const unsigned long int: lo = count * part / parts;
                             const unsigned long int: hi = count * (part + 1) / parts;
                             std::collections::Vector<unsigned long int>&: mine = found[part];
-                            for (unsigned long int: i = lo; i < hi; i++) {
+                            for (unsigned long int: i = lo; i < hi; ++i) {
                                 const unsigned long int: at = frontier[i];
                                 for (const Edge<W>&: e in self.adjacency[at]) {
                                     if (claims.take_first(e.target)) then {
@@ -867,7 +867,7 @@ safe(compile) {
                         };
                         detail::run_parts(parts, expanding);
 
-                        level++;
+                        ++level;
                         frontier.clear();
                         for (const std::collections::Vector<unsigned long int>&: piece in found) {
                             for (unsigned long int: node in piece) {
@@ -1053,9 +1053,9 @@ safe(compile) {
                     out.reached = std::collections::Vector<bool>::filled(n, false);
                     out.parent = std::collections::Vector<unsigned long int>::filled(n, std::npos);
                     out.reached[start] = true;
-                    for (unsigned long int: round = 0; round < n; round++) {
+                    for (unsigned long int: round = 0; round < n; ++round) {
                         bool: changed = false;
-                        for (unsigned long int: at = 0; at < n; at++) {
+                        for (unsigned long int: at = 0; at < n; ++at) {
                             if (!out.reached[at]) then {
                                 continue;
                             }
@@ -1176,7 +1176,7 @@ safe(compile) {
                     std::collections::Vector<std::collections::Vector<unsigned long int>>: out;
                     std::collections::Vector<bool>: seen = std::collections::Vector<bool>::filled(n, false);
                     const Graph: both = self.is_directed_graph ? self.undirected_copy() : *this;
-                    for (unsigned long int: s = 0; s < n; s++) {
+                    for (unsigned long int: s = 0; s < n; ++s) {
                         if (seen[s]) then {
                             continue;
                         }
@@ -1194,7 +1194,7 @@ safe(compile) {
                     for (const T&: v in self.node_values) {
                         out.add_node(v);
                     }
-                    for (unsigned long int: i = 0; i < self.adjacency.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.adjacency.size(); ++i) {
                         for (const Edge<W>&: e in self.adjacency[i]) {
                             if (!self.is_directed_graph && e.target < e.source) then {
                                 continue;
@@ -1213,7 +1213,7 @@ safe(compile) {
                     const unsigned long int: n = self.node_values.size();
                     std::collections::Vector<bool>: seen = std::collections::Vector<bool>::filled(n, false);
                     std::collections::Vector<unsigned long int>: finish;
-                    for (unsigned long int: s = 0; s < n; s++) {
+                    for (unsigned long int: s = 0; s < n; ++s) {
                         if (seen[s]) then {
                             continue;
                         }
@@ -1244,7 +1244,7 @@ safe(compile) {
                     std::collections::Vector<bool>: assigned = std::collections::Vector<bool>::filled(n, false);
                     std::collections::Vector<std::collections::Vector<unsigned long int>>: out;
                     for (unsigned long int: i = finish.size(); i > 0;) {
-                        i--;
+                        --i;
                         const unsigned long int: s = finish[i];
                         if (assigned[s]) then {
                             continue;
@@ -1275,13 +1275,13 @@ safe(compile) {
                     }
                     const unsigned long int: n = self.node_values.size();
                     std::collections::Vector<unsigned long int>: incoming = std::collections::Vector<unsigned long int>::filled(n, 0);
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         for (const Edge<W>&: e in self.adjacency[i]) {
                             incoming[static_cast<unsigned long int>(e.target)] = incoming[static_cast<unsigned long int>(e.target)] + 1;
                         }
                     }
                     std::collections::Vector<unsigned long int>: ready;
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         if (incoming[i] == 0) then {
                             ready.push_back(i);
                         }
@@ -1290,7 +1290,7 @@ safe(compile) {
                     unsigned long int: head = 0;
                     while (head < ready.size()) {
                         const unsigned long int: at = ready[head];
-                        head++;
+                        ++head;
                         order.push_back(at);
                         for (const Edge<W>&: e in self.adjacency[at]) {
                             incoming[static_cast<unsigned long int>(e.target)] = incoming[static_cast<unsigned long int>(e.target)] - 1;
@@ -1308,14 +1308,14 @@ safe(compile) {
                 function find_cycle(const self&) -> Path<W> {
                     const unsigned long int: n = self.node_values.size();
                     std::collections::Vector<bool>: covered = std::collections::Vector<bool>::filled(n, false);
-                    for (unsigned long int: s = 0; s < n; s++) {
+                    for (unsigned long int: s = 0; s < n; ++s) {
                         if (covered[s]) then {
                             continue;
                         }
                         const Traversal: t = self.depth_first_search(s);
                         if (t.has_cycle) then {
                             Path<W>: out(t.cycle[0]);
-                            for (unsigned long int: i = 1; i < t.cycle.size(); i++) {
+                            for (unsigned long int: i = 1; i < t.cycle.size(); ++i) {
                                 out.extend(t.cycle[i], self.edge_cost(t.cycle[static_cast<unsigned long int>(i - 1)], t.cycle[i]));
                             }
                             return out;
@@ -1346,7 +1346,7 @@ safe(compile) {
                     const unsigned long int: n = self.node_values.size();
                     const Graph: both = self.is_directed_graph ? self.undirected_copy() : *this;
                     std::collections::Vector<unsigned long int>: side = std::collections::Vector<unsigned long int>::filled(n, std::npos);
-                    for (unsigned long int: s = 0; s < n; s++) {
+                    for (unsigned long int: s = 0; s < n; ++s) {
                         if (side[s] != std::npos) then {
                             continue;
                         }
@@ -1356,7 +1356,7 @@ safe(compile) {
                         queue.push_back(s);
                         while (head < queue.size()) {
                             const unsigned long int: at = queue[head];
-                            head++;
+                            ++head;
                             for (const Edge<W>&: e in both.adjacency[at]) {
                                 if (side[static_cast<unsigned long int>(e.target)] == std::npos) then {
                                     side[static_cast<unsigned long int>(e.target)] = 1 - side[at];
@@ -1373,17 +1373,17 @@ safe(compile) {
                 function minimum_spanning_tree(const self&) -> std::collections::Vector<Edge<W>> {
                     const unsigned long int: n = self.node_values.size();
                     std::collections::Vector<Edge<W>>: all = self.undirected_copy().edges();
-                    for (unsigned long int: i = 1; i < all.size(); i++) {
+                    for (unsigned long int: i = 1; i < all.size(); ++i) {
                         unsigned long int: j = i;
                         while (j > 0 && all[j].weight < all[static_cast<unsigned long int>(j - 1)].weight) {
                             const Edge<W>: held = all[j];
                             all[j] = all[static_cast<unsigned long int>(j - 1)];
                             all[static_cast<unsigned long int>(j - 1)] = held;
-                            j--;
+                            --j;
                         }
                     }
                     std::collections::Vector<unsigned long int>: root;
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         root.push_back(i);
                     }
                     std::collections::Vector<Edge<W>>: out;
@@ -1415,7 +1415,7 @@ safe(compile) {
                 } end function path_values
 
                 function path_is_valid(const self&, const Path<W>&: path) -> bool {
-                    for (unsigned long int: i = 1; i < path.node_count(); i++) {
+                    for (unsigned long int: i = 1; i < path.node_count(); ++i) {
                         if (!self.has_edge(path[static_cast<unsigned long int>(i - 1)], path[i])) then {
                             return false;
                         }

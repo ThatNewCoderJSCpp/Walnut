@@ -1,0 +1,117 @@
+## std::algorithms
+distance	How many steps from `first` to `last`
+next	The iterator `n` steps on
+prev	The iterator `n` steps back
+iter_swap	Swaps the elements two iterators point at
+for_each	Calls `func` on every element, and gives `func` back
+for_each_indexed	Calls `func(index, element)` on every element
+count	How many elements equal `value`
+count_if	How many elements pass `pred`
+find	The first element equal to `value`, or `last`
+find_if	The first element that passes `pred`, or `last`
+find_if_not	The first element that fails `pred`, or `last`
+find_last	The last element equal to `value`, or `last`
+find_last_if	The last element that passes `pred`, or `last`
+index_of	The position of the first element equal to `value`, or `std::npos`
+index_if	The position of the first element that passes `pred`, or `std::npos`
+contains	Whether an element equals `value`
+contains_if	Whether an element passes `pred`
+all_of	Whether every element passes `pred`
+any_of	Whether some element passes `pred`
+none_of	Whether no element passes `pred`
+adjacent_find	The first of two neighbours that are equal (or pass `pred`), or `last`
+find_first_of	The first element that equals any element of the second range, or `last`
+search	Where the second range first appears as a run, or `last`
+search_n	Where `n` copies of `value` first appear in a row, or `last`
+equal	Whether two ranges hold equal elements in the same order
+mismatch	The position of the first element where two ranges differ
+starts_with	Whether the range begins with the second range
+ends_with	Whether the range ends with the second range
+lexicographical_compare	Whether the first range sorts before the second, element by element
+min_element	The smallest element, optionally by `comp`; the first one when there are ties
+max_element	The largest element, optionally by `comp`
+minmax_element	The smallest and largest elements as a `Range`
+accumulate	`init` combined with every element in order, by `+` or `op`
+reduce	The same as `accumulate`
+prefix_sum	Writes the running totals to `out`
+fill	Sets every element to `value`
+iota	Sets the elements to `start`, `start + 1`, and so on
+generate	Sets every element to `gen()`
+copy	Copies the range to `out` and gives the end of what was written
+copy_n	Copies `n` elements to `out`
+copy_if	Copies the elements that pass `pred` to `out`
+move_to	Moves the range to `out`
+transform	Writes `op(x)` for each element to `out`
+transform_in_place	Replaces each element with `op(x)`
+replace	Replaces every `old_value` with `new_value` and gives how many
+replace_if	Replaces every element that passes `pred` and gives how many
+remove_if	Moves the elements that fail `pred` to the front and gives the new end
+remove	Moves the elements not equal to `value` to the front and gives the new end
+unique	Removes runs of equal neighbours (or ones `same` matches), keeping the first, and gives the new end
+reverse	Reverses the order
+rotate	Turns the range so `middle` comes first, and gives where `first` ended up
+rotate_left	Moves every element `n` places towards the front, wrapping around
+rotate_right	Moves every element `n` places towards the back, wrapping around
+swap_ranges	Swaps two ranges element by element
+shuffle	Puts the elements in a random order
+partition	Moves the elements that pass `pred` to the front and gives where the rest start
+stable_partition	The same, keeping each group's order
+is_partitioned	Whether every element that passes `pred` comes before every one that fails
+is_sorted_until	The first element out of ascending order (or out of `comp`'s order), or `last`
+is_sorted_until_descending	The first element out of descending order, or `last`
+is_sorted	Whether the range is in ascending order, or `comp`'s order
+is_sorted_descending	Whether the range is in descending order
+sort	Sorts in ascending order (or by `comp`), keeping equal elements in their order. Adaptive: fast on data that's nearly sorted
+sort_unstable	Sorts as fast as possible, without keeping equal elements in order
+unstable_sort	The same as `sort_unstable`
+auto_sort	Sorts by whichever method is fastest for the data, without keeping equal elements in order
+sort_descending	Sorts in descending order, stably
+sort_unstable_descending	Sorts in descending order, as fast as possible
+auto_sort_descending	Sorts in descending order by the fastest method
+sort_by	Sorts by `key(x)`, stably
+sort_by_descending	Sorts by `key(x)`, largest first, stably
+intro_sort	Sorts with introsort (quicksort falling back to heapsort)
+stable_sort	The same as `sort`
+stable_sort_descending	The same as `sort_descending`
+stable_sort_by	The same as `sort_by`
+stable_sort_by_descending	The same as `sort_by_descending`
+merge_sort	Sorts with merge sort, stably
+quick_sort	Sorts with quicksort
+heap_sort	Sorts with heapsort
+insertion_sort	Sorts with insertion sort, stably; quick for short or nearly sorted ranges
+selection_sort	Sorts with selection sort
+bubble_sort	Sorts with bubble sort, stably
+cocktail_sort	Sorts with cocktail shaker sort, stably
+gnome_sort	Sorts with gnome sort, stably
+shell_sort	Sorts with Shell sort
+counting_sort	Sorts integers by counting each value; best for a small range of values
+radix_sort	Sorts integers digit by digit
+partial_sort	Puts the smallest elements, sorted, before `middle`; the rest are in no order
+nth_element	Puts the element that belongs at `nth` there, with smaller ones before it and larger after
+make_heap	Arranges the range as a max-heap
+push_heap	Adds the last element to the heap before it
+pop_heap	Moves the largest element to the end and keeps the rest a heap
+sort_heap	Turns a heap into a sorted range
+is_heap	Whether the range is a heap
+lower_bound	In a sorted range, the first element not less than `value`
+upper_bound	In a sorted range, the first element greater than `value`
+equal_range	In a sorted range, the run of elements equal to `value`
+binary_search	Whether a sorted range holds `value`
+binary_find	An element equal to `value` in a sorted range, or `last`
+exponential_search	Finds `value` in a sorted range by doubling steps and then a binary search; good when it's near the front
+interpolation_search	Finds a number in a sorted, evenly spread range by guessing its position; or `last`
+fibonacci_search	Finds `value` in a sorted range with Fibonacci-sized steps; or `last`
+merge	Merges two sorted ranges into `out`
+inplace_merge	Merges the sorted halves before and after `middle` in place
+set_union	Writes the elements in either sorted range to `out`
+set_intersection	Writes the elements in both sorted ranges to `out`
+set_difference	Writes the elements of the first sorted range that aren't in the second to `out`
+includes	Whether every element of the second sorted range is in the first
+Range	A pair of iterators, as `minmax_element` and `equal_range` give
+## std::algorithms::Range
+first	The start
+last	The end
+constructor	An empty range, or from `a` to `b`
+begin	The start
+end	The end
+empty	Whether it holds nothing

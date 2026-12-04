@@ -783,9 +783,9 @@ safe(compile) {
                 function years_until(const self&, const Date&: other) noexcept -> long int {
                     long int: years = other.year() - self.year();
                     if (years > 0 && (other.month() < self.month() || (other.month() == self.month() && other.day() < self.day()))) then {
-                        years--;
+                        --years;
                     } else if (years < 0 && (other.month() > self.month() || (other.month() == self.month() && other.day() > self.day()))) then {
-                        years++;
+                        ++years;
                     }
                     return years;
                 } end function years_until
@@ -803,12 +803,12 @@ safe(compile) {
                 }
 
                 operator(++) function(self&) noexcept -> Date& {
-                    self.days_since_epoch++;
+                    ++self.days_since_epoch;
                     return *this;
                 }
 
                 operator(--) function(self&) noexcept -> Date& {
-                    self.days_since_epoch--;
+                    --self.days_since_epoch;
                     return *this;
                 }
 
@@ -1548,7 +1548,7 @@ safe(compile) {
                     if (now < self.next_tick) then {
                         return false;
                     }
-                    self.count++;
+                    ++self.count;
                     self.next_tick += self.period.nanos;
                     if (self.next_tick <= now) then {
                         const long int: behind = (now - self.next_tick) / self.period.nanos + 1;
@@ -1592,7 +1592,7 @@ safe(compile) {
                     const long int: now = detail::Native::steady_nanos();
                     self.last_delta = Duration(now - self.last);
                     self.last = now;
-                    self.frame_count++;
+                    ++self.frame_count;
                     const float: dt = self.last_delta.as_seconds();
                     self.smoothed = self.frame_count == 1 ? dt : self.smoothed * 0.9 + dt * 0.1;
                     return self.last_delta;

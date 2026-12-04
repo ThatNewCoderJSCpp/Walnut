@@ -115,3 +115,36 @@ The class `std::errors::integration_error` is thrown, with a message from `what(
 
 - C++ has no integration in its standard library.
 - Exact answers come from Fizmo's integrator, and the numeric methods work for every Walnut float width and `BigFloat`.
+
+## Reference
+
+Every public name in `integration`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::integration_error` (class)
+
+Thrown when no antiderivative is found, or a numeric integral can't reach its tolerance.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `integration_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::integration`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Expression` (type) | | `std::symbolic::Expression` | The symbolic expression type, `std::symbolic::Expression` |
+| `Float<T>` (concept) | | `bool` | True for the built-in float types |
+| `try_antiderivative` | `(const Expression&: f, const string&: name, Expression&: result)` | `bool` | Puts an antiderivative of `f` with respect to `name` in `result` and gives `true`, or gives `false` without throwing |
+| `antiderivative` | `(const Expression&: f, const string&: name)` | `Expression` | An antiderivative of `f` with respect to `name`, with no constant added. Throws an `integration_error` when none is found |
+| `integrate` | `(const Expression&: f, const string&: name)`<br>`(const Expression&: f, const string&: name, const Expression&: lower, const Expression&: upper)`<br>`(const Expression&: f, const string&: name, const T&: lower, const T&: upper)` | `Expression` | With two arguments, an antiderivative; with bounds, the exact definite integral from `lower` to `upper`, simplified. Throws an `integration_error` when no antiderivative is found |
+| `adaptive_simpson<T>` | `(const Expression&: f, const string&: name, const T&: a, const T&: b, const T&: tolerance, unsigned long int: max_depth = 50)`<br>`(function(T) -> T: f, const T&: a, const T&: b, const T&: tolerance, unsigned long int: max_depth = 50)` | `T` | A numeric integral by Simpson's rule, splitting the interval where needed. Uses the ends of the interval |
+| `adaptive_gauss<T>` | `(const Expression&: f, const string&: name, const T&: a, const T&: b, const T&: tolerance, unsigned long int: max_depth = 60)`<br>`(function(T) -> T: f, const T&: a, const T&: b, const T&: tolerance, unsigned long int: max_depth = 60)` | `T` | A numeric integral by 16-point Gauss–Legendre, splitting the interval where needed. Never evaluates the ends |
+| `value<T>` | `(const Expression&: f, const string&: name, const T&: a, const T&: b, const T&: tolerance)` | `T` | The definite integral in `T`: exact when an antiderivative is found, otherwise tanh-sinh and then adaptive Gauss–Legendre. The one to use in most programs |
+| `tanh_sinh<T>` | `(const Expression&: f, const string&: name, const T&: a, const T&: b, const T&: tolerance, unsigned long int: max_level = 14)`<br>`(function(T) -> T: f, const T&: a, const T&: b, const T&: tolerance, unsigned long int: max_level = 14)` | `T` | A numeric integral by tanh-sinh (double exponential) quadrature, good for integrands that blow up at an end. Skips infinite and NaN values |
+| `trapezoid<T>` | `(function(T) -> T: f, const T&: a, const T&: b, unsigned long int: steps = 1000)` | `T` | The trapezoid rule with `steps` equal pieces |
+| `midpoint<T>` | `(function(T) -> T: f, const T&: a, const T&: b, unsigned long int: steps = 1000)` | `T` | The midpoint rule with `steps` equal pieces |
+| `simpson<T>` | `(function(T) -> T: f, const T&: a, const T&: b, unsigned long int: steps = 1000)` | `T` | Simpson's rule with `steps` equal pieces (one more if `steps` is odd) |
+| `romberg<T>` | `(function(T) -> T: f, const T&: a, const T&: b, const T&: tolerance, unsigned long int: max_steps = 20)` | `T` | Romberg integration, refining until `tolerance` or `max_steps` |
+| `gauss_legendre<T>` | `(function(T) -> T: f, const T&: a, const T&: b, unsigned long int: points = 16)` | `T` | One Gauss–Legendre rule with 1 to 64 points, exact for polynomials of degree below `2 * points` |

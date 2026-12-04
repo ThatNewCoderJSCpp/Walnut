@@ -853,3 +853,610 @@ Both of these have a `message` field and a `what()` method that gives it.
 |---|---|
 | `std::errors::empty_sequence` | `std::core::element_of` on something empty |
 | `std::errors::match_error` | A [`match`](../../documentation.md#match) used as an expression when no case fits and there is no `default`, or a type pattern whose value isn't of that type |
+
+## Reference
+
+Every public name in `core`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `true_type` (type) | | `bool_constant<true>` | `bool_constant<true>` |
+| `false_type` (type) | | `bool_constant<false>` | `bool_constant<false>` |
+| `enable_if_t<Condition, T>` (type) | | `enable_if<Condition, T>::type` | `T` when `Condition` is true; otherwise the template doesn't fit |
+| `Predicate<T>` (type) | | `function(const T&) -> bool` | A function that takes a `T` and gives a `bool` |
+| `Compare<T>` (type) | | `function(const T&, const T&) -> bool` | A function that says whether one `T` goes before another |
+| `Action<T>` (type) | | `function(T&) -> void` | A function that does something to a `T` |
+| `Transform<T, U>` (type) | | `function(const T&) -> U` | A function that turns a `T` into a `U` |
+| `Combine<U, T>` (type) | | `function(const U&, const T&) -> U` | A function that folds a `T` into a running `U` |
+| `Supplier<T>` (type) | | `function() -> T` | A function that makes a `T` |
+| `hardware_float` (type) | | `__hardware(short short float)` | The CPU's 32-bit float, fast and IEEE 754 |
+| `hardware_double` (type) | | `__hardware(short float)` | The CPU's 64-bit float |
+| `hardware_int8` (type) | | `__hardware(short short int)` | The CPU's 8-bit integer, wrapping on overflow |
+| `hardware_int16` (type) | | `__hardware(short int)` | The CPU's 16-bit integer |
+| `hardware_int32` (type) | | `__hardware(int)` | The CPU's 32-bit integer |
+| `hardware_int64` (type) | | `__hardware(long int)` | The CPU's 64-bit integer |
+| `hardware_uint8` (type) | | `__hardware(unsigned short short int)` | The CPU's 8-bit unsigned integer |
+| `hardware_uint16` (type) | | `__hardware(unsigned short int)` | The CPU's 16-bit unsigned integer |
+| `hardware_uint32` (type) | | `__hardware(unsigned int)` | The CPU's 32-bit unsigned integer |
+| `hardware_uint64` (type) | | `__hardware(unsigned long int)` | The CPU's 64-bit unsigned integer |
+| `hardware_int` (type) | | `hardware_int32` | The same as `hardware_int32` |
+| `hardware_uint` (type) | | `hardware_uint32` | The same as `hardware_uint32` |
+| `less_than<T>` | `(const T&: a, const T&: b)` | `bool` | `a < b` |
+| `leq<T>` | `(const T&: a, const T&: b)` | `bool` | `a <= b` |
+| `greater_than<T>` | `(const T&: a, const T&: b)` | `bool` | `a > b` |
+| `geq<T>` | `(const T&: a, const T&: b)` | `bool` | `a >= b` |
+| `equal<T>` | `(const T&: a, const T&: b)` | `bool` | `a == b` |
+| `not_equal<T>` | `(const T&: a, const T&: b)` | `bool` | `a != b` |
+| `by<T, K>` | `(std::Transform<T, K>: key)` | `std::Compare<T>` | A comparison that orders by `key(x)` |
+| `reverse_order<T>` | `(std::Compare<T>: less)` | `std::Compare<T>` | A comparison in the opposite order |
+| `negate<T>` | `(std::Predicate<T>: test)` | `std::Predicate<T>` | A test that gives the opposite answer |
+| `npos` (variable) | `= 18446744073709551615` | `inline constexpr unsigned long int` | The largest `unsigned long int`, meaning "not found" or "no limit" |
+| `move<T>` | `(T&: value)`<br>`(T&&: value)` | `T&&` | Marks a value as one that can be moved from |
+| `forward<T>` | `(std::traits::discard_ref<T>&: value)`<br>`(std::traits::discard_ref<T>&&: value)` | `T&&` | Passes an argument on exactly as it was received |
+| `benchmark` | `(function() -> void: work, unsigned long int: runs = 0)`<br>`(const string&: name, function() -> void: work, unsigned long int: runs = 0)` | `BenchmarkResult` | Runs `work` many times (or `runs` times) and gives how long it took |
+
+### `std::value_constant<T, V>` (struct)
+
+A value known while compiling, as a type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `static constexpr T` | The value |
+| `value_type` (type) | | `T` | The value's type |
+| `operator T` | `()` | `T` | The value |
+| `operator()` | `()` | `T` | The value |
+
+### `std::bool_constant<V>` (struct)
+
+A `bool` known while compiling, as a type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `static constexpr bool` | The value |
+| `value_type` (type) | | `bool` | The value's type |
+| `operator bool` | `()` | `bool` | The value |
+| `operator()` | `()` | `bool` | The value |
+
+### `std::integer_constant<T, V>` (struct)
+
+An integer known while compiling, as a type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `static constexpr T` | The value |
+| `value_type` (type) | | `T` | The value's type |
+| `operator T` | `()` | `T` | The value |
+| `operator()` | `()` | `T` | The value |
+
+### `std::float_constant<T, V>` (struct)
+
+A float known while compiling, as a type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `static constexpr T` | The value |
+| `value_type` (type) | | `T` | The value's type |
+| `operator T` | `()` | `T` | The value |
+| `operator()` | `()` | `T` | The value |
+
+### `std::char_constant<V>` (struct)
+
+A `char` known while compiling, as a type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `static constexpr char` | The value |
+| `value_type` (type) | | `char` | The value's type |
+| `operator char` | `()` | `char` | The value |
+| `operator()` | `()` | `char` | The value |
+
+### `std::string_constant<V>` (struct)
+
+A `string` known while compiling, as a type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `static constexpr string` | The value |
+| `value_type` (type) | | `string` | The value's type |
+| `operator string` | `()` | `string` | The value |
+| `operator()` | `()` | `string` | The value |
+
+### `std::text_constant<V>` (struct)
+
+A `text` known while compiling, as a type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `static constexpr text` | The value |
+| `value_type` (type) | | `text` | The value's type |
+| `operator text` | `()` | `text` | The value |
+| `operator()` | `()` | `text` | The value |
+
+### `std::enable_if<T>` (struct)
+
+Has a `type` only when `Condition` is true.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `type` (type) | | `T` | `T`, when the condition is true |
+
+### `std::traits`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `is_const` (constant) |  | `constexpr bool` | Whether `T` is `const` |
+| `is_volatile` (constant) |  | `constexpr bool` | Whether `T` is `volatile` |
+| `is_ref` (constant) |  | `constexpr bool` | Whether `T` is a reference |
+| `is_lvalue_ref` (constant) |  | `constexpr bool` | Whether `T` is an lvalue reference |
+| `is_rvalue_ref` (constant) |  | `constexpr bool` | Whether `T` is an rvalue reference |
+| `is_pointer` (constant) |  | `constexpr bool` | Whether `T` is a pointer |
+| `is_null_pointer` (constant) |  | `constexpr bool` | Whether `T` is the type of `nullptr` |
+| `is_array` (constant) |  | `constexpr bool` | Whether `T` is an array |
+| `is_fixed_array` (constant) |  | `constexpr bool` | Whether `T` is an array with a size fixed while compiling |
+| `is_runtime_array` (constant) |  | `constexpr bool` | Whether `T` is an array sized while running |
+| `is_integer` (constant) |  | `constexpr bool` | Whether `T` is an integer type |
+| `is_float` (constant) |  | `constexpr bool` | Whether `T` is a float type |
+| `is_bool` (constant) |  | `constexpr bool` | Whether `T` is `bool` |
+| `is_char` (constant) |  | `constexpr bool` | Whether `T` is a character type |
+| `is_string` (constant) |  | `constexpr bool` | Whether `T` is `string`, `text` or `string_view` |
+| `is_text` (constant) |  | `constexpr bool` | Whether `T` is `text` |
+| `is_string_view` (constant) |  | `constexpr bool` | Whether `T` is `string_view` |
+| `is_str` (constant) |  | `constexpr bool` | Whether `T` is `string` |
+| `is_enum` (constant) |  | `constexpr bool` | Whether `T` is an enum |
+| `is_class` (constant) |  | `constexpr bool` | Whether `T` is a class |
+| `is_struct` (constant) |  | `constexpr bool` | Whether `T` is a struct |
+| `is_union` (constant) |  | `constexpr bool` | Whether `T` is a union |
+| `is_variant` (constant) |  | `constexpr bool` | Whether `T` is a `variant(...)` |
+| `is_function` (constant) |  | `constexpr bool` | Whether `T` is a function type |
+| `is_closure` (constant) |  | `constexpr bool` | Whether `T` is a lambda's type |
+| `is_void` (constant) |  | `constexpr bool` | Whether `T` is `void` |
+| `is_dynamic` (constant) |  | `constexpr bool` | Whether `T` is `var` |
+| `is_special` (constant) |  | `constexpr bool` | Whether `T` is a special value type such as `undefined` |
+| `is_abstract` (constant) |  | `constexpr bool` | Whether `T` has a pure virtual method |
+| `is_polymorphic` (constant) |  | `constexpr bool` | Whether `T` has a virtual method |
+| `is_empty` (constant) |  | `constexpr bool` | Whether `T` has no data |
+| `is_native` (constant) |  | `constexpr bool` | Whether `T` is a C++ class used from Walnut |
+| `is_signed` (constant) |  | `constexpr bool` | Whether `T` can be negative |
+| `is_unsigned` (constant) |  | `constexpr bool` | Whether `T` can't be negative |
+| `is_floating` (constant) |  | `constexpr bool` | Whether `T` is a float type |
+| `is_number` (constant) |  | `constexpr bool` | Whether `T` is a number type |
+| `is_arithmetic` (constant) |  | `constexpr bool` | Whether `T` is a number, `bool` or `char` type |
+| `is_signed_integer` (constant) |  | `constexpr bool` | Whether `T` is a signed integer type |
+| `is_unsigned_integer` (constant) |  | `constexpr bool` | Whether `T` is an unsigned integer type |
+| `is_signed_float` (constant) |  | `constexpr bool` | Whether `T` is a signed float type |
+| `is_unsigned_float` (constant) |  | `constexpr bool` | Whether `T` is an unsigned float type |
+| `is_reference` (constant) |  | `constexpr bool` | Whether `T` is a reference |
+| `is_character` (constant) |  | `constexpr bool` | Whether `T` is a character type |
+| `is_boolean` (constant) |  | `constexpr bool` | Whether `T` is `bool` |
+| `is_text_like` (constant) |  | `constexpr bool` | Whether `T` is `string`, `text` or `char` |
+| `is_scalar` (constant) |  | `constexpr bool` | Whether `T` is a number, `bool`, `char`, enum or pointer |
+| `is_fundamental` (constant) |  | `constexpr bool` | Whether `T` is a built-in type |
+| `is_compound` (constant) |  | `constexpr bool` | Whether `T` isn't a built-in type |
+| `is_object` (constant) |  | `constexpr bool` | Whether `T` is a type that values can have |
+| `is_record` (constant) |  | `constexpr bool` | Whether `T` is a class, struct or union |
+| `is_callable_type` (constant) |  | `constexpr bool` | Whether `T` is a function or lambda type |
+| `is_default_constructible` (constant) |  | `constexpr bool` | Whether `T` can be made with no arguments |
+| `is_copy_constructible` (constant) |  | `constexpr bool` | Whether `T` can be copied |
+| `is_move_constructible` (constant) |  | `constexpr bool` | Whether `T` can be moved |
+| `is_copy_assignable` (constant) |  | `constexpr bool` | Whether `T` can be copy-assigned |
+| `is_move_assignable` (constant) |  | `constexpr bool` | Whether `T` can be move-assigned |
+| `is_constructible` (constant) |  | `constexpr bool` | Whether `T` can be made from `Args` |
+| `is_nothrow_constructible` (constant) |  | `constexpr bool` | Whether `T` can be made from `Args` without throwing |
+| `is_constexpr_constructible` (constant) |  | `constexpr bool` | Whether `T` can be made from `Args` while compiling |
+| `is_nothrow_default_constructible` (constant) |  | `constexpr bool` | Whether `T` can be made with no arguments without throwing |
+| `is_nothrow_copy_constructible` (constant) |  | `constexpr bool` | Whether `T` can be copied without throwing |
+| `is_nothrow_move_constructible` (constant) |  | `constexpr bool` | Whether `T` can be moved without throwing |
+| `is_constexpr_default_constructible` (constant) |  | `constexpr bool` | Whether `T` can be made with no arguments while compiling |
+| `is_constexpr_copy_constructible` (constant) |  | `constexpr bool` | Whether `T` can be copied while compiling |
+| `is_constexpr_move_constructible` (constant) |  | `constexpr bool` | Whether `T` can be moved while compiling |
+| `is_assignable` (constant) |  | `constexpr bool` | Whether A `U` can be assigned to a `T` |
+| `is_nothrow_assignable` (constant) |  | `constexpr bool` | Whether A `U` can be assigned to a `T` without throwing |
+| `is_constexpr_assignable` (constant) |  | `constexpr bool` | Whether A `U` can be assigned to a `T` while compiling |
+| `is_nothrow_copy_assignable` (constant) |  | `constexpr bool` | Whether `T` can be copy-assigned without throwing |
+| `is_nothrow_move_assignable` (constant) |  | `constexpr bool` | Whether `T` can be move-assigned without throwing |
+| `is_constexpr_copy_assignable` (constant) |  | `constexpr bool` | Whether `T` can be copy-assigned while compiling |
+| `is_constexpr_move_assignable` (constant) |  | `constexpr bool` | Whether `T` can be move-assigned while compiling |
+| `is_destructible` (constant) |  | `constexpr bool` | Whether `T` can be destroyed |
+| `is_nothrow_destructible` (constant) |  | `constexpr bool` | Whether `T` can be destroyed without throwing |
+| `is_copyable` (constant) |  | `constexpr bool` | Whether `T` can be copied and copy-assigned |
+| `is_movable` (constant) |  | `constexpr bool` | Whether `T` can be moved and move-assigned |
+| `is_equality_comparable` (constant) |  | `constexpr bool` | Whether `T` has `==` and `!=` |
+| `is_totally_ordered` (constant) |  | `constexpr bool` | Whether `T` has every comparison |
+| `is_iterable` (constant) |  | `constexpr bool` | Whether `T` has `begin()` and `end()` |
+| `is_iterator` (constant) |  | `constexpr bool` | Whether `T` works as an iterator |
+| `is_random_access_iterator` (constant) |  | `constexpr bool` | Whether `T` is an iterator that can jump |
+| `has_to_string` (constant) |  | `constexpr bool` | Whether `T` has a `to_string()` method |
+| `is_hashable` (constant) |  | `constexpr bool` | Whether `T` can be hashed for unordered maps and sets |
+| `is_container` (constant) |  | `constexpr bool` | Whether `T` has `size()` and can be looped over |
+| `is_stringifiable` (constant) |  | `constexpr bool` | Whether `std::core::to_string` works on `T` |
+| `can_for_each` (constant) | `= __can_for_each(T)` | `constexpr bool` | Whether `T` works in a for-each loop |
+| `is_callable` (constant) | `= __is_callable(F, Args...)` | `constexpr bool` | Whether `F` can be called with `Args` |
+| `is_function_like` (constant) | `= __is_function_like(F)` | `constexpr bool` | Whether `F` can be called |
+| `has_operator` (constant) | `= __has_operator(Op, A, B...)` | `constexpr bool` | Whether The operator `Op` works on `A` and `B` |
+| `overloads_operator` (constant) | `= __overloads_operator(Op, A, B...)` | `constexpr bool` | Whether The operator `Op` works on `A` and `B` through an operator function someone wrote |
+| `is_same` (constant) |  | `constexpr bool` | Whether `A` and `B` are the same type |
+| `is_convertible` (constant) |  | `constexpr bool` | Whether `From` converts to `To` |
+| `is_base_of` (constant) |  | `constexpr bool` | Whether `Base` is a base class of `Derived` |
+| `is_derived_from` (constant) |  | `constexpr bool` | Whether `Derived` inherits from `Base` |
+| `is_same_ignoring_cv` (constant) |  | `constexpr bool` | Whether `A` and `B` are the same apart from `const` and `volatile` |
+| `is_same_decayed` (constant) |  | `constexpr bool` | Whether `A` and `B` are the same once decayed |
+| `is_builtin_integer` (constant) | `= __is_integer(T)` | `constexpr bool` | Whether `T` is one of Walnut's integer types |
+| `is_builtin_float` (constant) | `= __is_float(T)` | `constexpr bool` | Whether `T` is one of Walnut's float types |
+| `is_builtin_number` (constant) | `= __is_integer(T) \|\| __is_float(T)` | `constexpr bool` | Whether `T` is one of Walnut's number types |
+| `integer_rank` (constant) | `= __integer_rank(T)` | `constexpr int` | The width step of an integer type: `int` is 0, each wider type adds one |
+| `float_rank` (constant) | `= __float_rank(T)` | `constexpr int` | The width step of a float type: `float` is 0 |
+| `integer_bits` (constant) | `= __integer_bits(T)` | `constexpr unsigned int` | How many bits an integer type has |
+| `float_bits` (constant) | `= __float_bits(T)` | `constexpr unsigned int` | How many bits a float type has |
+| `float_mantissa_bits` (constant) | `= __float_mantissa_bits(T)` | `constexpr unsigned int` | The stored mantissa bits |
+| `float_exponent_bits` (constant) | `= __float_exponent_bits(T)` | `constexpr unsigned int` | The exponent bits |
+| `float_digits10` (constant) | `= __float_digits10(T)` | `constexpr unsigned int` | Decimal digits that always survive a round trip |
+| `float_max_digits10` (constant) | `= __float_max_digits10(T)` | `constexpr unsigned int` | Decimal digits needed to write any value exactly |
+| `float_exponent_bias` (constant) | `= __float_exponent_bias(T)` | `constexpr unsigned int` | The exponent bias |
+| `float_max_exponent` (constant) | `= __float_max_exponent(T)` | `constexpr unsigned int` | The largest binary exponent |
+| `float_min_exponent` (constant) | `= __float_min_exponent(T)` | `constexpr int` | The smallest normal binary exponent |
+| `float_epsilon` (constant) | `= __float_epsilon(T)` | `constexpr T` | The gap between 1 and the next float |
+| `float_min` (constant) | `= __float_min(T)` | `constexpr T` | The smallest positive normal value |
+| `float_max` (constant) | `= __float_max(T)` | `constexpr T` | The largest finite value |
+| `float_lowest` (constant) | `= __float_lowest(T)` | `constexpr T` | The most negative finite value |
+| `float_subnormal_min` (constant) | `= __float_subnormal_min(T)` | `constexpr T` | The smallest positive subnormal value |
+| `is_hardware` (constant) | `= __is_hardware(T)` | `constexpr bool` | Whether `T` is a hardware number type |
+| `is_hardware_int` (constant) | `= __is_hardware(T) && __is_integer(T)` | `constexpr bool` | Whether `T` is a hardware integer |
+| `is_hardware_float` (constant) | `= __is_hardware(T) && __is_float(T)` | `constexpr bool` | Whether `T` is a hardware float |
+| `array_extent` (constant) | `= __array_extent(T)` | `constexpr unsigned int` | How many elements an array type has |
+| `enum_min` (constant) | `= __enum_min(T)` | `constexpr __underlying_type(T)` | The smallest enumerator value |
+| `enum_max` (constant) | `= __enum_max(T)` | `constexpr __underlying_type(T)` | The largest enumerator value |
+| `enum_bits` (constant) | `= __enum_bits(T)` | `constexpr unsigned long long integer` | A mask with a bit for each enumerator |
+| `discard_volatile<T>` (type) | | `__discard_volatile(T)` | `T` without `volatile` |
+| `discard_cv<T>` (type) | | `__discard_cv(T)` | `T` without `const` and `volatile` |
+| `discard_ref<T>` (type) | | `__discard_ref(T)` | `T` without a reference |
+| `discard_pointer<T>` (type) | | `__discard_pointer(T)` | The type a pointer points to |
+| `decay<T>` (type) | | `__decay(T)` | `T` without reference, `const` and `volatile`, with arrays as pointers |
+| `add_const<T>` (type) | | `__add_const(T)` | `const T` |
+| `add_volatile<T>` (type) | | `__add_volatile(T)` | `volatile T` |
+| `add_ref<T>` (type) | | `__add_ref(T)` | `T&` |
+| `add_rvalue_ref<T>` (type) | | `__add_rvalue_ref(T)` | `T&&` |
+| `add_pointer<T>` (type) | | `__add_pointer(T)` | `T*` |
+| `make_signed<T>` (type) | | `__make_signed(T)` | The signed integer type of the same width |
+| `make_unsigned<T>` (type) | | `__make_unsigned(T)` | The unsigned integer type of the same width |
+| `element_type<T>` (type) | | `__element_type(T)` | The element type of an array, pointer or container |
+| `underlying_type<T>` (type) | | `__underlying_type(T)` | The integer type an enum is stored as |
+| `return_type<T>` (type) | | `__return_type(T)` | The type a function type returns |
+| `promote<T>` (type) | | `__promote(T)` | The next wider type of the same kind |
+| `demote<T>` (type) | | `__demote(T)` | The next narrower type of the same kind |
+| `int_from_float<T>` (type) | | `__int_from_float(T)` | The integer type as wide as a float type |
+| `float_from_int<T>` (type) | | `__float_from_int(T)` | The float type as wide as an integer type |
+| `common_type<Ts>` (type) | | `__common_type(Ts...)` | The type both `A` and `B` convert to |
+| `conditional<Condition, A, B>` (type) | | `__conditional(Condition, A, B)` | `A` when the condition is true, otherwise `B` |
+
+### `std::traits::op`: 40 types
+
+One tag per operator, such as `op::add` for `+` and `op::subscript` for `[]`, for `has_operator` and `overloads_operator`.
+
+| Type | Made with | What it is |
+|---|---|---|
+| `add` |  | `+` |
+| `subtract` |  | `-` |
+| `multiply` |  | `*` |
+| `divide` |  | `/` |
+| `modulo` |  | `%` |
+| `power` |  | `**` |
+| `equal` |  | `==` |
+| `not_equal` |  | `!=` |
+| `less` |  | `<` |
+| `greater` |  | `>` |
+| `less_equal` |  | `<=` |
+| `greater_equal` |  | `>=` |
+| `logical_and` |  | `&&` |
+| `logical_or` |  | `\|\|` |
+| `logical_not` |  | `!` |
+| `bit_and` |  | `&` |
+| `bit_or` |  | `\|` |
+| `bit_xor` |  | `^` |
+| `bit_not` |  | `~` |
+| `shift_left` |  | `<<` |
+| `shift_right` |  | `>>` |
+| `assign` |  | `=` |
+| `add_assign` |  | `+=` |
+| `subtract_assign` |  | `-=` |
+| `multiply_assign` |  | `*=` |
+| `divide_assign` |  | `/=` |
+| `modulo_assign` |  | `%=` |
+| `power_assign` |  | `**=` |
+| `bit_and_assign` |  | `&=` |
+| `bit_or_assign` |  | `\|=` |
+| `bit_xor_assign` |  | `^=` |
+| `shift_left_assign` |  | `<<=` |
+| `shift_right_assign` |  | `>>=` |
+| `negate` |  | `-x` |
+| `positive` |  | `+x` |
+| `increment` |  | `++` |
+| `decrement` |  | `--` |
+| `dereference` |  | `*x` |
+| `subscript` |  | `[]` |
+| `call` |  | `()` |
+
+### `std::traits::integer_traits<T>` (struct)
+
+Facts about an integer type, like C++'s `numeric_limits`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `type` (type) | | `T` | The type |
+| `unsigned_type` (type) | | `std::traits::make_unsigned<T>` | The unsigned type of the same width |
+| `signed_type` (type) | | `std::traits::make_signed<T>` | The signed type of the same width |
+| `bits` (field) | | `static constexpr unsigned int` | How many bits |
+| `bytes` (field) | | `static constexpr unsigned int` | How many bytes |
+| `rank` (field) | | `static constexpr int` | The same as `integer_rank` |
+| `is_signed` (field) | | `static constexpr bool` | Whether it can be negative |
+| `digits` (field) | | `static constexpr unsigned int` | Value bits, not counting the sign |
+| `digits10` (field) | | `static constexpr unsigned int` | Decimal digits it can always hold |
+| `radix` (field) | | `static constexpr unsigned int` | 2 |
+| `has_special_values` (field) | | `static constexpr bool` | Whether it can hold `inf`, `undefined` and the other special values |
+| `is_hardware` (field) | | `static constexpr bool` | Whether it's a hardware type |
+| `max` (field) | | `static constexpr T` | The largest value |
+| `min` (field) | | `static constexpr T` | The smallest value |
+| `lowest` (field) | | `static constexpr T` | The most negative value |
+| `zero` (field) | | `static constexpr T` | 0 |
+| `one` (field) | | `static constexpr T` | 1 |
+| `is_integer` (field) | | `static constexpr bool` | Whether it holds only whole numbers |
+| `is_exact` (field) | | `static constexpr bool` | Whether arithmetic is exact |
+| `is_bounded` (field) | | `static constexpr bool` | Whether its range is finite |
+
+### `std::traits::float_traits<T>` (struct)
+
+Facts about a float type.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `type` (type) | | `T` | The type |
+| `bits` (field) | | `static constexpr unsigned int` | How many bits |
+| `bytes` (field) | | `static constexpr unsigned int` | How many bytes |
+| `rank` (field) | | `static constexpr int` | The same as `float_rank` |
+| `is_signed` (field) | | `static constexpr bool` | Whether it can be negative |
+| `mantissa_bits` (field) | | `static constexpr unsigned int` | The stored mantissa bits |
+| `exponent_bits` (field) | | `static constexpr unsigned int` | The exponent bits |
+| `digits` (field) | | `static constexpr unsigned int` | Value bits, not counting the sign |
+| `digits10` (field) | | `static constexpr unsigned int` | Decimal digits it can always hold |
+| `max_digits10` (field) | | `static constexpr unsigned int` | Decimal digits needed to write any value exactly |
+| `radix` (field) | | `static constexpr unsigned int` | 2 |
+| `exponent_bias` (field) | | `static constexpr unsigned int` | The exponent bias |
+| `max_exponent` (field) | | `static constexpr unsigned int` | The largest binary exponent |
+| `min_exponent` (field) | | `static constexpr int` | The smallest normal binary exponent |
+| `max_exponent10` (field) | | `static constexpr unsigned int` | The largest decimal exponent |
+| `min_exponent10` (field) | | `static constexpr int` | The smallest normal decimal exponent |
+| `has_infinity` (field) | | `static constexpr bool` | Whether it has infinity |
+| `has_nan` (field) | | `static constexpr bool` | Whether it has NaN |
+| `has_subnormals` (field) | | `static constexpr bool` | Whether it has subnormals |
+| `has_special_values` (field) | | `static constexpr bool` | Whether it can hold `inf`, `undefined` and the other special values |
+| `is_integer` (field) | | `static constexpr bool` | Whether it holds only whole numbers |
+| `is_exact` (field) | | `static constexpr bool` | Whether arithmetic is exact |
+| `is_bounded` (field) | | `static constexpr bool` | Whether its range is finite |
+| `epsilon` (static) | `()` | `T` | The gap between 1 and the next value |
+| `min` (static) | `()` | `T` | The smallest positive normal value |
+| `max` (static) | `()` | `T` | The largest value |
+| `lowest` (static) | `()` | `T` | The most negative value |
+| `subnormal_min` (static) | `()` | `T` | The smallest positive subnormal |
+| `infinity` (static) | `()` | `T` | Positive infinity |
+| `nan` (static) | `()` | `T` | A quiet NaN |
+| `round_error` (static) | `()` | `T` | The largest rounding error, 0.5 |
+
+### `std::traits::numeric_traits<T>` (struct)
+
+Facts about any number type, like C++'s `numeric_limits`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `type` (type) | | `T` | The type |
+| `bits` (field) | | `static constexpr unsigned int` | How many bits |
+| `bytes` (field) | | `static constexpr unsigned int` | How many bytes |
+| `is_signed` (field) | | `static constexpr bool` | Whether it can be negative |
+| `is_integer` (field) | | `static constexpr bool` | Whether it holds only whole numbers |
+| `is_exact` (field) | | `static constexpr bool` | Whether arithmetic is exact |
+| `is_bounded` (field) | | `static constexpr bool` | Whether its range is finite |
+| `radix` (field) | | `static constexpr unsigned int` | 2 |
+| `digits` (field) | | `static constexpr unsigned int` | Value bits, not counting the sign |
+| `digits10` (field) | | `static constexpr unsigned int` | Decimal digits it can always hold |
+| `max_digits10` (field) | | `static constexpr unsigned int` | Decimal digits needed to write any value exactly |
+| `min_exponent` (field) | | `static constexpr int` | The smallest normal binary exponent |
+| `max_exponent` (field) | | `static constexpr unsigned int` | The largest binary exponent |
+| `min_exponent10` (field) | | `static constexpr int` | The smallest normal decimal exponent |
+| `max_exponent10` (field) | | `static constexpr unsigned int` | The largest decimal exponent |
+| `has_infinity` (field) | | `static constexpr bool` | Whether it has infinity |
+| `has_nan` (field) | | `static constexpr bool` | Whether it has NaN |
+| `has_subnormals` (field) | | `static constexpr bool` | Whether it has subnormals |
+| `has_special_values` (field) | | `static constexpr bool` | Whether it can hold `inf`, `undefined` and the other special values |
+| `max` (static) | `()` | `T` | The largest value |
+| `min` (static) | `()` | `T` | The smallest positive normal value for floats, the smallest value for integers |
+| `lowest` (static) | `()` | `T` | The most negative value |
+| `epsilon` (static) | `()` | `T` | The gap between 1 and the next value |
+| `round_error` (static) | `()` | `T` | The largest rounding error, 0.5 |
+| `subnormal_min` (static) | `()` | `T` | The smallest positive subnormal |
+| `infinity` (static) | `()` | `T` | Positive infinity |
+| `nan` (static) | `()` | `T` | A quiet NaN |
+
+### `std::concepts`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `same_as<T, U>` (concept) | | `bool` | True when `T` and `U` are the same type |
+| `same_as_ignoring_cv<T, U>` (concept) | | `bool` | True when `T` and `U` are the same apart from `const` and `volatile` |
+| `same_as_decayed<T, U>` (concept) | | `bool` | True when `T` and `U` are the same once decayed |
+| `convertible_to<From, To>` (concept) | | `bool` | True when `From` converts to `To` |
+| `derived_from<Derived, Base>` (concept) | | `bool` | True when `Derived` inherits from `Base` |
+| `integer_type<T>` (concept) | | `bool` | True when `T` is an integer type |
+| `signed_integer<T>` (concept) | | `bool` | True when `T` is a signed integer type |
+| `unsigned_integer<T>` (concept) | | `bool` | True when `T` is an unsigned integer type |
+| `floating_point<T>` (concept) | | `bool` | True when `T` is a float type |
+| `real_float<T>` (concept) | | `bool` | True when `T` is a real float type |
+| `number<T>` (concept) | | `bool` | True when `T` is a number type |
+| `arithmetic<T>` (concept) | | `bool` | True when `T` is a number, `bool` or `char` |
+| `bool_type<T>` (concept) | | `bool` | True when `T` is `bool` |
+| `char_type<T>` (concept) | | `bool` | True when `T` is a character type |
+| `string_like<T>` (concept) | | `bool` | True when `T` is `string`, `text` or `string_view` |
+| `enumeration<T>` (concept) | | `bool` | True when `T` is an enum |
+| `class_type<T>` (concept) | | `bool` | True when `T` is a class or struct |
+| `scalar<T>` (concept) | | `bool` | True when `T` is a scalar |
+| `pointer<T>` (concept) | | `bool` | True when `T` is a pointer |
+| `default_constructible<T>` (concept) | | `bool` | True when `T` can be made with no arguments |
+| `copy_constructible<T>` (concept) | | `bool` | True when `T` can be copied |
+| `move_constructible<T>` (concept) | | `bool` | True when `T` can be moved |
+| `copy_assignable<T>` (concept) | | `bool` | True when `T` can be copy-assigned |
+| `move_assignable<T>` (concept) | | `bool` | True when `T` can be move-assigned |
+| `copyable<T>` (concept) | | `bool` | True when `T` can be copied and copy-assigned |
+| `movable<T>` (concept) | | `bool` | True when `T` can be moved and move-assigned |
+| `hashable<T>` (concept) | | `bool` | True when `T` can be hashed |
+| `equality_comparable<T>` (concept) | | `bool` | True when `T` has `==` and `!=` |
+| `totally_ordered<T>` (concept) | | `bool` | True when `T` has every comparison |
+| `has_to_string<T>` (concept) | | `bool` | True when `T` has `to_string()` |
+| `sized<T>` (concept) | | `bool` | True when `T` has `size()` |
+| `container<T>` (concept) | | `bool` | True when `T` is a container |
+| `for_each_able<T>` (concept) | | `bool` | True when `T` works in a for-each loop |
+| `stringifiable<T>` (concept) | | `bool` | True when `std::core::to_string` works on `T` |
+| `callable<F, Args>` (concept) | | `bool` | True when `F` can be called with `Args` |
+| `function_like<F>` (concept) | | `bool` | True when `F` can be called |
+| `iterable<C>` (concept) | | `bool` | True when `T` has `begin()` and `end()` |
+| `iterator<I>` (concept) | | `bool` | True when `I` works as an iterator: `*it`, `++it` and `!=` |
+| `random_access_iterator<I>` (concept) | | `bool` | True when `I` is an iterator that can jump |
+
+### `std::initializer_list<T>` (class)
+
+The values written in `{ ... }`, as a function or constructor receives them.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `initializer_list(...)` | `()`<br>`(T...: items)` | — | An empty list |
+| `size` | `()` | `unsigned long int` | How many values |
+| `begin` | `()` | `const T*` | The first value |
+| `end` | `()` | `const T*` | Just past the last value |
+| `at` | `(unsigned long int: index)` | `const T&` | Value `i`, checked |
+| `empty` | `()` | `bool` | Whether there are none |
+| `data` | `()` | `const T*` | A pointer to the values |
+| `operator[]` | `(unsigned long int: index)` | `const T&` | Value `i` |
+
+### `std::errors::empty_sequence` (class)
+
+Thrown by `element_of` on an empty sequence.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `empty_sequence(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::errors::match_error` (class)
+
+Thrown when a `match` has no case for the value.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `match_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::core`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `move<T>` | `(T&: value)`<br>`(T&&: value)` | `T&&` | Marks a value as one that can be moved from |
+| `forward<T>` | `(std::traits::discard_ref<T>&: value)`<br>`(std::traits::discard_ref<T>&&: value)` | `T&&` | Passes an argument on exactly as it was received |
+| `to_string<T>` | `(const T&: value)` | `string` | A number, `bool`, `char`, `string`, `text`, enum or `var` as text, or a class's own `to_string()` |
+| `is_integer<T>` | `(T: x)` | `bool` | Whether a number is whole |
+| `is_even<T>` | `(T: x)` | `bool` | Whether a number is even |
+| `is_odd<T>` | `(T: x)` | `bool` | Whether a number is odd |
+| `is_zero<T>` | `(T: x)` | `bool` | Whether it's 0 |
+| `is_nonzero<T>` | `(T: x)` | `bool` | Whether it isn't 0 |
+| `is_positive<T>` | `(T: x)` | `bool` | Whether it's above 0 |
+| `is_negative<T>` | `(T: x)` | `bool` | Whether it's below 0 |
+| `is_nonnegative<T>` | `(T: x)` | `bool` | Whether it's 0 or more |
+| `is_nonpositive<T>` | `(T: x)` | `bool` | Whether it's 0 or less |
+| `is_finite<T>` | `(T: x)` | `bool` | Whether it's an ordinary number |
+| `is_infinite<T>` | `(T: x)` | `bool` | Whether it's `inf` or `-inf` |
+| `is_nan<T>` | `(T: x)` | `bool` | Whether it's NaN |
+| `is_undefined<T>` | `(T: x)` | `bool` | Whether it's `undefined` |
+| `is_indeterminate<T>` | `(T: x)` | `bool` | Whether it's `indeterminate` |
+| `is_special<T>` | `(T: x)` | `bool` | Whether it's any special value |
+| `is_power_of_two<T>` | `(T: x)` | `bool` | Whether it's a power of two |
+| `is_multiple_of<T>` | `(T: x, T: n)` | `bool` | Whether `n` divides it |
+| `is_between<T>` | `(T: x, T: low, T: high)` | `bool` | Whether it's from `low` to `high` |
+| `is_normal<T>` | `(T: x)` | `bool` | Whether a float is normal |
+| `is_subnormal<T>` | `(T: x)` | `bool` | Whether a float is subnormal |
+| `contains_in<C, T>` | `(const C&: items, const T&: value)` | `bool` | Whether `items` holds `value`, by its `contains` method or by searching; `x in items` calls this |
+| `element_of<T>` | `(iterable<T>: items)` | `T` | The first element; throws `empty_sequence` when there is none |
+| `equals_any<T, Ts>` | `(const T&: value, const Ts&...: options)` | `bool` | Whether `value` equals any of the others; `x in {a, b}` calls this |
+
+### `std::BenchmarkResult` (struct)
+
+What `benchmark` gives.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `name` (field) | | `string` | The name given |
+| `runs` (field) | | `unsigned long int` | How many runs |
+| `total_ns` (field) | | `unsigned long int` | The total time in nanoseconds |
+| `best_ns` (field) | | `unsigned long int` | The fastest run |
+| `worst_ns` (field) | | `unsigned long int` | The slowest run |
+| `average_ns` | `()` | `unsigned long int` | The average run |
+| `runs_per_second` | `()` | `unsigned long int` | How many runs fit in a second |
+| `to_string` | `()` | `string` | A summary |
+
+### `std::Flags<E>` (class)
+
+A set of an enum's values, stored as bits.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `enum_type` (type) | | `E` | The enum |
+| `word_type` (type) | |  | The integer type the bits are kept in |
+| `mask_type` (type) | |  | The raw mask type |
+| `word_bits` (field) | | `static constexpr unsigned long int` | Bits per word |
+| `word_count` (field) | | `static constexpr unsigned long int` | How many words |
+| `Flags(...)` | `()`<br>`(E...: values)` | — | No flags, or the flags given |
+| `from_mask` (static) | `(mask_type: mask)` | `Flags` | Flags from a raw integer, dropping bits no enumerator stands for |
+| `all` (static) | `()` | `Flags` | Every enumerator |
+| `none` (static) | `()` | `Flags` | No flags |
+| `mask` | `()` | `mask_type` | The flags as a raw unsigned integer |
+| `set` | `(E: e)`<br>`(E: e, bool: on)` | `Flags&` | Turns a flag on, or on or off |
+| `clear` | `(E: e)` | `Flags&` | Turns a flag off |
+| `toggle` | `(E: e)` | `Flags&` | Flips a flag |
+| `set_all` | `()` | `Flags&` | Turns every flag on |
+| `clear_all` | `()` | `Flags&` | Turns every flag off |
+| `toggle_all` | `()` | `Flags&` | Flips every flag |
+| `is_on` | `(E: e)` | `bool` | Whether a flag is on |
+| `is_off` | `(E: e)` | `bool` | Whether a flag is off |
+| `has_any` | `(const Flags&: other)`<br>`(E...: values)` | `bool` | Whether any of the given flags is on |
+| `has_all` | `(const Flags&: other)`<br>`(E...: values)` | `bool` | Whether all of the given flags are on |
+| `has_none` | `(const Flags&: other)`<br>`(E...: values)` | `bool` | Whether none of the given flags is on |
+| `includes` | `(const Flags&: other)` | `bool` | Whether every flag of `other` is on here |
+| `is_subset_of` | `(const Flags&: other)` | `bool` | Whether every flag here is on in `other` |
+| `count` | `()` | `unsigned int` | How many flags are on |
+| `empty` | `()` | `bool` | Whether none are on |
+| `full` | `()` | `bool` | Whether all are on |
+| `begin` | `()` | `Step` | The first flag that's on, for `for` loops |
+| `end` | `()` | `Step` | Past the last flag |
+| `to_string` | `()` | `string` | The names of the flags that are on, such as `"Read \| Exec"` |
+| `operator==` | `(const Flags&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Flags&: other)` | `bool` | True when the two differ |
+| `operator\|=` | `(const Flags&: other)`<br>`(E: e)` | `Flags&` | `a \|= b` is `a = a \| b` |
+| `operator&=` | `(const Flags&: other)`<br>`(E: e)` | `Flags&` | `a &= b` is `a = a & b` |
+| `operator^=` | `(const Flags&: other)`<br>`(E: e)` | `Flags&` | `a ^= b` is `a = a ^ b` |
+| `operator-=` | `(const Flags&: other)`<br>`(E: e)` | `Flags&` | `a -= b` is `a = a - b` |
+| `operator\|` | `(const Flags&: other)`<br>`(E: e)` | `Flags` | Union |
+| `operator&` | `(const Flags&: other)`<br>`(E: e)` | `Flags` | The flags in both |
+| `operator^` | `(const Flags&: other)`<br>`(E: e)` | `Flags` | The flags in exactly one |
+| `operator-` | `(const Flags&: other)`<br>`(E: e)` | `Flags` | The flags of the left without the right |
+| `operator~` | `()` | `Flags` | Every other enumerator |
+
+### `std::Flags::Step` (class)
+
+The iterator a `for` loop over `Flags` uses.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `owner` (field) | | `const Flags*` | The flags |
+| `at` (field) | | `unsigned long int` | The current bit |
+| `Step(...)` | `(const Flags*: o, unsigned long int: a)` | — | An iterator at a bit |
+| `operator!=` | `(const Step&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Step&` | Steps to the next flag that's on |
+| `operator*` | `()` | `E` | The current flag |

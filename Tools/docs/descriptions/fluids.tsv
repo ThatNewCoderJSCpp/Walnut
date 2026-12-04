@@ -1,0 +1,57 @@
+## std::fluids
+Fluid2D	A 2D fluid simulation at one of five levels: `"blocky"` (falling sand), `"still"`, `"flowing"`, `"waves"` or `"realistic"` (particles with a pressure solve)
+## std::fluids::Fluid2D
+constructor	An empty 128 by 128 falling-sand box, or the same as `make`
+make	A fluid of `level` in the box from (x0, y0) to (x1, y1), filled to `fill` of its height with `preset`, with an optional cell size (0 picks one) and heat
+step	Moves it on by `seconds`, or by 1/60 s
+level	The level's name
+cells_x	How many cells across
+cells_y	How many cells down
+cell_size	The width of a cell
+columns	How many columns (`waves`)
+column_size	The width of a column (`waves`)
+min_x	The box's left edge
+min_y	The box's bottom edge
+max_x	The box's right edge
+max_y	The box's top edge
+pour	Adds fluid in a circle, or another preset of it, and gives how many cells or particles it added. Holding the brush still never over-fills
+erase	Removes fluid in a circle (walls stay) and gives how much it removed
+clear	Removes all the fluid
+push	Pushes the fluid in a circle towards (vx, vy); `strength` from 0 to 1 is how much
+swirl	Stirs the fluid in a circle (`realistic`)
+explode	Blasts the fluid outwards; in `blocky` it also turns cells to fire and smoke
+paint_wall	Paints walls in a circle, or erases them with `false`. Fluid inside a new wall is pushed out
+add_heat	Heats (or below 0, cools) a circle. Without heat on, it boils, melts, ignites or freezes what's there at once (`blocky`)
+count_cells	How many cells have that name (`blocky`)
+heat	Whether cells have temperatures, chosen when the fluid was made
+temperature	The temperature of cell (i, j), with heat on
+paint_sand	Paints cells of that name in a circle, optionally only a `probability` share of them, and gives how many it painted (`blocky`)
+cell	The name of cell (i, j), counted from the bottom left
+cell_id	The number of cell (i, j)
+cell_fill	How full cell (i, j) is: 0 or 1 in `blocky`, the share of a block in `flowing`, about 1 when full in `realistic`
+particle_count	How many particles there are (`realistic`)
+particle_x	Particle `index`'s x. The order changes from step to step
+particle_y	Particle `index`'s y
+particle_material	0 for the fluid's own preset, then 1, 2, ... for other presets in the order they were first poured
+particle_radius	The radius of every particle
+particle_color	Particle `index`'s color
+surface_height	The height of the surface above `x`
+depth_at	How far below the surface (x, y) is, negative above it
+inside	Whether (x, y) is in the fluid
+velocity_x	The flow's x speed at (x, y)
+velocity_y	The flow's y speed at (x, y)
+density_at	The density of what's at (x, y)
+total_volume	The amount of fluid in square metres
+sleeping	Whether the whole fluid has settled
+step_ms	How long the last step took, in milliseconds
+set_gravity	Sets gravity. After the start it only tilts the `realistic` level
+set_quality	0 to 3 (low, medium, high, ultra): substeps and solver work
+set_threads	Splits the work over that many threads (0 uses every core). The results are the same for any count
+set_current	Makes the fluid carry things along at (x, y)
+set_property	Sets `"density"`, `"viscosity"`, `"surface-tension"`, `"drag"`, `"friction"`, `"bounce"`, `"temperature"`, `"opacity"`, `"wave-height"` or another property of the fluid's own preset
+set_color	The fluid's color, 0 to 1 per channel
+add_emitter	Adds a nozzle that pours `rate` particles (or cells) a second at velocity (vx, vy), optionally of another preset, and gives its number
+set_emitter_active	Turns an emitter on or off
+emitter_count	How many emitters there are
+clear_emitters	Removes every emitter
+to_image	Draws the fluid into a new image `width` pixels across (and `height` down), row 0 at the top. 0 gives one pixel per cell

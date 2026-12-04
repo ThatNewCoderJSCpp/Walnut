@@ -1,0 +1,17 @@
+## std::errors
+integration_error	Thrown when no antiderivative is found, or a numeric integral can't reach its tolerance
+## std::integration
+Expression	The symbolic expression type, `std::symbolic::Expression`
+Float	True for the built-in float types
+try_antiderivative	Puts an antiderivative of `f` with respect to `name` in `result` and gives `true`, or gives `false` without throwing
+antiderivative	An antiderivative of `f` with respect to `name`, with no constant added. Throws an `integration_error` when none is found
+integrate	With two arguments, an antiderivative; with bounds, the exact definite integral from `lower` to `upper`, simplified. Throws an `integration_error` when no antiderivative is found
+adaptive_simpson	A numeric integral by Simpson's rule, splitting the interval where needed. Uses the ends of the interval
+adaptive_gauss	A numeric integral by 16-point Gauss–Legendre, splitting the interval where needed. Never evaluates the ends
+value	The definite integral in `T`: exact when an antiderivative is found, otherwise tanh-sinh and then adaptive Gauss–Legendre. The one to use in most programs
+tanh_sinh	A numeric integral by tanh-sinh (double exponential) quadrature, good for integrands that blow up at an end. Skips infinite and NaN values
+trapezoid	The trapezoid rule with `steps` equal pieces
+midpoint	The midpoint rule with `steps` equal pieces
+simpson	Simpson's rule with `steps` equal pieces (one more if `steps` is odd)
+romberg	Romberg integration, refining until `tolerance` or `max_steps`
+gauss_legendre	One Gauss–Legendre rule with 1 to 64 points, exact for polynomials of degree below `2 * points`

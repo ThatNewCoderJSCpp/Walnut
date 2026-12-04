@@ -1,0 +1,59 @@
+## std::errors
+typography_error	Thrown for a font name Fizmo doesn't know
+## std::typography
+font_names	Every font name `set_font` accepts
+FontWeight	How heavy the letters are, from thin to black
+TextAlign	How lines sit in their box: left, right, center or justified
+TextOverflow	What happens to text too big for its box: `visible`, `clip`, `ellipsis` or `word_wrap`
+TextTransform	Case changes applied when drawing: `none`, `uppercase`, `lowercase` or `capitalize`
+TextMetrics	The measured size of some text, as the renderer's `measure_text` gives it
+TextStyle	How text looks: font, size, color, weight, decorations, spacing and layout in a box
+## std::typography::TextMetrics
+width	The width in pixels
+height	The height in pixels
+ascent	How far the text reaches above the baseline
+descent	How far the text reaches below the baseline
+constructor	Empty metrics, or the given width, height, ascent and descent
+is_empty	True when the text takes no space
+to_string	The metrics as text
+## std::typography::TextStyle
+constructor	The default style, or a size in pixels and a packed RGBA color
+make	A style with a size in pixels and a color, black by default
+is_font	Whether a font name is known
+set_font	Sets the font by name, such as `"Arial"`. Case, spaces, `-` and `_` don't matter. Throws a `typography_error` for an unknown name
+font	The font's name, or empty for the default font
+clear_font	Goes back to the default font
+set_size	Sets the size in pixels
+size	The size in pixels
+set_bold	Turns bold on or off
+bold	Whether it's bold
+set_italic	Turns italic on or off
+italic	Whether it's italic
+set_underline	Turns underlining on or off
+underline	Whether it's underlined
+set_strikethrough	Turns the line through the text on or off
+strikethrough	Whether it's struck through
+set_overline	Turns the line above the text on or off
+overline	Whether it has a line above
+set_letter_spacing	Extra space between letters, in pixels
+letter_spacing	The extra space between letters
+set_word_spacing	Extra space between words, in pixels
+set_line_height	The line height as a multiple of the font size
+line_height	The line height multiple
+set_opacity	How opaque the text is, 0 to 1
+clear_background	Removes the background color
+clear_outline	Removes the outline
+clear_shadow	Removes the shadow
+set_max_lines	The most lines shown in a box
+set_indent	Indents the first line of a box, in pixels
+set_color	Sets the text color
+color	The text color
+set_background	Sets a color behind the text
+set_weight	Sets the weight
+weight	The weight
+set_align	Sets how lines sit in their box
+align	How lines sit in their box
+set_overflow	Sets what happens to text too big for its box
+set_transform	Sets the case change applied when drawing
+set_outline	Draws an outline of `width` pixels in color `c` around the letters
+set_shadow	Draws a shadow offset by `dx`, `dy`, blurred by `blur`, in color `c`

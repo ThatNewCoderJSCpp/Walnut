@@ -1,0 +1,641 @@
+## std::errors
+ui_error	Thrown for a widget that doesn't exist any more or a value out of range
+## std::ui
+Align	Where children sit: `start`, `center`, `finish` or `stretch`
+ButtonStyle	`normal`, `primary`, `danger` or `flat`
+Widget	Any widget, as containers hold them
+Ui	Widgets drawn over a window: it lays them out, handles their input and draws them with a renderer
+Label	A line of text
+Button	A push button
+Checkbox	A box that's ticked or not
+Toggle	An on/off switch
+Slider	Picks a number by dragging
+ProgressBar	Shows how far something has got
+Spinner	A busy indicator
+Dropdown	Picks one item from a list
+TextField	A one-line text box
+IntField	A whole-number box with optional spin buttons
+FloatField	A number box that also accepts typed expressions such as `2*3+1`
+ColorPicker	Picks a color
+Separator	A thin line between widgets
+Spacer	Empty space that takes up the room left over
+Stack	Lays its children out in a column or a row
+Panel	A stack with a background, border and padding
+ScrollView	Scrolls one child
+TabView	Pages with a tab for each
+RadioButton	One choice of a `RadioGroup`
+RadioGroup	A set of choices where only one can be picked
+## std::ui::Widget
+constructor	No widget
+valid	Whether it refers to a widget
+widget	Itself
+## std::ui::Label
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty label
+make	A label with that text
+set_text	Changes the text
+text_value	The text
+set_font_size	The text size
+set_bold	Makes it bold
+set_muted	Draws it in the theme's quieter color
+set_color	The text color
+set_align	How the text sits in its box
+## std::ui::Button
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty button
+make	A button with that text
+set_text	Changes the text
+text_value	The text
+click	Acts as if it were clicked
+set_style	`normal`, `primary`, `danger` or `flat`
+clicked	`true` once for each click since the last call
+## std::ui::Checkbox
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An unticked checkbox
+make	A checkbox with text, ticked or not
+set_text	Changes the text
+text_value	The text
+checked	Whether it's ticked
+set_checked	Ticks or unticks it
+changed	`true` once after it changes
+## std::ui::Toggle
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A switch that's off
+make	A switch with text, on or off
+set_text	Changes the text
+text_value	The text
+checked	Whether it's on
+set_checked	Turns it on or off
+changed	`true` once after it changes
+## std::ui::Slider
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A slider from 0 to 1
+make	A slider with a value, range and step
+value	The value
+set_value	Sets the value
+set_range	The smallest and largest values
+set_step	The step it snaps to
+set_show_value	Shows the value beside it, with that many decimals
+dragging	Whether it's being dragged
+changed	`true` once after the value changes
+released	`true` once when the drag ends
+## std::ui::ProgressBar
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty bar
+make	A bar at `value`, 0 to 1
+value	How full it is
+set_value	Sets how full it is, 0 to 1
+set_indeterminate	Shows movement without a value, for unknown lengths
+set_show_text	Shows the percentage or text
+set_text	Text to show instead of the percentage
+set_color	The bar's color
+## std::ui::Spinner
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A spinner
+make	A spinner of that size
+set_color	Its color
+## std::ui::Dropdown
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty dropdown
+make	A dropdown of these items
+add_item	Adds an item
+set_items	Replaces the items
+item_count	How many items
+selected	The chosen item's index
+selected_text	The chosen item's text
+set_selected	Chooses an item
+set_placeholder	Text shown when nothing is chosen
+set_searchable	Lets the user type to filter the items
+changed	`true` once after the choice changes
+## std::ui::TextField
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty text box
+make	A text box with text and an optional placeholder
+set_text	Changes the text
+text_value	The text
+set_placeholder	Text shown when it's empty
+set_max_length	The most characters
+set_password	Hides the characters
+set_read_only	Stops typing
+set_allowed_chars	Only accepts characters from a `CharSet`
+select_all	Selects all the text
+changed	`true` once after the text changes
+submitted	`true` once after Enter
+## std::ui::IntField
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A field at 0
+make	A field with a value, and optionally a range and step
+set_spin_buttons	Shows or hides the up and down buttons
+value	The value
+set_value	Sets the value
+set_range	The smallest and largest values
+changed	`true` once after the value changes
+submitted	`true` once after Enter
+## std::ui::FloatField
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A field at 0
+make	A field with a value, and optionally a range and step
+value	The value
+set_value	Sets the value
+set_range	The smallest and largest values
+set_step	How much the spin buttons step
+set_decimals	How many decimals are shown
+set_spin_buttons	Shows or hides the up and down buttons
+changed	`true` once after the value changes
+submitted	`true` once after Enter
+## std::ui::ColorPicker
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A picker at black
+make	A picker at a color, with or without alpha
+set_alpha_enabled	Sets whether alpha can be picked
+color	The color
+set_color	Sets the color
+changed	`true` once after the color changes
+## std::ui::Separator
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A horizontal line
+make	A line, vertical if asked
+## std::ui::Spacer
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	A spacer
+make	A spacer with a flex
+## std::ui::Stack
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+add	Adds a child at the end
+remove	Removes a child
+child_count	How many children
+set_spacing	The space between children
+set_padding	The space inside its edges
+set_radius	How round its corners are
+set_background	Its background color
+set_border	Its border color
+set_cross_align	How children sit across the layout direction
+set_main_align	How children sit along the layout direction
+constructor	A vertical stack
+vertical	A column with that spacing
+horizontal	A row with that spacing
+## std::ui::Panel
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+add	Adds a child at the end
+remove	Removes a child
+child_count	How many children
+set_spacing	The space between children
+set_padding	The space inside its edges
+set_radius	How round its corners are
+set_background	Its background color
+set_border	Its border color
+set_cross_align	How children sit across the layout direction
+set_main_align	How children sit along the layout direction
+constructor	A vertical panel
+make	A panel, horizontal if asked
+## std::ui::ScrollView
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty scroll view
+make	An empty scroll view
+set_scroll_directions	Which ways it scrolls
+scroll_to	Scrolls to a position
+scroll_x	How far it has scrolled sideways
+scroll_y	How far it has scrolled down
+set_content	The child to scroll
+## std::ui::TabView
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	No tabs
+make	No tabs
+tab_count	How many tabs
+selected	The open tab's index
+set_selected	Opens a tab
+add_tab	Adds a page with a title
+changed	`true` once after the tab changes
+## std::ui::RadioButton
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty button; `RadioGroup::option` makes real ones
+checked	Whether it's the chosen one
+set_checked	Chooses it
+## std::ui::RadioGroup
+set_size	Sets the width and height
+set_width	Sets the width
+set_height	Sets the height
+set_min_size	The smallest it may be laid out
+set_max_size	The largest it may be laid out
+set_flex	How much spare room it takes, compared with its siblings
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_enabled	Enables or greys it out
+enabled	Whether it's enabled
+set_tooltip	Text shown when the mouse rests on it
+set_id	A name for finding it
+id	Its name
+hovered	Whether the mouse is over it
+focused	Whether it has the keyboard focus
+focus	Gives it the keyboard focus
+widget	The underlying `Widget`, for adding to containers
+x	Its left edge from the last layout
+y	Its top edge from the last layout
+width	Its width from the last layout
+height	Its height from the last layout
+constructor	An empty group
+make	An empty group
+selected	The chosen value
+set_selected	Chooses by value
+option	Makes a `RadioButton` for a value, to add to a container
+changed	`true` once after the choice changes
+## std::ui::Ui
+constructor	No Ui
+make	A Ui that listens to a window's mouse and keyboard
+add	Adds a widget to the root
+remove	Removes a widget
+root	The root, a vertical `Stack` filling the window
+update	Advances animations, tooltips and key repeat; call once a frame
+draw	Lays the widgets out to the window's size and draws them
+set_dark	The dark theme
+set_light	The light theme
+set_font_size	The text size
+set_font	The font
+set_scale	Scales everything
+scale	The scale
+wants_mouse	Whether the Ui is using the mouse, so a game behind it can ignore it
+wants_keyboard	Whether the Ui is using the keyboard
+alert	Shows a message over everything with an OK button
+modal_open	Whether such a message is showing
+clear_focus	Takes the keyboard focus from every widget
+set_accent	The accent color

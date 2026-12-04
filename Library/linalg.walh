@@ -1088,7 +1088,7 @@ safe(compile) {
                 array[N] T: data;
 
                 constructor() {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = T(0);
                     }
                 }
@@ -1108,7 +1108,7 @@ safe(compile) {
 
                 static function filled(const T&: value) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = value;
                     }
                     return out;
@@ -1152,7 +1152,7 @@ safe(compile) {
 
                 operator(+) function(const self&, const VectorN&: o) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] + o.data[i];
                     }
                     return out;
@@ -1160,7 +1160,7 @@ safe(compile) {
 
                 operator(-) function(const self&, const VectorN&: o) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] - o.data[i];
                     }
                     return out;
@@ -1168,7 +1168,7 @@ safe(compile) {
 
                 operator(*) function(const self&, const VectorN&: o) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] * o.data[i];
                     }
                     return out;
@@ -1176,7 +1176,7 @@ safe(compile) {
 
                 operator(/) function(const self&, const VectorN&: o) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] / o.data[i];
                     }
                     return out;
@@ -1184,7 +1184,7 @@ safe(compile) {
 
                 operator(*) function(const self&, const T&: k) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] * k;
                     }
                     return out;
@@ -1192,7 +1192,7 @@ safe(compile) {
 
                 operator(/) function(const self&, const T&: k) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] / k;
                     }
                     return out;
@@ -1200,56 +1200,56 @@ safe(compile) {
 
                 operator(-) function(const self&) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = -self.data[i];
                     }
                     return out;
                 }
 
                 operator(+=) function(self&, const VectorN&: o) -> VectorN& {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = self.data[i] + o.data[i];
                     }
                     return *this;
                 }
 
                 operator(-=) function(self&, const VectorN&: o) -> VectorN& {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = self.data[i] - o.data[i];
                     }
                     return *this;
                 }
 
                 operator(*=) function(self&, const VectorN&: o) -> VectorN& {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = self.data[i] * o.data[i];
                     }
                     return *this;
                 }
 
                 operator(/=) function(self&, const VectorN&: o) -> VectorN& {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = self.data[i] / o.data[i];
                     }
                     return *this;
                 }
 
                 operator(*=) function(self&, const T&: k) -> VectorN& {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = self.data[i] * k;
                     }
                     return *this;
                 }
 
                 operator(/=) function(self&, const T&: k) -> VectorN& {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = self.data[i] / k;
                     }
                     return *this;
                 }
 
                 operator(==) function(const self&, const VectorN&: o) -> bool {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] != o.data[i]) then {
                             return false;
                         }
@@ -1263,7 +1263,7 @@ safe(compile) {
 
                 function dot(const self&, const VectorN&: o) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         total += self.data[i] * o.data[i];
                     }
                     return total;
@@ -1287,7 +1287,7 @@ safe(compile) {
 
                 function norm_1(const self&) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         total += std::math::abs(self.data[i]);
                     }
                     return total;
@@ -1295,7 +1295,7 @@ safe(compile) {
 
                 function norm_inf(const self&) -> T {
                     T: best = T(0);
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (std::math::abs(self.data[i]) > best) then {
                             best = std::math::abs(self.data[i]);
                         }
@@ -1305,7 +1305,7 @@ safe(compile) {
 
                 function norm_p(const self&, const T&: p) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         total += std::math::pow(std::math::abs(self.data[i]), p);
                     }
                     return std::math::pow(total, T(1) / p);
@@ -1329,7 +1329,7 @@ safe(compile) {
                 } end function is_normalized
 
                 function is_zero(const self&) -> bool {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] != T(0)) then {
                             return false;
                         }
@@ -1375,7 +1375,7 @@ safe(compile) {
 
                 function min(const self&, const VectorN&: o) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] < o.data[i] ? self.data[i] : o.data[i];
                     }
                     return out;
@@ -1383,7 +1383,7 @@ safe(compile) {
 
                 function max(const self&, const VectorN&: o) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = self.data[i] > o.data[i] ? self.data[i] : o.data[i];
                     }
                     return out;
@@ -1391,7 +1391,7 @@ safe(compile) {
 
                 function abs(const self&) -> VectorN {
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = std::math::abs(self.data[i]);
                     }
                     return out;
@@ -1403,7 +1403,7 @@ safe(compile) {
 
                 function sum(const self&) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         total += self.data[i];
                     }
                     return total;
@@ -1411,7 +1411,7 @@ safe(compile) {
 
                 function product(const self&) -> T {
                     T: total = T(1);
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         total *= self.data[i];
                     }
                     return total;
@@ -1423,7 +1423,7 @@ safe(compile) {
 
                 function min_component(const self&) -> T {
                     T: best = self.data[0];
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] < best) then {
                             best = self.data[i];
                         }
@@ -1433,7 +1433,7 @@ safe(compile) {
 
                 function max_component(const self&) -> T {
                     T: best = self.data[0];
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] > best) then {
                             best = self.data[i];
                         }
@@ -1443,7 +1443,7 @@ safe(compile) {
 
                 function argmin(const self&) -> unsigned long int {
                     unsigned long int: best = 0;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] < self.data[best]) then {
                             best = i;
                         }
@@ -1453,7 +1453,7 @@ safe(compile) {
 
                 function argmax(const self&) -> unsigned long int {
                     unsigned long int: best = 0;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] > self.data[best]) then {
                             best = i;
                         }
@@ -1462,7 +1462,7 @@ safe(compile) {
                 } end function argmax
 
                 function approx_equal(const self&, const VectorN&: o, const T&: tolerance) -> bool {
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (std::math::abs(self.data[i] - o.data[i]) > tolerance) then {
                             return false;
                         }
@@ -1476,7 +1476,7 @@ safe(compile) {
 
                 function to_dyn(const self&) -> DynVector<T> {
                     DynVector<T>: out(N);
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out[i] = self.data[i];
                     }
                     return out;
@@ -1487,7 +1487,7 @@ safe(compile) {
                         detail::fail(static_cast<string>(`can't make a VectorN of size ${N} from a DynVector of size ${v.size()}`));
                     }
                     VectorN: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = v[i];
                     }
                     return out;
@@ -1495,8 +1495,8 @@ safe(compile) {
 
                 function outer(const self&, const VectorN&: o) -> Matrix<T, N, N> {
                     Matrix<T, N, N>: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
-                        for (unsigned long int: j = 0; j < N; j++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
+                        for (unsigned long int: j = 0; j < N; ++j) {
                             out(i, j) = self.data[i] * o.data[j];
                         }
                     }
@@ -1530,7 +1530,7 @@ safe(compile) {
 
                 function to_string(const self&) -> string {
                     string: out = "(";
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         if (i > 0) then {
                             out += ", ";
                         }
@@ -1645,7 +1645,7 @@ safe(compile) {
                 operator(+) function(const self&, const DynVector&: o) -> DynVector {
                     self.require_same_size(o, "'+'");
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] + o.items[i];
                     }
                     return out;
@@ -1654,7 +1654,7 @@ safe(compile) {
                 operator(-) function(const self&, const DynVector&: o) -> DynVector {
                     self.require_same_size(o, "'-'");
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] - o.items[i];
                     }
                     return out;
@@ -1663,7 +1663,7 @@ safe(compile) {
                 operator(*) function(const self&, const DynVector&: o) -> DynVector {
                     self.require_same_size(o, "'*'");
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] * o.items[i];
                     }
                     return out;
@@ -1672,7 +1672,7 @@ safe(compile) {
                 operator(/) function(const self&, const DynVector&: o) -> DynVector {
                     self.require_same_size(o, "'/'");
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] / o.items[i];
                     }
                     return out;
@@ -1680,7 +1680,7 @@ safe(compile) {
 
                 operator(*) function(const self&, const T&: k) -> DynVector {
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] * k;
                     }
                     return out;
@@ -1688,7 +1688,7 @@ safe(compile) {
 
                 operator(/) function(const self&, const T&: k) -> DynVector {
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] / k;
                     }
                     return out;
@@ -1696,7 +1696,7 @@ safe(compile) {
 
                 operator(-) function(const self&) -> DynVector {
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = -self.items[i];
                     }
                     return out;
@@ -1704,7 +1704,7 @@ safe(compile) {
 
                 operator(+=) function(self&, const DynVector&: o) -> DynVector& {
                     self.require_same_size(o, "'+='");
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         self.items[i] = self.items[i] + o.items[i];
                     }
                     return *this;
@@ -1712,7 +1712,7 @@ safe(compile) {
 
                 operator(-=) function(self&, const DynVector&: o) -> DynVector& {
                     self.require_same_size(o, "'-='");
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         self.items[i] = self.items[i] - o.items[i];
                     }
                     return *this;
@@ -1720,7 +1720,7 @@ safe(compile) {
 
                 operator(*=) function(self&, const DynVector&: o) -> DynVector& {
                     self.require_same_size(o, "'*='");
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         self.items[i] = self.items[i] * o.items[i];
                     }
                     return *this;
@@ -1728,21 +1728,21 @@ safe(compile) {
 
                 operator(/=) function(self&, const DynVector&: o) -> DynVector& {
                     self.require_same_size(o, "'/='");
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         self.items[i] = self.items[i] / o.items[i];
                     }
                     return *this;
                 }
 
                 operator(*=) function(self&, const T&: k) -> DynVector& {
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         self.items[i] = self.items[i] * k;
                     }
                     return *this;
                 }
 
                 operator(/=) function(self&, const T&: k) -> DynVector& {
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         self.items[i] = self.items[i] / k;
                     }
                     return *this;
@@ -1752,7 +1752,7 @@ safe(compile) {
                     if (o.size() != self.size()) then {
                         return false;
                     }
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (self.items[i] != o.items[i]) then {
                             return false;
                         }
@@ -1767,7 +1767,7 @@ safe(compile) {
                 function dot(const self&, const DynVector&: o) -> T {
                     self.require_same_size(o, "dot()");
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         total += self.items[i] * o.items[i];
                     }
                     return total;
@@ -1791,7 +1791,7 @@ safe(compile) {
 
                 function norm_1(const self&) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         total += std::math::abs(self.items[i]);
                     }
                     return total;
@@ -1799,7 +1799,7 @@ safe(compile) {
 
                 function norm_inf(const self&) -> T {
                     T: best = T(0);
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (std::math::abs(self.items[i]) > best) then {
                             best = std::math::abs(self.items[i]);
                         }
@@ -1809,7 +1809,7 @@ safe(compile) {
 
                 function norm_p(const self&, const T&: p) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         total += std::math::pow(std::math::abs(self.items[i]), p);
                     }
                     return std::math::pow(total, T(1) / p);
@@ -1833,7 +1833,7 @@ safe(compile) {
                 } end function is_normalized
 
                 function is_zero(const self&) -> bool {
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (self.items[i] != T(0)) then {
                             return false;
                         }
@@ -1880,7 +1880,7 @@ safe(compile) {
                 function min(const self&, const DynVector&: o) -> DynVector {
                     self.require_same_size(o, "min()");
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] < o.items[i] ? self.items[i] : o.items[i];
                     }
                     return out;
@@ -1889,7 +1889,7 @@ safe(compile) {
                 function max(const self&, const DynVector&: o) -> DynVector {
                     self.require_same_size(o, "max()");
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = self.items[i] > o.items[i] ? self.items[i] : o.items[i];
                     }
                     return out;
@@ -1897,7 +1897,7 @@ safe(compile) {
 
                 function abs(const self&) -> DynVector {
                     DynVector: out(self.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         out.items[i] = std::math::abs(self.items[i]);
                     }
                     return out;
@@ -1909,7 +1909,7 @@ safe(compile) {
 
                 function sum(const self&) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         total += self.items[i];
                     }
                     return total;
@@ -1917,7 +1917,7 @@ safe(compile) {
 
                 function product(const self&) -> T {
                     T: total = T(1);
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         total *= self.items[i];
                     }
                     return total;
@@ -1932,7 +1932,7 @@ safe(compile) {
                         detail::fail("min_component() of an empty DynVector");
                     }
                     T: best = self.items[0];
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (self.items[i] < best) then {
                             best = self.items[i];
                         }
@@ -1945,7 +1945,7 @@ safe(compile) {
                         detail::fail("max_component() of an empty DynVector");
                     }
                     T: best = self.items[0];
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (self.items[i] > best) then {
                             best = self.items[i];
                         }
@@ -1955,7 +1955,7 @@ safe(compile) {
 
                 function argmin(const self&) -> unsigned long int {
                     unsigned long int: best = 0;
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (self.items[i] < self.items[best]) then {
                             best = i;
                         }
@@ -1965,7 +1965,7 @@ safe(compile) {
 
                 function argmax(const self&) -> unsigned long int {
                     unsigned long int: best = 0;
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (self.items[i] > self.items[best]) then {
                             best = i;
                         }
@@ -1977,7 +1977,7 @@ safe(compile) {
                     if (o.size() != self.size()) then {
                         return false;
                     }
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (std::math::abs(self.items[i] - o.items[i]) > tolerance) then {
                             return false;
                         }
@@ -1991,8 +1991,8 @@ safe(compile) {
 
                 function outer(const self&, const DynVector&: o) -> DynMatrix<T> {
                     DynMatrix<T>: out(self.size(), o.size());
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
-                        for (unsigned long int: j = 0; j < o.size(); j++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
+                        for (unsigned long int: j = 0; j < o.size(); ++j) {
                             out(i, j) = self.items[i] * o.items[j];
                         }
                     }
@@ -2028,7 +2028,7 @@ safe(compile) {
 
                 function to_string(const self&) -> string {
                     string: out = "(";
-                    for (unsigned long int: i = 0; i < self.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.size(); ++i) {
                         if (i > 0) then {
                             out += ", ";
                         }
@@ -2059,7 +2059,7 @@ safe(compile) {
                         return 0;
                     }
                     unsigned long int: r = 1;
-                    for (unsigned long int: i = 0; i < k; i++) {
+                    for (unsigned long int: i = 0; i < k; ++i) {
                         r = r * (n - i) / (i + 1);
                     }
                     return r;
@@ -2069,17 +2069,17 @@ safe(compile) {
                     std::collections::Vector<unsigned long int>: out;
                     unsigned long int: left = rank;
                     unsigned long int: v = 0;
-                    for (unsigned long int: a = 0; a < k; a++) {
+                    for (unsigned long int: a = 0; a < k; ++a) {
                         while (true) {
                             const unsigned long int: count = kv_choose(n - v - 1, k - a - 1);
                             if (left < count) then {
                                 break;
                             }
                             left -= count;
-                            v++;
+                            ++v;
                         }
                         out.push_back(v);
-                        v++;
+                        ++v;
                     }
                     return out;
                 } end function kv_unrank
@@ -2088,8 +2088,8 @@ safe(compile) {
                     const unsigned long int: k = combo.size();
                     unsigned long int: rank = 0;
                     unsigned long int: start = 0;
-                    for (unsigned long int: a = 0; a < k; a++) {
-                        for (unsigned long int: v = start; v < combo[a]; v++) {
+                    for (unsigned long int: a = 0; a < k; ++a) {
+                        for (unsigned long int: v = start; v < combo[a]; ++v) {
                             rank += kv_choose(n - v - 1, k - a - 1);
                         }
                         start = combo[a] + 1;
@@ -2102,7 +2102,7 @@ safe(compile) {
                     for (unsigned long int: a in first) {
                         for (unsigned long int: b in second) {
                             if (a > b) then {
-                                count++;
+                                ++count;
                             }
                         }
                     }
@@ -2118,7 +2118,7 @@ safe(compile) {
                 array[detail::kv_components<N, K>] T: data;
 
                 constructor() {
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         self.data[i] = T(0);
                     }
                 }
@@ -2145,7 +2145,7 @@ safe(compile) {
                 static function from_vector(const VectorN<T, N>&: v) -> KVector {
                     static_assert(K == 1, "from_vector() makes a 1-vector");
                     KVector: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out.data[i] = v[i];
                     }
                     return out;
@@ -2181,7 +2181,7 @@ safe(compile) {
                     if (indices.size() != K) then {
                         detail::fail(static_cast<string>(`a grade-${K} component is named by ${K} indices, not ${indices.size()}`));
                     }
-                    for (unsigned long int: a = 0; a < indices.size(); a++) {
+                    for (unsigned long int: a = 0; a < indices.size(); ++a) {
                         if (indices[a] < 0 || indices[a] >= N) then {
                             detail::fail(static_cast<string>(`index ${indices[a]} is out of range for dimension ${N}`));
                         }
@@ -2219,7 +2219,7 @@ safe(compile) {
                     static_assert(countof(indices) == K, "at() takes exactly K indices");
                     array[(K > 0 ? K : 1)] unsigned long int: given = {static_cast<unsigned long int>(indices)...};
                     std::collections::Vector<unsigned long int>: list;
-                    for (unsigned long int: i = 0; i < K; i++) {
+                    for (unsigned long int: i = 0; i < K; ++i) {
                         list.push_back(given[i]);
                     }
                     return self.data[static_cast<unsigned long int>(component_of(list))];
@@ -2230,7 +2230,7 @@ safe(compile) {
                     static_assert(countof(indices) == K, "at() takes exactly K indices");
                     array[(K > 0 ? K : 1)] unsigned long int: given = {static_cast<unsigned long int>(indices)...};
                     std::collections::Vector<unsigned long int>: list;
-                    for (unsigned long int: i = 0; i < K; i++) {
+                    for (unsigned long int: i = 0; i < K; ++i) {
                         list.push_back(given[i]);
                     }
                     return self.data[static_cast<unsigned long int>(component_of(list))];
@@ -2243,7 +2243,7 @@ safe(compile) {
 
                 operator(+) function(const self&, const KVector&: o) -> KVector {
                     KVector: out;
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         out.data[i] = self.data[i] + o.data[i];
                     }
                     return out;
@@ -2251,7 +2251,7 @@ safe(compile) {
 
                 operator(-) function(const self&, const KVector&: o) -> KVector {
                     KVector: out;
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         out.data[i] = self.data[i] - o.data[i];
                     }
                     return out;
@@ -2259,7 +2259,7 @@ safe(compile) {
 
                 operator(-) function(const self&) -> KVector {
                     KVector: out;
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         out.data[i] = -self.data[i];
                     }
                     return out;
@@ -2267,7 +2267,7 @@ safe(compile) {
 
                 operator(*) function(const self&, const T&: k) -> KVector {
                     KVector: out;
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         out.data[i] = self.data[i] * k;
                     }
                     return out;
@@ -2275,7 +2275,7 @@ safe(compile) {
 
                 operator(/) function(const self&, const T&: k) -> KVector {
                     KVector: out;
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         out.data[i] = self.data[i] / k;
                     }
                     return out;
@@ -2302,7 +2302,7 @@ safe(compile) {
                 }
 
                 operator(==) function(const self&, const KVector&: o) -> bool {
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         if (self.data[i] != o.data[i]) then {
                             return false;
                         }
@@ -2316,7 +2316,7 @@ safe(compile) {
 
                 function dot(const self&, const KVector&: o) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         total += self.data[i] * o.data[i];
                     }
                     return total;
@@ -2343,7 +2343,7 @@ safe(compile) {
                 } end function normalized
 
                 function is_zero(const self&) -> bool {
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         if (self.data[i] != T(0)) then {
                             return false;
                         }
@@ -2352,7 +2352,7 @@ safe(compile) {
                 } end function is_zero
 
                 function approx_equal(const self&, const KVector&: o, const T&: tolerance) -> bool {
-                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; i++) {
+                    for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         if (std::math::abs(self.data[i] - o.data[i]) > tolerance) then {
                             return false;
                         }
@@ -2370,18 +2370,18 @@ safe(compile) {
                     KVector<T, K + J, N>: out;
                     const unsigned long int: total = detail::kv_choose(N, K + J);
                     const unsigned long int: splits = detail::kv_choose(K + J, K);
-                    for (unsigned long int: r = 0; r < total; r++) {
+                    for (unsigned long int: r = 0; r < total; ++r) {
                         const std::collections::Vector<unsigned long int>: blade = detail::kv_unrank(N, K + J, r);
                         T: sum = T(0);
-                        for (unsigned long int: q = 0; q < splits; q++) {
+                        for (unsigned long int: q = 0; q < splits; ++q) {
                             const std::collections::Vector<unsigned long int>: picks = detail::kv_unrank(K + J, K, q);
                             std::collections::Vector<unsigned long int>: first;
                             std::collections::Vector<unsigned long int>: second;
                             unsigned long int: p = 0;
-                            for (unsigned long int: i = 0; i < K + J; i++) {
+                            for (unsigned long int: i = 0; i < K + J; ++i) {
                                 if (p < K && picks[p] == i) then {
                                     first.push_back(blade[i]);
-                                    p++;
+                                    ++p;
                                 } else then {
                                     second.push_back(blade[i]);
                                 }
@@ -2400,13 +2400,13 @@ safe(compile) {
 
                 function hodge(const self&) -> KVector<T, N - K, N> {
                     KVector<T, N - K, N>: out;
-                    for (unsigned long int: r = 0; r < detail::kv_components<N, K>; r++) {
+                    for (unsigned long int: r = 0; r < detail::kv_components<N, K>; ++r) {
                         const std::collections::Vector<unsigned long int>: blade = detail::kv_unrank(N, K, r);
                         std::collections::Vector<unsigned long int>: rest;
                         unsigned long int: p = 0;
-                        for (unsigned long int: i = 0; i < N; i++) {
+                        for (unsigned long int: i = 0; i < N; ++i) {
                             if (p < K && blade[p] == i) then {
-                                p++;
+                                ++p;
                             } else then {
                                 rest.push_back(i);
                             }
@@ -2420,7 +2420,7 @@ safe(compile) {
                 function to_vector(const self&) -> VectorN<T, N> {
                     static_assert(K == 1, "to_vector() needs a 1-vector");
                     VectorN<T, N>: out;
-                    for (unsigned long int: i = 0; i < N; i++) {
+                    for (unsigned long int: i = 0; i < N; ++i) {
                         out[i] = self.data[i];
                     }
                     return out;
@@ -2428,7 +2428,7 @@ safe(compile) {
 
                 function to_string(const self&) -> string {
                     string: out;
-                    for (unsigned long int: r = 0; r < detail::kv_components<N, K>; r++) {
+                    for (unsigned long int: r = 0; r < detail::kv_components<N, K>; ++r) {
                         if (r > 0) then {
                             out += " + ";
                         }
@@ -2502,7 +2502,7 @@ safe(compile) {
                         return T(0);
                     }
                     T: total = T(self.sign);
-                    for (unsigned long int: i = 0; i < self.upper.rows(); i++) {
+                    for (unsigned long int: i = 0; i < self.upper.rows(); ++i) {
                         total *= self.upper(i, i);
                     }
                     return total;
@@ -2517,18 +2517,18 @@ safe(compile) {
                         detail::fail(static_cast<string>(`solve() needs a vector of size ${n}, not ${b.size()}`));
                     }
                     DynVector<T>: y(n);
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         T: s = b[self.permutation[i]];
-                        for (unsigned long int: j = 0; j < i; j++) {
+                        for (unsigned long int: j = 0; j < i; ++j) {
                             s -= self.lower(i, j) * y[j];
                         }
                         y[i] = s;
                     }
                     DynVector<T>: x(n);
                     for (unsigned long int: i = n; i > 0;) {
-                        i--;
+                        --i;
                         T: s = y[i];
-                        for (unsigned long int: j = i + 1; j < n; j++) {
+                        for (unsigned long int: j = i + 1; j < n; ++j) {
                             s -= self.upper(i, j) * x[j];
                         }
                         x[i] = s / self.upper(i, i);
@@ -2541,7 +2541,7 @@ safe(compile) {
                         detail::fail(static_cast<string>(`solve() needs a matrix with ${self.upper.rows()} rows, not ${b.rows()}`));
                     }
                     DynMatrix<T>: out(b.rows(), b.cols());
-                    for (unsigned long int: j = 0; j < b.cols(); j++) {
+                    for (unsigned long int: j = 0; j < b.cols(); ++j) {
                         out.set_column(j, self.solve(b.column(j)));
                     }
                     return out;
@@ -2557,7 +2557,7 @@ safe(compile) {
                 function permutation_matrix(const self&) -> DynMatrix<T> {
                     const unsigned long int: n = self.upper.rows();
                     DynMatrix<T>: out(n, n);
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         out(i, self.permutation[i]) = T(1);
                     }
                     return out;
@@ -2632,45 +2632,45 @@ safe(compile) {
                 function hessenberg_eigenvalues(const self&) -> std::collections::Vector<std::math::Complex<T>> {
                     const long int: n = static_cast<long int>(self.row_count);
                     DynMatrix: a = *this;
-                    for (long int: m = 1; m < n - 1; m++) {
+                    for (long int: m = 1; m < n - 1; ++m) {
                         T: x = T(0);
                         long int: i = m;
-                        for (long int: j = m; j < n; j++) {
+                        for (long int: j = m; j < n; ++j) {
                             if (std::math::abs(a.cell(j, m - 1)) > std::math::abs(x)) then {
                                 x = a.cell(j, m - 1);
                                 i = j;
                             }
                         }
                         if (i != m) then {
-                            for (long int: j = m - 1; j < n; j++) {
+                            for (long int: j = m - 1; j < n; ++j) {
                                 const T: held = a.cell(i, j);
                                 a.cell(i, j) = a.cell(m, j);
                                 a.cell(m, j) = held;
                             }
-                            for (long int: j = 0; j < n; j++) {
+                            for (long int: j = 0; j < n; ++j) {
                                 const T: held = a.cell(j, i);
                                 a.cell(j, i) = a.cell(j, m);
                                 a.cell(j, m) = held;
                             }
                         }
                         if (x != T(0)) then {
-                            for (long int: r = m + 1; r < n; r++) {
+                            for (long int: r = m + 1; r < n; ++r) {
                                 T: y = a.cell(r, m - 1);
                                 if (y != T(0)) then {
                                     y /= x;
                                     a.cell(r, m - 1) = y;
-                                    for (long int: j = m; j < n; j++) {
+                                    for (long int: j = m; j < n; ++j) {
                                         a.cell(r, j) -= y * a.cell(m, j);
                                     }
-                                    for (long int: j = 0; j < n; j++) {
+                                    for (long int: j = 0; j < n; ++j) {
                                         a.cell(j, m) += y * a.cell(j, r);
                                     }
                                 }
                             }
                         }
                     }
-                    for (long int: r = 2; r < n; r++) {
-                        for (long int: c = 0; c < r - 1; c++) {
+                    for (long int: r = 2; r < n; ++r) {
+                        for (long int: c = 0; c < r - 1; ++c) {
                             a.cell(r, c) = T(0);
                         }
                     }
@@ -2680,8 +2680,8 @@ safe(compile) {
                     wr.resize(static_cast<unsigned long int>(n), T(0));
                     wi.resize(static_cast<unsigned long int>(n), T(0));
                     T: anorm = T(0);
-                    for (long int: r = 0; r < n; r++) {
-                        for (long int: c = (r > 0 ? r - 1 : 0); c < n; c++) {
+                    for (long int: r = 0; r < n; ++r) {
+                        for (long int: c = (r > 0 ? r - 1 : 0); c < n; ++c) {
                             anorm += std::math::abs(a.cell(r, c));
                         }
                     }
@@ -2710,7 +2710,7 @@ safe(compile) {
                                     a.cell(l, l - 1) = T(0);
                                     break;
                                 }
-                                l--;
+                                --l;
                             }
                             if (l < 0) then {
                                 l = 0;
@@ -2719,7 +2719,7 @@ safe(compile) {
                             if (l == nn) then {
                                 wr[static_cast<unsigned long int>(nn)] = x + t;
                                 wi[static_cast<unsigned long int>(nn)] = T(0);
-                                nn--;
+                                --nn;
                                 break;
                             }
                             y = a.cell(nn - 1, nn - 1);
@@ -2752,7 +2752,7 @@ safe(compile) {
                             }
                             if (its == 10 || its == 20 || its == 40) then {
                                 t += x;
-                                for (long int: k = 0; k <= nn; k++) {
+                                for (long int: k = 0; k <= nn; ++k) {
                                     a.cell(k, k) -= x;
                                 }
                                 s = std::math::abs(a.cell(nn, nn - 1)) + std::math::abs(a.cell(nn - 1, nn - 2));
@@ -2760,7 +2760,7 @@ safe(compile) {
                                 y = x;
                                 w = T(-7) * s * s / T(16);
                             }
-                            its++;
+                            ++its;
                             long int: m = nn - 2;
                             while (m >= l) {
                                 z = a.cell(m, m);
@@ -2781,15 +2781,15 @@ safe(compile) {
                                 if (u + v == v) then {
                                     break;
                                 }
-                                m--;
+                                --m;
                             }
-                            for (long int: i = m + 2; i <= nn; i++) {
+                            for (long int: i = m + 2; i <= nn; ++i) {
                                 a.cell(i, i - 2) = T(0);
                                 if (i != m + 2) then {
                                     a.cell(i, i - 3) = T(0);
                                 }
                             }
-                            for (long int: k = m; k <= nn - 1; k++) {
+                            for (long int: k = m; k <= nn - 1; ++k) {
                                 if (k != m) then {
                                     p = a.cell(k, k - 1);
                                     q = a.cell(k + 1, k - 1);
@@ -2819,7 +2819,7 @@ safe(compile) {
                                     z = r / s;
                                     q /= p;
                                     r /= p;
-                                    for (long int: j = k; j <= nn; j++) {
+                                    for (long int: j = k; j <= nn; ++j) {
                                         p = a.cell(k, j) + q * a.cell(k + 1, j);
                                         if (k != nn - 1) then {
                                             p += r * a.cell(k + 2, j);
@@ -2829,7 +2829,7 @@ safe(compile) {
                                         a.cell(k, j) -= p * x;
                                     }
                                     const long int: mmin = nn < k + 3 ? nn : k + 3;
-                                    for (long int: i = l; i <= mmin; i++) {
+                                    for (long int: i = l; i <= mmin; ++i) {
                                         p = x * a.cell(i, k) + y * a.cell(i, k + 1);
                                         if (k != nn - 1) then {
                                             p += z * a.cell(i, k + 2);
@@ -2847,16 +2847,16 @@ safe(compile) {
                     }
 
                     std::collections::Vector<std::math::Complex<T>>: out;
-                    for (long int: i = 0; i < n; i++) {
+                    for (long int: i = 0; i < n; ++i) {
                         out.push_back(std::math::Complex<T>(wr[static_cast<unsigned long int>(i)], wi[static_cast<unsigned long int>(i)]));
                     }
-                    for (long int: i = 1; i < n; i++) {
+                    for (long int: i = 1; i < n; ++i) {
                         long int: j = i;
                         while (j > 0 && (out[static_cast<unsigned long int>(j)].real() < out[static_cast<unsigned long int>(j - 1)].real() || (out[static_cast<unsigned long int>(j)].real() == out[static_cast<unsigned long int>(j - 1)].real() && out[static_cast<unsigned long int>(j)].imaginary() < out[static_cast<unsigned long int>(j - 1)].imaginary()))) {
                             const std::math::Complex<T>: held = out[static_cast<unsigned long int>(j)];
                             out[static_cast<unsigned long int>(j)] = out[static_cast<unsigned long int>(j - 1)];
                             out[static_cast<unsigned long int>(j - 1)] = held;
-                            j--;
+                            --j;
                         }
                     }
                     return out;
@@ -2885,7 +2885,7 @@ safe(compile) {
 
                 static function identity(unsigned long int: n) -> DynMatrix {
                     DynMatrix: out(n, n);
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         out.cell(i, i) = T(1);
                     }
                     return out;
@@ -2893,7 +2893,7 @@ safe(compile) {
 
                 static function diagonal(const DynVector<T>&: values) -> DynMatrix {
                     DynMatrix: out(values.size(), values.size());
-                    for (unsigned long int: i = 0; i < values.size(); i++) {
+                    for (unsigned long int: i = 0; i < values.size(); ++i) {
                         out.cell(i, i) = values[i];
                     }
                     return out;
@@ -2904,7 +2904,7 @@ safe(compile) {
                         return DynMatrix();
                     }
                     DynMatrix: out(rows.size(), rows[0].size());
-                    for (unsigned long int: i = 0; i < rows.size(); i++) {
+                    for (unsigned long int: i = 0; i < rows.size(); ++i) {
                         out.set_row(i, rows[i]);
                     }
                     return out;
@@ -2915,7 +2915,7 @@ safe(compile) {
                         return DynMatrix();
                     }
                     DynMatrix: out(columns[0].size(), columns.size());
-                    for (unsigned long int: j = 0; j < columns.size(); j++) {
+                    for (unsigned long int: j = 0; j < columns.size(); ++j) {
                         out.set_column(j, columns[j]);
                     }
                     return out;
@@ -2926,7 +2926,7 @@ safe(compile) {
                         detail::fail(static_cast<string>(`a ${rows}x${cols} matrix needs ${rows * cols} values, not ${values.size()}`));
                     }
                     DynMatrix: out(rows, cols);
-                    for (unsigned long int: i = 0; i < values.size(); i++) {
+                    for (unsigned long int: i = 0; i < values.size(); ++i) {
                         out.cells[i] = values[i];
                     }
                     return out;
@@ -2979,7 +2979,7 @@ safe(compile) {
                 function row(const self&, unsigned long int: r) -> DynVector<T> {
                     self.check(r, 0);
                     DynVector<T>: out(self.col_count);
-                    for (unsigned long int: j = 0; j < self.col_count; j++) {
+                    for (unsigned long int: j = 0; j < self.col_count; ++j) {
                         out[j] = self.cell(r, j);
                     }
                     return out;
@@ -2988,7 +2988,7 @@ safe(compile) {
                 function column(const self&, unsigned long int: c) -> DynVector<T> {
                     self.check(0, c);
                     DynVector<T>: out(self.row_count);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         out[i] = self.cell(i, c);
                     }
                     return out;
@@ -2997,7 +2997,7 @@ safe(compile) {
                 function diagonal_values(const self&) -> DynVector<T> {
                     const unsigned long int: n = self.row_count < self.col_count ? self.row_count : self.col_count;
                     DynVector<T>: out(n);
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         out[i] = self.cell(i, i);
                     }
                     return out;
@@ -3008,7 +3008,7 @@ safe(compile) {
                     if (values.size() != self.col_count) then {
                         detail::fail(static_cast<string>(`set_row() needs ${self.col_count} values, not ${values.size()}`));
                     }
-                    for (unsigned long int: j = 0; j < self.col_count; j++) {
+                    for (unsigned long int: j = 0; j < self.col_count; ++j) {
                         self.cell(r, j) = values[j];
                     }
                 } end function set_row
@@ -3018,7 +3018,7 @@ safe(compile) {
                     if (values.size() != self.row_count) then {
                         detail::fail(static_cast<string>(`set_column() needs ${self.row_count} values, not ${values.size()}`));
                     }
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         self.cell(i, c) = values[i];
                     }
                 } end function set_column
@@ -3026,7 +3026,7 @@ safe(compile) {
                 function swap_rows(self&, unsigned long int: a, unsigned long int: b) -> void {
                     self.check(a, 0);
                     self.check(b, 0);
-                    for (unsigned long int: j = 0; j < self.col_count; j++) {
+                    for (unsigned long int: j = 0; j < self.col_count; ++j) {
                         const T: held = self.cell(a, j);
                         self.cell(a, j) = self.cell(b, j);
                         self.cell(b, j) = held;
@@ -3036,7 +3036,7 @@ safe(compile) {
                 function swap_columns(self&, unsigned long int: a, unsigned long int: b) -> void {
                     self.check(0, a);
                     self.check(0, b);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         const T: held = self.cell(i, a);
                         self.cell(i, a) = self.cell(i, b);
                         self.cell(i, b) = held;
@@ -3048,8 +3048,8 @@ safe(compile) {
                         detail::fail(static_cast<string>(`submatrix(${first_row}, ${first_col}, ${rows}, ${cols}) doesn't fit in a ${self.row_count}x${self.col_count} matrix`));
                     }
                     DynMatrix: out(rows, cols);
-                    for (unsigned long int: i = 0; i < rows; i++) {
-                        for (unsigned long int: j = 0; j < cols; j++) {
+                    for (unsigned long int: i = 0; i < rows; ++i) {
+                        for (unsigned long int: j = 0; j < cols; ++j) {
                             out.cell(i, j) = self.cell(first_row + i, first_col + j);
                         }
                     }
@@ -3060,19 +3060,19 @@ safe(compile) {
                     self.check(r, c);
                     DynMatrix: out(self.row_count - 1, self.col_count - 1);
                     unsigned long int: oi = 0;
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         if (i == r) then {
                             continue;
                         }
                         unsigned long int: oj = 0;
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
                             if (j == c) then {
                                 continue;
                             }
                             out.cell(oi, oj) = self.cell(i, j);
-                            oj++;
+                            ++oj;
                         }
-                        oi++;
+                        ++oi;
                     }
                     return out;
                 } end function without
@@ -3094,8 +3094,8 @@ safe(compile) {
                         out.cell(0, 0) = T(1);
                         return out;
                     }
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
                             out.cell(i, j) = self.cofactor(i, j);
                         }
                     }
@@ -3109,7 +3109,7 @@ safe(compile) {
                 operator(+) function(const self&, const DynMatrix&: o) -> DynMatrix {
                     self.require_same(o, "'+'");
                     DynMatrix: out = *this;
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         out.cells[i] += o.cells[i];
                     }
                     return out;
@@ -3118,7 +3118,7 @@ safe(compile) {
                 operator(-) function(const self&, const DynMatrix&: o) -> DynMatrix {
                     self.require_same(o, "'-'");
                     DynMatrix: out = *this;
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         out.cells[i] -= o.cells[i];
                     }
                     return out;
@@ -3126,7 +3126,7 @@ safe(compile) {
 
                 operator(-) function(const self&) -> DynMatrix {
                     DynMatrix: out = *this;
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         out.cells[i] = -self.cells[i];
                     }
                     return out;
@@ -3134,7 +3134,7 @@ safe(compile) {
 
                 operator(*) function(const self&, const T&: k) -> DynMatrix {
                     DynMatrix: out = *this;
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         out.cells[i] *= k;
                     }
                     return out;
@@ -3142,7 +3142,7 @@ safe(compile) {
 
                 operator(/) function(const self&, const T&: k) -> DynMatrix {
                     DynMatrix: out = *this;
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         out.cells[i] /= k;
                     }
                     return out;
@@ -3153,13 +3153,13 @@ safe(compile) {
                         detail::fail(static_cast<string>(`can't multiply a ${self.row_count}x${self.col_count} matrix by a ${o.row_count}x${o.col_count} one`));
                     }
                     DynMatrix: out(self.row_count, o.col_count);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
-                        for (unsigned long int: k = 0; k < self.col_count; k++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
+                        for (unsigned long int: k = 0; k < self.col_count; ++k) {
                             const T: a = self.cell(i, k);
                             if (a == T(0)) then {
                                 continue;
                             }
-                            for (unsigned long int: j = 0; j < o.col_count; j++) {
+                            for (unsigned long int: j = 0; j < o.col_count; ++j) {
                                 out.cell(i, j) += a * o.cell(k, j);
                             }
                         }
@@ -3172,9 +3172,9 @@ safe(compile) {
                         detail::fail(static_cast<string>(`can't multiply a ${self.row_count}x${self.col_count} matrix by a vector of size ${v.size()}`));
                     }
                     DynVector<T>: out(self.row_count);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         T: s = T(0);
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
                             s += self.cell(i, j) * v[j];
                         }
                         out[i] = s;
@@ -3211,7 +3211,7 @@ safe(compile) {
                     if (o.row_count != self.row_count || o.col_count != self.col_count) then {
                         return false;
                     }
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         if (self.cells[i] != o.cells[i]) then {
                             return false;
                         }
@@ -3226,7 +3226,7 @@ safe(compile) {
                 function hadamard(const self&, const DynMatrix&: o) -> DynMatrix {
                     self.require_same(o, "hadamard()");
                     DynMatrix: out = *this;
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         out.cells[i] *= o.cells[i];
                     }
                     return out;
@@ -3234,10 +3234,10 @@ safe(compile) {
 
                 function kronecker(const self&, const DynMatrix&: o) -> DynMatrix {
                     DynMatrix: out(self.row_count * o.row_count, self.col_count * o.col_count);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
-                            for (unsigned long int: k = 0; k < o.row_count; k++) {
-                                for (unsigned long int: l = 0; l < o.col_count; l++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
+                            for (unsigned long int: k = 0; k < o.row_count; ++k) {
+                                for (unsigned long int: l = 0; l < o.col_count; ++l) {
                                     out.cell(i * o.row_count + k, j * o.col_count + l) = self.cell(i, j) * o.cell(k, l);
                                 }
                             }
@@ -3248,8 +3248,8 @@ safe(compile) {
 
                 function transpose(const self&) -> DynMatrix {
                     DynMatrix: out(self.col_count, self.row_count);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
                             out.cell(j, i) = self.cell(i, j);
                         }
                     }
@@ -3259,7 +3259,7 @@ safe(compile) {
                 function trace(const self&) -> T {
                     self.require_square("trace()");
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         total += self.cell(i, i);
                     }
                     return total;
@@ -3267,7 +3267,7 @@ safe(compile) {
 
                 function max_abs(const self&) -> T {
                     T: best = T(0);
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         if (std::math::abs(self.cells[i]) > best) then {
                             best = std::math::abs(self.cells[i]);
                         }
@@ -3277,7 +3277,7 @@ safe(compile) {
 
                 function frobenius_norm(const self&) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         total += self.cells[i] * self.cells[i];
                     }
                     return std::math::sqrt(total);
@@ -3289,9 +3289,9 @@ safe(compile) {
 
                 function norm_1(const self&) -> T {
                     T: best = T(0);
-                    for (unsigned long int: j = 0; j < self.col_count; j++) {
+                    for (unsigned long int: j = 0; j < self.col_count; ++j) {
                         T: s = T(0);
-                        for (unsigned long int: i = 0; i < self.row_count; i++) {
+                        for (unsigned long int: i = 0; i < self.row_count; ++i) {
                             s += std::math::abs(self.cell(i, j));
                         }
                         if (s > best) then {
@@ -3303,9 +3303,9 @@ safe(compile) {
 
                 function norm_inf(const self&) -> T {
                     T: best = T(0);
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         T: s = T(0);
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
                             s += std::math::abs(self.cell(i, j));
                         }
                         if (s > best) then {
@@ -3324,7 +3324,7 @@ safe(compile) {
                     if (o.row_count != self.row_count || o.col_count != self.col_count) then {
                         return false;
                     }
-                    for (unsigned long int: i = 0; i < self.cells.size(); i++) {
+                    for (unsigned long int: i = 0; i < self.cells.size(); ++i) {
                         if (std::math::abs(self.cells[i] - o.cells[i]) > tolerance) then {
                             return false;
                         }
@@ -3340,8 +3340,8 @@ safe(compile) {
                     if (!self.is_square()) then {
                         return false;
                     }
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
-                        for (unsigned long int: j = i + 1; j < self.col_count; j++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
+                        for (unsigned long int: j = i + 1; j < self.col_count; ++j) {
                             if (std::math::abs(self.cell(i, j) - self.cell(j, i)) > tolerance) then {
                                 return false;
                             }
@@ -3355,8 +3355,8 @@ safe(compile) {
                 } end function is_symmetric
 
                 function is_diagonal(const self&) -> bool {
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
                             if (i != j && self.cell(i, j) != T(0)) then {
                                 return false;
                             }
@@ -3373,8 +3373,8 @@ safe(compile) {
                 } end function is_identity
 
                 function is_upper_triangular(const self&) -> bool {
-                    for (unsigned long int: i = 1; i < self.row_count; i++) {
-                        for (unsigned long int: j = 0; j < i && j < self.col_count; j++) {
+                    for (unsigned long int: i = 1; i < self.row_count; ++i) {
+                        for (unsigned long int: j = 0; j < i && j < self.col_count; ++j) {
                             if (self.cell(i, j) != T(0)) then {
                                 return false;
                             }
@@ -3384,8 +3384,8 @@ safe(compile) {
                 } end function is_upper_triangular
 
                 function is_lower_triangular(const self&) -> bool {
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
-                        for (unsigned long int: j = i + 1; j < self.col_count; j++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
+                        for (unsigned long int: j = i + 1; j < self.col_count; ++j) {
                             if (self.cell(i, j) != T(0)) then {
                                 return false;
                             }
@@ -3406,14 +3406,14 @@ safe(compile) {
                     const unsigned long int: n = self.row_count;
                     DynMatrix: a = *this;
                     LUDecomposition<T>: out;
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         out.permutation.push_back(i);
                     }
                     const T: limit = detail::tolerance<T>() * self.scale() * T(n > 0 ? n : 1);
-                    for (unsigned long int: k = 0; k < n; k++) {
+                    for (unsigned long int: k = 0; k < n; ++k) {
                         unsigned long int: p = k;
                         T: best = std::math::abs(a.cell(k, k));
-                        for (unsigned long int: i = k + 1; i < n; i++) {
+                        for (unsigned long int: i = k + 1; i < n; ++i) {
                             if (std::math::abs(a.cell(i, k)) > best) then {
                                 best = std::math::abs(a.cell(i, k));
                                 p = i;
@@ -3431,18 +3431,18 @@ safe(compile) {
                             out.permutation[k] = held;
                             out.sign = -out.sign;
                         }
-                        for (unsigned long int: i = k + 1; i < n; i++) {
+                        for (unsigned long int: i = k + 1; i < n; ++i) {
                             a.cell(i, k) /= a.cell(k, k);
                             const T: f = a.cell(i, k);
-                            for (unsigned long int: j = k + 1; j < n; j++) {
+                            for (unsigned long int: j = k + 1; j < n; ++j) {
                                 a.cell(i, j) -= f * a.cell(k, j);
                             }
                         }
                     }
                     out.lower = DynMatrix::identity(n);
                     out.upper = DynMatrix(n, n);
-                    for (unsigned long int: i = 0; i < n; i++) {
-                        for (unsigned long int: j = 0; j < n; j++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
+                        for (unsigned long int: j = 0; j < n; ++j) {
                             if (j < i) then {
                                 out.lower.cell(i, j) = a.cell(i, j);
                             } else then {
@@ -3508,9 +3508,9 @@ safe(compile) {
                     DynMatrix: a = *this;
                     const T: limit = detail::tolerance<T>() * self.scale() * T((self.row_count > self.col_count ? self.row_count : self.col_count) + 1) * T(16);
                     unsigned long int: r = 0;
-                    for (unsigned long int: c = 0; c < self.col_count && r < self.row_count; c++) {
+                    for (unsigned long int: c = 0; c < self.col_count && r < self.row_count; ++c) {
                         unsigned long int: p = r;
-                        for (unsigned long int: i = r + 1; i < self.row_count; i++) {
+                        for (unsigned long int: i = r + 1; i < self.row_count; ++i) {
                             if (std::math::abs(a.cell(i, c)) > std::math::abs(a.cell(p, c))) then {
                                 p = i;
                             }
@@ -3519,13 +3519,13 @@ safe(compile) {
                             continue;
                         }
                         a.swap_rows(p, r);
-                        for (unsigned long int: i = r + 1; i < self.row_count; i++) {
+                        for (unsigned long int: i = r + 1; i < self.row_count; ++i) {
                             const T: f = a.cell(i, c) / a.cell(r, c);
-                            for (unsigned long int: j = c; j < self.col_count; j++) {
+                            for (unsigned long int: j = c; j < self.col_count; ++j) {
                                 a.cell(i, j) -= f * a.cell(r, j);
                             }
                         }
-                        r++;
+                        ++r;
                     }
                     return r;
                 } end function rank
@@ -3534,34 +3534,34 @@ safe(compile) {
                     DynMatrix: a = *this;
                     const T: limit = detail::tolerance<T>() * self.scale() * T(16);
                     unsigned long int: r = 0;
-                    for (unsigned long int: c = 0; c < self.col_count && r < self.row_count; c++) {
+                    for (unsigned long int: c = 0; c < self.col_count && r < self.row_count; ++c) {
                         unsigned long int: p = r;
-                        for (unsigned long int: i = r + 1; i < self.row_count; i++) {
+                        for (unsigned long int: i = r + 1; i < self.row_count; ++i) {
                             if (std::math::abs(a.cell(i, c)) > std::math::abs(a.cell(p, c))) then {
                                 p = i;
                             }
                         }
                         if (std::math::abs(a.cell(p, c)) <= limit) then {
-                            for (unsigned long int: i = r; i < self.row_count; i++) {
+                            for (unsigned long int: i = r; i < self.row_count; ++i) {
                                 a.cell(i, c) = T(0);
                             }
                             continue;
                         }
                         a.swap_rows(p, r);
                         const T: pivot = a.cell(r, c);
-                        for (unsigned long int: j = c; j < self.col_count; j++) {
+                        for (unsigned long int: j = c; j < self.col_count; ++j) {
                             a.cell(r, j) /= pivot;
                         }
-                        for (unsigned long int: i = 0; i < self.row_count; i++) {
+                        for (unsigned long int: i = 0; i < self.row_count; ++i) {
                             if (i == r) then {
                                 continue;
                             }
                             const T: f = a.cell(i, c);
-                            for (unsigned long int: j = c; j < self.col_count; j++) {
+                            for (unsigned long int: j = c; j < self.col_count; ++j) {
                                 a.cell(i, j) -= f * a.cell(r, j);
                             }
                         }
-                        r++;
+                        ++r;
                     }
                     return a;
                 } end function row_echelon
@@ -3591,9 +3591,9 @@ safe(compile) {
                     out.r = *this;
                     out.q = identity(m);
                     const unsigned long int: steps = m - 1 < n ? m - 1 : n;
-                    for (unsigned long int: k = 0; k < steps; k++) {
+                    for (unsigned long int: k = 0; k < steps; ++k) {
                         T: norm_sq = T(0);
-                        for (unsigned long int: i = k; i < m; i++) {
+                        for (unsigned long int: i = k; i < m; ++i) {
                             norm_sq += out.r.cell(i, k) * out.r.cell(i, k);
                         }
                         if (norm_sq == T(0)) then {
@@ -3602,34 +3602,34 @@ safe(compile) {
                         const T: alpha = -detail::sign_of(out.r.cell(k, k)) * std::math::sqrt(norm_sq);
                         DynVector<T>: v(m - k);
                         v[0] = out.r.cell(k, k) - alpha;
-                        for (unsigned long int: i = 1; i < m - k; i++) {
+                        for (unsigned long int: i = 1; i < m - k; ++i) {
                             v[i] = out.r.cell(k + i, k);
                         }
                         const T: vv = v.dot(v);
                         if (vv == T(0)) then {
                             continue;
                         }
-                        for (unsigned long int: j = 0; j < n; j++) {
+                        for (unsigned long int: j = 0; j < n; ++j) {
                             T: s = T(0);
-                            for (unsigned long int: i = 0; i < m - k; i++) {
+                            for (unsigned long int: i = 0; i < m - k; ++i) {
                                 s += v[i] * out.r.cell(k + i, j);
                             }
                             const T: f = T(2) * s / vv;
-                            for (unsigned long int: i = 0; i < m - k; i++) {
+                            for (unsigned long int: i = 0; i < m - k; ++i) {
                                 out.r.cell(k + i, j) -= f * v[i];
                             }
                         }
-                        for (unsigned long int: i = 0; i < m; i++) {
+                        for (unsigned long int: i = 0; i < m; ++i) {
                             T: s = T(0);
-                            for (unsigned long int: l = 0; l < m - k; l++) {
+                            for (unsigned long int: l = 0; l < m - k; ++l) {
                                 s += out.q.cell(i, k + l) * v[l];
                             }
                             const T: f = T(2) * s / vv;
-                            for (unsigned long int: l = 0; l < m - k; l++) {
+                            for (unsigned long int: l = 0; l < m - k; ++l) {
                                 out.q.cell(i, k + l) -= f * v[l];
                             }
                         }
-                        for (unsigned long int: i = k + 1; i < m; i++) {
+                        for (unsigned long int: i = k + 1; i < m; ++i) {
                             out.r.cell(i, k) = T(0);
                         }
                     }
@@ -3643,18 +3643,18 @@ safe(compile) {
                     }
                     const unsigned long int: n = self.row_count;
                     DynMatrix: l(n, n);
-                    for (unsigned long int: j = 0; j < n; j++) {
+                    for (unsigned long int: j = 0; j < n; ++j) {
                         T: d = self.cell(j, j);
-                        for (unsigned long int: k = 0; k < j; k++) {
+                        for (unsigned long int: k = 0; k < j; ++k) {
                             d -= l.cell(j, k) * l.cell(j, k);
                         }
                         if (d <= T(0)) then {
                             detail::fail("cholesky() needs a positive-definite matrix");
                         }
                         l.cell(j, j) = std::math::sqrt(d);
-                        for (unsigned long int: i = j + 1; i < n; i++) {
+                        for (unsigned long int: i = j + 1; i < n; ++i) {
                             T: s = self.cell(i, j);
-                            for (unsigned long int: k = 0; k < j; k++) {
+                            for (unsigned long int: k = 0; k < j; ++k) {
                                 s -= l.cell(i, k) * l.cell(j, k);
                             }
                             l.cell(i, j) = s / l.cell(j, j);
@@ -3668,7 +3668,7 @@ safe(compile) {
                         return false;
                     }
                     const SymmetricEigen<T>: e = self.symmetric_eigen();
-                    for (unsigned long int: i = 0; i < e.values.size(); i++) {
+                    for (unsigned long int: i = 0; i < e.values.size(); ++i) {
                         if (e.values[i] <= T(0)) then {
                             return false;
                         }
@@ -3685,18 +3685,18 @@ safe(compile) {
                     DynMatrix: a = *this;
                     DynMatrix: v = identity(n);
                     const T: limit = detail::tolerance<T>() * detail::tolerance<T>() * self.scale() * self.scale();
-                    for (unsigned int: sweep = 0; sweep < 100; sweep++) {
+                    for (unsigned int: sweep = 0; sweep < 100; ++sweep) {
                         T: off = T(0);
-                        for (unsigned long int: p = 0; p < n; p++) {
-                            for (unsigned long int: q = p + 1; q < n; q++) {
+                        for (unsigned long int: p = 0; p < n; ++p) {
+                            for (unsigned long int: q = p + 1; q < n; ++q) {
                                 off += a.cell(p, q) * a.cell(p, q);
                             }
                         }
                         if (off <= limit) then {
                             break;
                         }
-                        for (unsigned long int: p = 0; p < n; p++) {
-                            for (unsigned long int: q = p + 1; q < n; q++) {
+                        for (unsigned long int: p = 0; p < n; ++p) {
+                            for (unsigned long int: q = p + 1; q < n; ++q) {
                                 const T: apq = a.cell(p, q);
                                 if (apq == T(0)) then {
                                     continue;
@@ -3705,19 +3705,19 @@ safe(compile) {
                                 const T: t = detail::sign_of(theta) / (std::math::abs(theta) + std::math::sqrt(theta * theta + T(1)));
                                 const T: c = T(1) / std::math::sqrt(t * t + T(1));
                                 const T: s = t * c;
-                                for (unsigned long int: k = 0; k < n; k++) {
+                                for (unsigned long int: k = 0; k < n; ++k) {
                                     const T: akp = a.cell(k, p);
                                     const T: akq = a.cell(k, q);
                                     a.cell(k, p) = c * akp - s * akq;
                                     a.cell(k, q) = s * akp + c * akq;
                                 }
-                                for (unsigned long int: k = 0; k < n; k++) {
+                                for (unsigned long int: k = 0; k < n; ++k) {
                                     const T: apk = a.cell(p, k);
                                     const T: aqk = a.cell(q, k);
                                     a.cell(p, k) = c * apk - s * aqk;
                                     a.cell(q, k) = s * apk + c * aqk;
                                 }
-                                for (unsigned long int: k = 0; k < n; k++) {
+                                for (unsigned long int: k = 0; k < n; ++k) {
                                     const T: vkp = v.cell(k, p);
                                     const T: vkq = v.cell(k, q);
                                     v.cell(k, p) = c * vkp - s * vkq;
@@ -3730,19 +3730,19 @@ safe(compile) {
                     out.values = DynVector<T>(n);
                     out.vectors = DynMatrix(n, n);
                     std::collections::Vector<unsigned long int>: order;
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         order.push_back(i);
                     }
-                    for (unsigned long int: i = 1; i < n; i++) {
+                    for (unsigned long int: i = 1; i < n; ++i) {
                         unsigned long int: j = i;
                         while (j > 0 && a.cell(order[j], order[j]) < a.cell(order[static_cast<unsigned long int>(j - 1)], order[static_cast<unsigned long int>(j - 1)])) {
                             const unsigned long int: held = order[j];
                             order[j] = order[static_cast<unsigned long int>(j - 1)];
                             order[static_cast<unsigned long int>(j - 1)] = held;
-                            j--;
+                            --j;
                         }
                     }
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         out.values[i] = a.cell(order[i], order[i]);
                         DynVector<T>: col = v.column(static_cast<unsigned long int>(order[static_cast<unsigned long int>(i)]));
                         unsigned long int: big = col.abs().argmax();
@@ -3762,7 +3762,7 @@ safe(compile) {
                     if (self.is_symmetric()) then {
                         const SymmetricEigen<T>: e = self.symmetric_eigen();
                         std::collections::Vector<std::math::Complex<T>>: out;
-                        for (unsigned long int: i = 0; i < e.values.size(); i++) {
+                        for (unsigned long int: i = 0; i < e.values.size(); ++i) {
                             out.push_back(std::math::Complex<T>(e.values[i], T(0)));
                         }
                         return out;
@@ -3774,7 +3774,7 @@ safe(compile) {
                     const std::collections::Vector<std::math::Complex<T>>: all = self.eigenvalues();
                     DynVector<T>: out;
                     const T: limit = detail::tolerance<T>() * T(1024) * self.scale();
-                    for (unsigned long int: i = 0; i < all.size(); i++) {
+                    for (unsigned long int: i = 0; i < all.size(); ++i) {
                         if (std::math::abs(all[i].imaginary()) <= limit) then {
                             out.push_back(all[i].real());
                         }
@@ -3788,13 +3788,13 @@ safe(compile) {
                     const T: sc = self.scale();
                     T: shift = value + detail::tolerance<T>() * T(1024) * sc;
                     DynVector<T>: x(n, T(1));
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         x[i] = T(1) + T(i) / T(n + 1);
                     }
                     x.normalize();
-                    for (unsigned int: attempt = 0; attempt < 8; attempt++) {
+                    for (unsigned int: attempt = 0; attempt < 8; ++attempt) {
                         DynMatrix: shifted = *this;
-                        for (unsigned long int: i = 0; i < n; i++) {
+                        for (unsigned long int: i = 0; i < n; ++i) {
                             shifted.cell(i, i) -= shift;
                         }
                         const LUDecomposition<T>: f = shifted.lu();
@@ -3802,7 +3802,7 @@ safe(compile) {
                             shift += detail::tolerance<T>() * T(65536) * sc;
                             continue;
                         }
-                        for (unsigned int: step = 0; step < 32; step++) {
+                        for (unsigned int: step = 0; step < 32; ++step) {
                             DynVector<T>: next = f.solve(x);
                             const T: len = next.length();
                             if (len == T(0)) then {
@@ -3831,7 +3831,7 @@ safe(compile) {
                     }
                     const DynVector<T>: values = self.real_eigenvalues();
                     DynMatrix: out(self.row_count, values.size());
-                    for (unsigned long int: i = 0; i < values.size(); i++) {
+                    for (unsigned long int: i = 0; i < values.size(); ++i) {
                         out.set_column(i, self.eigenvector(values[i]));
                     }
                     return out;
@@ -3845,7 +3845,7 @@ safe(compile) {
                     out.u = DynMatrix(self.row_count, k);
                     out.v = DynMatrix(self.col_count, k);
                     const T: limit = detail::tolerance<T>() * T(1024) * self.scale();
-                    for (unsigned long int: i = 0; i < k; i++) {
+                    for (unsigned long int: i = 0; i < k; ++i) {
                         const unsigned long int: source = self.col_count - 1 - i;
                         T: ev = e.values[source];
                         if (ev < T(0)) then {
@@ -3882,7 +3882,7 @@ safe(compile) {
                     const SingularValueDecomposition<T>: d = self.svd();
                     const T: limit = detail::tolerance<T>() * T(1024) * self.scale() * T(self.row_count > self.col_count ? self.row_count : self.col_count);
                     DynMatrix: out(self.col_count, self.row_count);
-                    for (unsigned long int: i = 0; i < d.singular_values.size(); i++) {
+                    for (unsigned long int: i = 0; i < d.singular_values.size(); ++i) {
                         if (d.singular_values[i] <= limit) then {
                             continue;
                         }
@@ -3897,7 +3897,7 @@ safe(compile) {
                     const SymmetricEigen<T>: e = (self.transpose() * *this).symmetric_eigen();
                     const T: limit = detail::tolerance<T>() * T(4096) * self.scale() * self.scale();
                     std::collections::Vector<DynVector<T>>: basis;
-                    for (unsigned long int: i = 0; i < e.values.size(); i++) {
+                    for (unsigned long int: i = 0; i < e.values.size(); ++i) {
                         if (std::math::abs(e.values[i]) <= limit) then {
                             basis.push_back(e.vectors.column(i));
                         }
@@ -3910,12 +3910,12 @@ safe(compile) {
 
                 function to_string(const self&) -> string {
                     string: out = "[";
-                    for (unsigned long int: i = 0; i < self.row_count; i++) {
+                    for (unsigned long int: i = 0; i < self.row_count; ++i) {
                         if (i > 0) then {
                             out += ", ";
                         }
                         out += "[";
-                        for (unsigned long int: j = 0; j < self.col_count; j++) {
+                        for (unsigned long int: j = 0; j < self.col_count; ++j) {
                             if (j > 0) then {
                                 out += ", ";
                             }
@@ -3941,7 +3941,7 @@ safe(compile) {
                 array[R * C] T: cells;
 
                 constructor() {
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] = T(0);
                     }
                 }
@@ -3961,7 +3961,7 @@ safe(compile) {
 
                 static function filled(const T&: value) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = value;
                     }
                     return out;
@@ -3970,7 +3970,7 @@ safe(compile) {
                 static function identity() -> Matrix {
                     static_assert(R == C, "identity() needs a square matrix");
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
                         out.cells[static_cast<unsigned long int>(i * C + i)] = T(1);
                     }
                     return out;
@@ -3979,7 +3979,7 @@ safe(compile) {
                 static function diagonal(const VectorN<T, R>&: values) -> Matrix {
                     static_assert(R == C, "diagonal() needs a square matrix");
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
                         out.cells[static_cast<unsigned long int>(i * C + i)] = values[i];
                     }
                     return out;
@@ -3987,7 +3987,7 @@ safe(compile) {
 
                 static function from_rows(const array[R] VectorN<T, C>&: rows) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
                         out.set_row(i, rows[i]);
                     }
                     return out;
@@ -3995,7 +3995,7 @@ safe(compile) {
 
                 static function from_columns(const array[C] VectorN<T, R>&: columns) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: j = 0; j < C; j++) {
+                    for (unsigned long int: j = 0; j < C; ++j) {
                         out.set_column(j, columns[j]);
                     }
                     return out;
@@ -4006,8 +4006,8 @@ safe(compile) {
                         detail::fail(static_cast<string>(`can't make a ${R}x${C} Matrix from a ${m.rows()}x${m.cols()} DynMatrix`));
                     }
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
-                        for (unsigned long int: j = 0; j < C; j++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
+                        for (unsigned long int: j = 0; j < C; ++j) {
                             out.cells[static_cast<unsigned long int>(i * C + j)] = m(i, j);
                         }
                     }
@@ -4054,7 +4054,7 @@ safe(compile) {
 
                 function row(const self&, unsigned long int: r) -> VectorN<T, C> {
                     VectorN<T, C>: out;
-                    for (unsigned long int: j = 0; j < C; j++) {
+                    for (unsigned long int: j = 0; j < C; ++j) {
                         out[j] = (*this)(r, j);
                     }
                     return out;
@@ -4062,20 +4062,20 @@ safe(compile) {
 
                 function column(const self&, unsigned long int: c) -> VectorN<T, R> {
                     VectorN<T, R>: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
                         out[i] = (*this)(i, c);
                     }
                     return out;
                 } end function column
 
                 function set_row(self&, unsigned long int: r, const VectorN<T, C>&: values) -> void {
-                    for (unsigned long int: j = 0; j < C; j++) {
+                    for (unsigned long int: j = 0; j < C; ++j) {
                         (*this)(r, j) = values[j];
                     }
                 } end function set_row
 
                 function set_column(self&, unsigned long int: c, const VectorN<T, R>&: values) -> void {
-                    for (unsigned long int: i = 0; i < R; i++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
                         (*this)(i, c) = values[i];
                     }
                 } end function set_column
@@ -4094,7 +4094,7 @@ safe(compile) {
 
                 operator(+) function(const self&, const Matrix&: o) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] + o.cells[i];
                     }
                     return out;
@@ -4102,7 +4102,7 @@ safe(compile) {
 
                 operator(-) function(const self&, const Matrix&: o) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] - o.cells[i];
                     }
                     return out;
@@ -4110,7 +4110,7 @@ safe(compile) {
 
                 operator(-) function(const self&) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = -self.cells[i];
                     }
                     return out;
@@ -4118,7 +4118,7 @@ safe(compile) {
 
                 operator(*) function(const self&, const T&: k) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] * k;
                     }
                     return out;
@@ -4126,7 +4126,7 @@ safe(compile) {
 
                 operator(/) function(const self&, const T&: k) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] / k;
                     }
                     return out;
@@ -4135,10 +4135,10 @@ safe(compile) {
                 template <unsigned int K>
                 operator(*) function(const self&, const Matrix<T, C, K>&: o) -> Matrix<T, R, K> {
                     Matrix<T, R, K>: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
-                        for (unsigned long int: j = 0; j < K; j++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
+                        for (unsigned long int: j = 0; j < K; ++j) {
                             T: s = T(0);
-                            for (unsigned long int: k = 0; k < C; k++) {
+                            for (unsigned long int: k = 0; k < C; ++k) {
                                 s += self.cells[static_cast<unsigned long int>(i * C + k)] * o.cells[static_cast<unsigned long int>(k * K + j)];
                             }
                             out.cells[static_cast<unsigned long int>(i * K + j)] = s;
@@ -4149,9 +4149,9 @@ safe(compile) {
 
                 operator(*) function(const self&, const VectorN<T, C>&: v) -> VectorN<T, R> {
                     VectorN<T, R>: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
                         T: s = T(0);
-                        for (unsigned long int: j = 0; j < C; j++) {
+                        for (unsigned long int: j = 0; j < C; ++j) {
                             s += self.cells[static_cast<unsigned long int>(i * C + j)] * v.data[j];
                         }
                         out.data[i] = s;
@@ -4160,28 +4160,28 @@ safe(compile) {
                 }
 
                 operator(+=) function(self&, const Matrix&: o) -> Matrix& {
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] += o.cells[i];
                     }
                     return *this;
                 }
 
                 operator(-=) function(self&, const Matrix&: o) -> Matrix& {
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] -= o.cells[i];
                     }
                     return *this;
                 }
 
                 operator(*=) function(self&, const T&: k) -> Matrix& {
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] *= k;
                     }
                     return *this;
                 }
 
                 operator(/=) function(self&, const T&: k) -> Matrix& {
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] /= k;
                     }
                     return *this;
@@ -4194,7 +4194,7 @@ safe(compile) {
                 }
 
                 operator(==) function(const self&, const Matrix&: o) -> bool {
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         if (self.cells[i] != o.cells[i]) then {
                             return false;
                         }
@@ -4208,7 +4208,7 @@ safe(compile) {
 
                 function hadamard(const self&, const Matrix&: o) -> Matrix {
                     Matrix: out;
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] * o.cells[i];
                     }
                     return out;
@@ -4216,8 +4216,8 @@ safe(compile) {
 
                 function transpose(const self&) -> Matrix<T, C, R> {
                     Matrix<T, C, R>: out;
-                    for (unsigned long int: i = 0; i < R; i++) {
-                        for (unsigned long int: j = 0; j < C; j++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
+                        for (unsigned long int: j = 0; j < C; ++j) {
                             out.cells[static_cast<unsigned long int>(j * R + i)] = self.cells[static_cast<unsigned long int>(i * C + j)];
                         }
                     }
@@ -4227,7 +4227,7 @@ safe(compile) {
                 function trace(const self&) -> T {
                     static_assert(R == C, "trace() needs a square matrix");
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < R; i++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
                         total += self.cells[static_cast<unsigned long int>(i * C + i)];
                     }
                     return total;
@@ -4235,8 +4235,8 @@ safe(compile) {
 
                 function to_dyn(const self&) -> DynMatrix<T> {
                     DynMatrix<T>: out(R, C);
-                    for (unsigned long int: i = 0; i < R; i++) {
-                        for (unsigned long int: j = 0; j < C; j++) {
+                    for (unsigned long int: i = 0; i < R; ++i) {
+                        for (unsigned long int: j = 0; j < C; ++j) {
                             out(i, j) = self.cells[static_cast<unsigned long int>(i * C + j)];
                         }
                     }
@@ -4359,7 +4359,7 @@ safe(compile) {
 
                 function max_abs(const self&) -> T {
                     T: best = T(0);
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         if (std::math::abs(self.cells[i]) > best) then {
                             best = std::math::abs(self.cells[i]);
                         }
@@ -4369,7 +4369,7 @@ safe(compile) {
 
                 function frobenius_norm(const self&) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         total += self.cells[i] * self.cells[i];
                     }
                     return std::math::sqrt(total);
@@ -4392,7 +4392,7 @@ safe(compile) {
                 } end function norm_2
 
                 function approx_equal(const self&, const Matrix&: o, const T&: tolerance) -> bool {
-                    for (unsigned long int: i = 0; i < R * C; i++) {
+                    for (unsigned long int: i = 0; i < R * C; ++i) {
                         if (std::math::abs(self.cells[i] - o.cells[i]) > tolerance) then {
                             return false;
                         }
@@ -4550,8 +4550,8 @@ safe(compile) {
             function rotation(const Vector3<T>&: axis, const T&: radians) -> Matrix<T, 4, 4> {
                 const Matrix<T, 3, 3>: r = rotation3(axis, radians);
                 Matrix<T, 4, 4>: out = Matrix<T, 4, 4>::identity();
-                for (unsigned long int: i = 0; i < 3; i++) {
-                    for (unsigned long int: j = 0; j < 3; j++) {
+                for (unsigned long int: i = 0; i < 3; ++i) {
+                    for (unsigned long int: j = 0; j < 3; ++j) {
                         out(i, j) = r(i, j);
                     }
                 }
@@ -4891,8 +4891,8 @@ safe(compile) {
                 function to_matrix4(const self&) -> Matrix<T, 4, 4> {
                     const Matrix<T, 3, 3>: r = self.to_matrix3();
                     Matrix<T, 4, 4>: out = Matrix<T, 4, 4>::identity();
-                    for (unsigned long int: i = 0; i < 3; i++) {
-                        for (unsigned long int: j = 0; j < 3; j++) {
+                    for (unsigned long int: i = 0; i < 3; ++i) {
+                        for (unsigned long int: j = 0; j < 3; ++j) {
                             out(i, j) = r(i, j);
                         }
                     }
@@ -4988,7 +4988,7 @@ safe(compile) {
                 array[8] T: e;
 
                 constructor() {
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         self.e[i] = T(0);
                     }
                 }
@@ -5057,7 +5057,7 @@ safe(compile) {
 
                 function imaginary(const self&) -> VectorN<T, 7> {
                     VectorN<T, 7>: out;
-                    for (unsigned long int: i = 0; i < 7; i++) {
+                    for (unsigned long int: i = 0; i < 7; ++i) {
                         out[i] = self.e[static_cast<unsigned long int>(i + 1)];
                     }
                     return out;
@@ -5073,7 +5073,7 @@ safe(compile) {
 
                 operator(+) function(const self&, const Octonion&: o) -> Octonion {
                     Octonion: out;
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] + o.e[i];
                     }
                     return out;
@@ -5081,7 +5081,7 @@ safe(compile) {
 
                 operator(-) function(const self&, const Octonion&: o) -> Octonion {
                     Octonion: out;
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] - o.e[i];
                     }
                     return out;
@@ -5089,7 +5089,7 @@ safe(compile) {
 
                 operator(-) function(const self&) -> Octonion {
                     Octonion: out;
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = -self.e[i];
                     }
                     return out;
@@ -5097,7 +5097,7 @@ safe(compile) {
 
                 operator(*) function(const self&, const T&: k) -> Octonion {
                     Octonion: out;
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] * k;
                     }
                     return out;
@@ -5105,7 +5105,7 @@ safe(compile) {
 
                 operator(/) function(const self&, const T&: k) -> Octonion {
                     Octonion: out;
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] / k;
                     }
                     return out;
@@ -5149,7 +5149,7 @@ safe(compile) {
                 }
 
                 operator(==) function(const self&, const Octonion&: o) -> bool {
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         if (self.e[i] != o.e[i]) then {
                             return false;
                         }
@@ -5169,7 +5169,7 @@ safe(compile) {
 
                 function dot(const self&, const Octonion&: o) -> T {
                     T: total = T(0);
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         total += self.e[i] * o.e[i];
                     }
                     return total;
@@ -5200,7 +5200,7 @@ safe(compile) {
                 } end function inverse
 
                 function approx_equal(const self&, const Octonion&: o, const T&: tolerance) -> bool {
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         if (std::math::abs(self.e[i] - o.e[i]) > tolerance) then {
                             return false;
                         }
@@ -5214,7 +5214,7 @@ safe(compile) {
 
                 function to_string(const self&) -> string {
                     string: out = "(";
-                    for (unsigned long int: i = 0; i < 8; i++) {
+                    for (unsigned long int: i = 0; i < 8; ++i) {
                         if (i > 0) then {
                             out += ", ";
                         }

@@ -78,6 +78,15 @@ inline bool baked(const char* name, const mp::BigFloatContext& ctx, mp::BigFloat
     return false;
 }
 
+inline void seed_fizmo_constants(const baked_constant* entries, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i) {
+        const mp::BigUInt* mag = baked_magnitude(entries[i]);
+        if (mag) mp::constants::seed_constant(entries[i].name, *mag, static_cast<std::int64_t>(entries[i].exponent));
+    }
+}
+
+inline const bool fizmo_constants_hooked = add_baked_hook(&seed_fizmo_constants);
+
 template <typename A>
 inline auto hardware_widen(const A& a) {
     if constexpr (is_hardware_float_v<A>) return f64(static_cast<double>(a));

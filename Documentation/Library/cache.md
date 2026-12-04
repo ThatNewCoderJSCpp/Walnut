@@ -26,7 +26,7 @@ public:
 } end class Shader
 
 function compile(const string&: path) -> Shader {
-    compiled++;
+    ++compiled;
     return Shader(path, compiled);
 } end function compile
 
@@ -162,3 +162,65 @@ For a value that belongs to an object and depends on its fields, a [`lazy` field
 - They aren't safe to use from several threads at once; guard them with a `std::threading::Mutex`.
 - If the loader throws, nothing is kept and the exception reaches the caller; the next `get` tries again.
 - `std::collections::Cache` is the simpler choice when values are put in by hand and only a size limit is needed.
+
+## Reference
+
+Every public name in `cache`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::cache`
+
+#### `Eviction` (enum)
+
+Which value a full cache drops: `least_recently_used` (the default), `cheapest_to_rebuild` (GreedyDual, weighing load time against hits) or `oldest_first` Values: `least_recently_used`, `cheapest_to_rebuild`, `oldest_first`.
+
+### `std::cache::Lazy<T>` (class)
+
+One value made by a function the first time it's needed.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Lazy(...)` | `(function() -> T: make)`<br>`(Lazy&&: other)` | — | Takes the function that makes the value. Can be moved, not copied |
+| `get` | `()` | `T&` | The value, made on the first call |
+| `operator*` | `()` | `T&` | The same as `get()` |
+| `ready` | `()` | `bool` | Whether the value has been made |
+| `peek` | `()` | `T*` | A pointer to the value, or `nullptr` if it hasn't been made |
+| `reset` | `()` | `void` | Forgets the value, so the next `get()` makes it again |
+| `set` | `(const T&: value)` | `T&` | Replaces the value (`T` has to be copyable) |
+| `builds` | `()` | `unsigned long int` | How many times the function ran |
+| `build_seconds` | `()` | `double` | How long the last run took |
+
+### `std::cache::LazyCache<K, V>` (class)
+
+Values made by a loader the first time each key is asked for, then kept, with an optional size limit, versions and statistics.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `LazyCache(...)` | `(function(const K&) -> V: load)`<br>`(function(const K&) -> V: load, unsigned long int: capacity)`<br>`(function(const K&) -> V: load, unsigned long int: capacity, Eviction: policy)` | — | Takes the loader, `function(const K&) -> V`, with an optional capacity (`0` means no limit) and eviction policy. Can be moved, not copied |
+| `get` | `(const K&: key)`<br>`(const K&: key, unsigned long int: version)` | `V&` | The value for `key`, made by the loader if it's missing or out of date. With `version`, it's made again whenever the version differs from the one it was made with |
+| `operator[]` | `(const K&: key)` | `V&` | The same as `get(key)` |
+| `operator()` | `(const K&: key)` | `V&` | The same as `get(key)` |
+| `peek` | `(const K&: key)` | `V*` | A pointer to an up-to-date value, or `nullptr`. Never loads |
+| `contains` | `(const K&: key)` | `bool` | Whether an up-to-date value is kept for `key` |
+| `prefetch` | `(const K&: key)`<br>`(const std::collections::Vector<K>&: keys)` | `void` | Makes values now, such as during a loading screen, so later `get`s are hits |
+| `put` | `(const K&: key, const V&: value)` | `V&` | Keeps a value made some other way (the value type has to be copyable) |
+| `invalidate` | `(const K&: key)` | `bool` | Marks one value out of date, so the next `get` makes it again. Gives whether it was kept |
+| `invalidate_all` | `()` | `void` | Marks every value out of date, in constant time |
+| `remove` | `(const K&: key)` | `bool` | Forgets one value. Gives whether it was kept |
+| `clear` | `()` | `void` | Forgets every value |
+| `pin` | `(const K&: key)` | `V&` | Loads the value if needed and keeps it from ever being evicted |
+| `unpin` | `(const K&: key)` | `bool` | Lets a pinned value be evicted again. Gives whether it was pinned |
+| `is_pinned` | `(const K&: key)` | `bool` | Whether the value is pinned |
+| `size` | `()` | `unsigned long int` | How many values are kept |
+| `empty` | `()` | `bool` | True when no values are kept |
+| `capacity` | `()` | `unsigned long int` | The most values it keeps, or 0 for no limit |
+| `set_capacity` | `(unsigned long int: capacity)` | `void` | Changes the limit, evicting right away if it went down |
+| `policy` | `()` | `Eviction` | The eviction policy |
+| `hits` | `()` | `unsigned long int` | How many `get`s found an up-to-date value |
+| `misses` | `()` | `unsigned long int` | How many `get`s had to load |
+| `loads` | `()` | `unsigned long int` | How many times the loader ran |
+| `rebuilds` | `()` | `unsigned long int` | How many loads replaced an out-of-date value |
+| `evictions` | `()` | `unsigned long int` | How many values were dropped to stay under the capacity |
+| `hit_rate` | `()` | `double` | Hits as a fraction of all `get`s, 0 to 1 |
+| `load_seconds` | `()` | `double` | Total time spent in the loader |
+| `saved_seconds` | `()` | `double` | The loading time the hits saved |
+| `reset_stats` | `()` | `void` | Sets every count back to zero |

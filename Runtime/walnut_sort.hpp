@@ -3,7 +3,7 @@
 
 #include "walnut_runtime.hpp"
 #include "walnut_order.hpp"
-#include "fizmo/../../Source/Arrays/common/algorithms/sort_integer.hpp"
+#include "fizmo/../../Source/Arrays/common/algorithms/sort_adaptive.hpp"
 
 #include <algorithm>
 #include <array>
@@ -755,6 +755,38 @@ WALNUT_SORT_OUTLINE inline void auto_sort(T* a, std::size_t n, bool descending, 
     }
 }
 
+template <typename T>
+inline std::size_t adaptive_budget(std::size_t n) noexcept {
+    if constexpr (has_fast_key_v<T> || has_key_v<T>) {
+        return algo::kAdaptiveRadixRuns;
+    } else {
+        const std::size_t b = n / algo::kAdaptiveRunDivisor;
+        return b < 4 ? 4 : b;
+    }
+}
+
+template <typename T>
+inline constexpr bool equal_means_identical_v = is_plain_int_v<T> || std::is_enum_v<T> || std::is_same_v<T, bool>;
+
+template <typename T>
+WALNUT_SORT_OUTLINE inline void adaptive_sort(T* a, std::size_t n, bool descending, bool stable) {
+    if (n < 2) return;
+    if constexpr (!std::is_same_v<T, bool>) {
+        if (n > algo::kAdaptiveMinSize) {
+            order_less<T> less{descending};
+            const std::size_t budget = adaptive_budget<T>(n);
+            bool done;
+            if (stable && !equal_means_identical_v<T>) {
+                done = algo::sort_presorted<true>(a, n, less, budget, [&](T* p, std::size_t m) { auto_sort(p, m, descending, true); });
+            } else {
+                done = algo::sort_presorted<false>(a, n, less, budget, [&](T* p, std::size_t m) { auto_sort(p, m, descending, stable); });
+            }
+            if (done) return;
+        }
+    }
+    auto_sort(a, n, descending, stable);
+}
+
 template <typename N>
 inline std::size_t count_of(const N& count) {
     const long long n = to_ll(count);
@@ -775,12 +807,40 @@ inline void sort_descending(T* a, const N& count) {
 
 template <typename T, typename N>
 inline void stable_sort(T* a, const N& count) {
-    detail::auto_sort(a, detail::count_of(count), false, true);
+    detail::adaptive_sort(a, detail::count_of(count), false, true);
 }
 
 template <typename T, typename N>
 inline void stable_sort_descending(T* a, const N& count) {
-    detail::auto_sort(a, detail::count_of(count), true, true);
+    detail::adaptive_sort(a, detail::count_of(count), true, true);
+}
+
+template <typename T, typename N>
+inline void sort_unstable(T* a, const N& count) {
+    detail::auto_sort(a, detail::count_of(count), false, false);
+}
+
+template <typename T, typename N>
+inline void sort_unstable_descending(T* a, const N& count) {
+    detail::auto_sort(a, detail::count_of(count), true, false);
+}
+
+template <typename T, typename N>
+inline void auto_sort(T* a, const N& count) {
+    detail::adaptive_sort(a, detail::count_of(count), false, false);
+}
+
+template <typename T, typename N>
+inline void auto_sort_descending(T* a, const N& count) {
+    detail::adaptive_sort(a, detail::count_of(count), true, false);
+}
+
+template <typename T, typename N, typename C>
+inline void auto_sort_with(T* a, const N& count, const C& comp) {
+    const std::size_t n = detail::count_of(count);
+    if (n < 2) return;
+    auto less = [&comp](const T& x, const T& y) { return static_cast<bool>(comp(x, y)); };
+    detail::algo::auto_sort(a, n, less);
 }
 
 template <typename T, typename N, typename C>
@@ -796,7 +856,7 @@ inline void stable_sort_with(T* a, const N& count, const C& comp) {
     const std::size_t n = detail::count_of(count);
     if (n < 2) return;
     auto less = [&comp](const T& x, const T& y) { return static_cast<bool>(comp(x, y)); };
-    detail::algo::stable_sort(a, n, less);
+    detail::algo::auto_stable_sort(a, n, less);
 }
 
 template <typename T, typename N, typename F>

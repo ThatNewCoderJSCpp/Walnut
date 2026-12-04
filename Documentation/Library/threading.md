@@ -36,11 +36,11 @@ function main() -> int {
     long int: total = 0;
     std::collections::Vector<Thread>: workers;
 
-    for (int: t = 0; t < 4; t++) {
+    for (int: t = 0; t < 4; ++t) {
         workers.push_back(Thread([&]() -> void {
-            for (int: i = 0; i < 1000; i++) {
+            for (int: i = 0; i < 1000; ++i) {
                 LockGuard<Mutex>: guard(m);
-                total += 1;
+                ++total;
             }
         }));
     }
@@ -245,10 +245,10 @@ function main() -> int {
     Atomic<bool>: go(false);
     Atomic<int>: done;
     std::collections::Vector<Thread>: workers;
-    for (int: i = 0; i < 3; i++) {
+    for (int: i = 0; i < 3; ++i) {
         workers.push_back(Thread([&]() -> void {
             go.wait(false);
-            done += 1;
+            ++done;
         }));
     }
     go.store(true);
@@ -291,3 +291,192 @@ Misusing a thread or a lock stops the program with a runtime error, like an arra
 - Times are whole milliseconds (or microseconds for `sleep_for_micros`) instead of `std::chrono` durations.
 - `Atomic` takes any copyable type, not only trivially copyable ones; types without lock-free instructions use a spin lock inside the `Atomic` instead of a hidden global lock. `fetch_min` and `fetch_max` are there for all numbers and pointers, as in C++26, and `fetch_add` works on floats, as in C++20. There is no `atomic_ref`.
 - `ConditionVariable` works with `UniqueLock` (and `SharedLock` on a `SharedMutex`), so it is C++'s `std::condition_variable_any`.
+
+## Reference
+
+Every public name in `threading`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::threading::this_thread`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `sleep_for` | `(unsigned long int: milliseconds)` | `void` | Pauses the calling thread for at least that many milliseconds |
+| `sleep_for_micros` | `(unsigned long int: microseconds)` | `void` | Pauses for at least that many microseconds |
+| `yield` | `()` | `void` | Lets other threads run first |
+| `id` | `()` | `unsigned long int` | The calling thread's number, the same one `Thread::id()` gives |
+
+### `std::threading`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `hardware_threads` | `()` | `unsigned long int` | How many threads the processor can run at once |
+| `Lockable<M>` (concept) | | `bool` | True for the mutex types `LockGuard` and `UniqueLock` take |
+| `SharedLockable<M>` (concept) | | `bool` | True for `SharedMutex`, which `SharedLock` takes |
+
+#### `MemoryOrder` (enum)
+
+How strictly an atomic operation is ordered against other memory accesses, from `relaxed` to `seq_cst` (the default) Values: `relaxed`, `acquire`, `release`, `acq_rel`, `seq_cst`.
+
+### `std::threading::Thread` (class)
+
+A thread of its own running a function. It can be moved, not copied.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Thread(...)` | `()`<br>`(function() -> void: body)`<br>`(Thread&&: other)` | — | No thread, or a new thread running `body` |
+| `operator=` | `(Thread&&: other)` | `Thread&` | Takes over another thread |
+| `join` | `()` | `void` | Waits for the thread to finish |
+| `detach` | `()` | `void` | Lets the thread run on its own; it can't be joined afterwards |
+| `joinable` | `()` | `bool` | Whether the thread can still be joined |
+| `id` | `()` | `unsigned long int` | A number for the thread, 0 once joined or detached |
+
+### `std::threading::Mutex` (class)
+
+A lock that one thread holds at a time.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Mutex(...)` | `()` | — | An unlocked mutex. It can't be copied |
+| `lock` | `()` | `void` | Waits until it can lock |
+| `unlock` | `()` | `void` | Unlocks |
+| `try_lock` | `()` | `bool` | Locks if it can without waiting, and says whether it did |
+
+### `std::threading::RecursiveMutex` (class)
+
+A `Mutex` the same thread can lock again, as long as it unlocks it as many times.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `RecursiveMutex(...)` | `()` | — | An unlocked mutex. It can't be copied |
+| `lock` | `()` | `void` | Waits until it can lock |
+| `unlock` | `()` | `void` | Unlocks |
+| `try_lock` | `()` | `bool` | Locks if it can without waiting, and says whether it did |
+
+### `std::threading::TimedMutex` (class)
+
+A `Mutex` that can give up waiting after a time.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `TimedMutex(...)` | `()` | — | An unlocked mutex. It can't be copied |
+| `lock` | `()` | `void` | Waits until it can lock |
+| `unlock` | `()` | `void` | Unlocks |
+| `try_lock` | `()` | `bool` | Locks if it can without waiting, and says whether it did |
+| `try_lock_for` | `(unsigned long int: milliseconds)` | `bool` | Waits at most that many milliseconds to lock, and says whether it did |
+
+### `std::threading::RecursiveTimedMutex` (class)
+
+A recursive mutex that can give up waiting after a time.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `RecursiveTimedMutex(...)` | `()` | — | An unlocked mutex. It can't be copied |
+| `lock` | `()` | `void` | Waits until it can lock |
+| `unlock` | `()` | `void` | Unlocks |
+| `try_lock` | `()` | `bool` | Locks if it can without waiting, and says whether it did |
+| `try_lock_for` | `(unsigned long int: milliseconds)` | `bool` | Waits at most that many milliseconds to lock, and says whether it did |
+
+### `std::threading::SharedMutex` (class)
+
+Many readers or one writer.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `SharedMutex(...)` | `()` | — | An unlocked mutex. It can't be copied |
+| `lock` | `()` | `void` | Waits until it can lock for writing |
+| `unlock` | `()` | `void` | Unlocks |
+| `try_lock` | `()` | `bool` | Locks if it can without waiting, and says whether it did |
+| `lock_shared` | `()` | `void` | Waits until it can lock for reading |
+| `unlock_shared` | `()` | `void` | Gives up a reading lock |
+| `try_lock_shared` | `()` | `bool` | Locks for reading if it can without waiting |
+
+### `std::threading::LockGuard<M>` (class)
+
+Locks a mutex for the rest of the scope.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `LockGuard(...)` | `(M&: mutex)` | — | Locks `mutex` until the guard goes away |
+
+### `std::threading::UniqueLock<M>` (class)
+
+Locks a mutex and can unlock and lock it again; what `ConditionVariable` waits with.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `UniqueLock(...)` | `()`<br>`(M&: mutex)`<br>`(M&: mutex, bool: lock_now)` | — | No mutex, or locks `mutex` until the lock goes away |
+| `lock` | `()` | `void` | Locks the mutex again |
+| `unlock` | `()` | `void` | Unlocks the mutex early |
+| `try_lock` | `()` | `bool` | Locks the mutex if it can without waiting |
+| `owns_lock` | `()` | `bool` | Whether it holds the mutex |
+
+### `std::threading::SharedLock<M>` (class)
+
+Like `UniqueLock`, holding a `SharedMutex`'s shared (reading) lock.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `SharedLock(...)` | `()`<br>`(M&: mutex)`<br>`(M&: mutex, bool: lock_now)` | — | No mutex, or takes `mutex`'s shared lock until it goes away |
+| `lock` | `()` | `void` | Takes the shared lock again |
+| `unlock` | `()` | `void` | Gives up the shared lock early |
+| `try_lock` | `()` | `bool` | Takes the shared lock if it can without waiting |
+| `owns_lock` | `()` | `bool` | Whether it holds the shared lock |
+
+### `std::threading::ConditionVariable` (class)
+
+Lets threads sleep until another thread tells them something changed.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ConditionVariable(...)` | `()` | — | A condition variable. It can't be copied |
+| `wait` | `(UniqueLock<Mutex>&: lock)`<br>`(UniqueLock<Mutex>&: lock, function() -> bool: ready)`<br>`(UniqueLock<TimedMutex>&: lock)`<br>`(UniqueLock<TimedMutex>&: lock, function() -> bool: ready)`<br>`(UniqueLock<SharedMutex>&: lock)`<br>`(UniqueLock<SharedMutex>&: lock, function() -> bool: ready)`<br>`(SharedLock<SharedMutex>&: lock)`<br>`(SharedLock<SharedMutex>&: lock, function() -> bool: ready)` | `void` | Unlocks `lock`, sleeps until notified, then locks again. With `ready`, keeps waiting until `ready()` is true, which guards against waking for no reason |
+| `wait_for` | `(UniqueLock<Mutex>&: lock, unsigned long int: milliseconds)`<br>`(UniqueLock<Mutex>&: lock, unsigned long int: milliseconds, function() -> bool: ready)`<br>`(UniqueLock<TimedMutex>&: lock, unsigned long int: milliseconds)`<br>`(UniqueLock<TimedMutex>&: lock, unsigned long int: milliseconds, function() -> bool: ready)`<br>`(UniqueLock<SharedMutex>&: lock, unsigned long int: milliseconds)`<br>`(UniqueLock<SharedMutex>&: lock, unsigned long int: milliseconds, function() -> bool: ready)`<br>`(SharedLock<SharedMutex>&: lock, unsigned long int: milliseconds)`<br>`(SharedLock<SharedMutex>&: lock, unsigned long int: milliseconds, function() -> bool: ready)` | `bool` | Waits at most that many milliseconds. Gives whether it was notified (or `ready()` became true) in time |
+| `notify_one` | `()` | `void` | Wakes one waiting thread |
+| `notify_all` | `()` | `void` | Wakes every waiting thread |
+
+### `std::threading::Atomic<T>` (class)
+
+A value that threads can read and change at the same time without a lock.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Atomic(...)` | `()`<br>`(const T&: value)` | — | `T()`, or `value`. It can't be copied |
+| `load` | `(MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Reads the value |
+| `store` | `(const T&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `void` | Writes the value |
+| `exchange` | `(const T&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Writes `value` and gives back the old one |
+| `compare_exchange` | `(T&: expected, const T&: desired, MemoryOrder: order = MemoryOrder::seq_cst)` | `bool` | If the value equals `expected`, replaces it with `desired` and gives `true`; otherwise copies the value into `expected` and gives `false` |
+| `compare_exchange_weak` | `(T&: expected, const T&: desired, MemoryOrder: order = MemoryOrder::seq_cst)` | `bool` | The same, but may fail even when the value matches, which can be faster in a retry loop |
+| `fetch_add` | `(const detail::atomic_delta<T>&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Adds and gives back the old value. A pointer moves by whole elements |
+| `fetch_sub` | `(const detail::atomic_delta<T>&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Subtracts and gives back the old value |
+| `fetch_and` | `(const T&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Ands the bits and gives back the old value |
+| `fetch_or` | `(const T&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Ors the bits and gives back the old value |
+| `fetch_xor` | `(const T&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Xors the bits and gives back the old value |
+| `fetch_min` | `(const T&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Keeps the smaller of the value and `value`, giving back the old one |
+| `fetch_max` | `(const T&: value, MemoryOrder: order = MemoryOrder::seq_cst)` | `T` | Keeps the larger of the value and `value`, giving back the old one |
+| `wait` | `(const T&: old, MemoryOrder: order = MemoryOrder::seq_cst)` | `void` | Sleeps until the value is no longer `old` and another thread notifies |
+| `notify_one` | `()` | `void` | Wakes one thread waiting in `wait` |
+| `notify_all` | `()` | `void` | Wakes every thread waiting in `wait` |
+| `is_lock_free` | `()` | `bool` | Whether it uses atomic instructions rather than a lock |
+| `operator T` | `()` | `T` | The same as `load()` |
+| `operator=` | `(const T&: value)` | `T` | The same as `store(value)`, giving back the value |
+| `operator++` | `()`<br>`(unsigned int: unused)` | `T` | `++a` gives the new value, `a++` the old one |
+| `operator--` | `()`<br>`(unsigned int: unused)` | `T` | `--a` gives the new value, `a--` the old one |
+| `operator+=` | `(const detail::atomic_delta<T>&: value)` | `T` | Adds and gives back the new value |
+| `operator-=` | `(const detail::atomic_delta<T>&: value)` | `T` | Subtracts and gives back the new value |
+| `operator&=` | `(const T&: value)` | `T` | `a &= b` is `a = a & b` |
+| `operator\|=` | `(const T&: value)` | `T` | `a \|= b` is `a = a \| b` |
+| `operator^=` | `(const T&: value)` | `T` | `a ^= b` is `a = a ^ b` |
+
+### `std::threading::AtomicFlag` (class)
+
+An atomic `bool` that is always lock-free.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `AtomicFlag(...)` | `()` | — | A clear flag. It can't be copied |
+| `test_and_set` | `(MemoryOrder: order = MemoryOrder::seq_cst)` | `bool` | Sets the flag and gives back what it was |
+| `clear` | `(MemoryOrder: order = MemoryOrder::seq_cst)` | `void` | Sets it back to `false` |
+| `test` | `(MemoryOrder: order = MemoryOrder::seq_cst)` | `bool` | Reads it |
+| `wait` | `(bool: old, MemoryOrder: order = MemoryOrder::seq_cst)` | `void` | Sleeps until the flag is no longer `old` and another thread notifies |
+| `notify_one` | `()` | `void` | Wakes one waiting thread |
+| `notify_all` | `()` | `void` | Wakes every waiting thread |

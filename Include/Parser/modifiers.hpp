@@ -54,11 +54,12 @@ private:
     const std::string_view* m_native_files = nullptr;
     std::uint8_t m_native_file_count = 0;
     bool m_lazy_public = false;
+    bool m_final = false;
 
 public:
     constexpr RawModifiers() noexcept = default;
     constexpr bool has(Flag f) const noexcept { return (m_flags & f) != 0; }
-    constexpr bool empty() const noexcept { return m_flags == 0; }
+    constexpr bool empty() const noexcept { return m_flags == 0 && !m_final; }
     constexpr bool is_modified() const noexcept { return m_flags != Flag::None; }
     constexpr std::uint16_t flags() const noexcept { return m_flags; }
     constexpr std::uint8_t count() const noexcept { return m_count; }
@@ -70,7 +71,9 @@ public:
     constexpr void copy_native_files(const RawModifiers& o) noexcept { m_native_files = o.m_native_files; m_native_file_count = o.m_native_file_count; }
     constexpr std::uint8_t native_file_count() const noexcept { return m_native_file_count; }
     constexpr std::string_view native_file(std::uint8_t i) const noexcept { return m_native_files[i]; }
-    constexpr void clear() noexcept { m_flags = 0; m_count = 0; m_lazy_public = false; }
+    constexpr void clear() noexcept { m_flags = 0; m_count = 0; m_lazy_public = false; m_final = false; }
+    constexpr bool is_final() const noexcept { return m_final; }
+    constexpr void set_final(bool f) noexcept { m_final = f; }
     constexpr bool lazy_public() const noexcept { return m_lazy_public; }
     constexpr void set_lazy_public(bool p) noexcept { m_lazy_public = p; }
 

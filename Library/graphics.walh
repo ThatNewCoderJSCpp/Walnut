@@ -720,7 +720,9 @@ safe(compile) {
                     function set_fog(self&, bool: on) -> void;
                     function set_pbr(self&, float: metallic, float: roughness) -> void;
                     function set_occlusion(self&, float: amount) -> void;
+                private:
                     function native_set_layer(self&, unsigned long int: index, const Texture&: t, float: tiling, unsigned long int: rgba) -> void as "set_layer";
+                public:
                     function set_layer_normal_map(self&, unsigned long int: index, const Texture&: normal) -> void;
                     function set_splat_map(self&, const Texture&: weights) -> void;
                     function set_second_splat_map(self&, const Texture&: weights) -> void;
@@ -807,8 +809,10 @@ safe(compile) {
                     function set_saturation(self&, float: saturation) -> void;
                     function set_max_light(self&, float: brightest) -> void;
                     function clear_capsule_shadows(self&) -> void;
+                private:
                     function native_add_capsule(self&, float: ax, float: ay, float: az, float: bx, float: by, float: bz, float: radius) -> unsigned long int as "add_capsule_shadow";
                     function native_move_capsule(self&, unsigned long int: index, float: ax, float: ay, float: az, float: bx, float: by, float: bz) -> void as "move_capsule_shadow";
+                public:
 
                     function add_capsule_shadow(self&, const Vec3&: start, const Vec3&: finish, float: radius) -> unsigned long int {
                         return self.native_add_capsule(start.x, start.y, start.z, finish.x, finish.y, finish.z, radius);

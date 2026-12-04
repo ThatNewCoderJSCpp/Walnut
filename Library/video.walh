@@ -169,7 +169,7 @@ safe(compile) {
 
                     function tracks(const self&) -> Vector<Track> {
                         Vector<Track>: out;
-                        for (unsigned long int: i = 0; i < self.native_track_count(); i++) {
+                        for (unsigned long int: i = 0; i < self.native_track_count(); ++i) {
                             out.push_back(self.native_track(i));
                         }
                         return out;
@@ -384,7 +384,7 @@ safe(compile) {
 
                     function tracks(const self&) -> Vector<Track> {
                         Vector<Track>: out;
-                        for (unsigned long int: i = 0; i < self.native_track_count(); i++) {
+                        for (unsigned long int: i = 0; i < self.native_track_count(); ++i) {
                             out.push_back(self.native_track(i));
                         }
                         return out;
@@ -415,7 +415,7 @@ safe(compile) {
 
                     function select_only(self&, unsigned long int: index) -> void {
                         self.check_track(index, "Demuxer::select_only()");
-                        for (unsigned long int: i = 0; i < self.native_track_count(); i++) {
+                        for (unsigned long int: i = 0; i < self.native_track_count(); ++i) {
                             self.native_select(i, i == index);
                         }
                     } end function select_only
@@ -689,7 +689,7 @@ safe(compile) {
 
                     function tracks(const self&) -> Vector<Track> {
                         Vector<Track>: out;
-                        for (unsigned long int: i = 0; i < self.native_track_count(); i++) {
+                        for (unsigned long int: i = 0; i < self.native_track_count(); ++i) {
                             out.push_back(self.native_track(i));
                         }
                         return out;
@@ -796,7 +796,7 @@ safe(compile) {
                     function events(self&) -> Vector<PlayerEvent> {
                         EventList: list = self.native_poll();
                         Vector<PlayerEvent>: out;
-                        for (unsigned long int: i = 0; i < list.size(); i++) {
+                        for (unsigned long int: i = 0; i < list.size(); ++i) {
                             out.push_back(list.at(i));
                         }
                         return out;

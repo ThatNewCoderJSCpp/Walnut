@@ -1,0 +1,519 @@
+## std::errors
+empty_sequence	Thrown by `element_of` on an empty sequence
+match_error	Thrown when a `match` has no case for the value
+## std
+true_type	`bool_constant<true>`
+false_type	`bool_constant<false>`
+enable_if_t	`T` when `Condition` is true; otherwise the template doesn't fit
+Predicate	A function that takes a `T` and gives a `bool`
+Compare	A function that says whether one `T` goes before another
+Action	A function that does something to a `T`
+Transform	A function that turns a `T` into a `U`
+Combine	A function that folds a `T` into a running `U`
+Supplier	A function that makes a `T`
+hardware_float	The CPU's 32-bit float, fast and IEEE 754
+hardware_double	The CPU's 64-bit float
+hardware_int8	The CPU's 8-bit integer, wrapping on overflow
+hardware_int16	The CPU's 16-bit integer
+hardware_int32	The CPU's 32-bit integer
+hardware_int64	The CPU's 64-bit integer
+hardware_uint8	The CPU's 8-bit unsigned integer
+hardware_uint16	The CPU's 16-bit unsigned integer
+hardware_uint32	The CPU's 32-bit unsigned integer
+hardware_uint64	The CPU's 64-bit unsigned integer
+hardware_int	The same as `hardware_int32`
+hardware_uint	The same as `hardware_uint32`
+less_than	`a < b`
+leq	`a <= b`
+greater_than	`a > b`
+geq	`a >= b`
+equal	`a == b`
+not_equal	`a != b`
+by	A comparison that orders by `key(x)`
+reverse_order	A comparison in the opposite order
+negate	A test that gives the opposite answer
+npos	The largest `unsigned long int`, meaning "not found" or "no limit"
+move	Marks a value as one that can be moved from
+forward	Passes an argument on exactly as it was received
+benchmark	Runs `work` many times (or `runs` times) and gives how long it took
+value_constant	A value known while compiling, as a type
+bool_constant	A `bool` known while compiling, as a type
+integer_constant	An integer known while compiling, as a type
+float_constant	A float known while compiling, as a type
+char_constant	A `char` known while compiling, as a type
+string_constant	A `string` known while compiling, as a type
+text_constant	A `text` known while compiling, as a type
+enable_if	Has a `type` only when `Condition` is true
+initializer_list	The values written in `{ ... }`, as a function or constructor receives them
+BenchmarkResult	What `benchmark` gives
+Flags	A set of an enum's values, stored as bits
+## std::value_constant
+value	The value
+value_type	The value's type
+operator T	The value
+operator()	The value
+## std::bool_constant
+value	The value
+value_type	The value's type
+operator bool	The value
+operator()	The value
+## std::integer_constant
+value	The value
+value_type	The value's type
+operator T	The value
+operator()	The value
+## std::float_constant
+value	The value
+value_type	The value's type
+operator T	The value
+operator()	The value
+## std::char_constant
+value	The value
+value_type	The value's type
+operator char	The value
+operator()	The value
+## std::string_constant
+value	The value
+value_type	The value's type
+operator string	The value
+operator()	The value
+## std::text_constant
+value	The value
+value_type	The value's type
+operator text	The value
+operator()	The value
+## std::enable_if
+type	`T`, when the condition is true
+## std::initializer_list
+constructor	An empty list
+size	How many values
+begin	The first value
+end	Just past the last value
+at	Value `i`, checked
+empty	Whether there are none
+data	A pointer to the values
+operator[]	Value `i`
+## std::BenchmarkResult
+name	The name given
+runs	How many runs
+total_ns	The total time in nanoseconds
+best_ns	The fastest run
+worst_ns	The slowest run
+average_ns	The average run
+runs_per_second	How many runs fit in a second
+to_string	A summary
+## std::Flags
+enum_type	The enum
+word_type	The integer type the bits are kept in
+mask_type	The raw mask type
+word_bits	Bits per word
+word_count	How many words
+constructor	No flags, or the flags given
+from_mask	Flags from a raw integer, dropping bits no enumerator stands for
+all	Every enumerator
+none	No flags
+mask	The flags as a raw unsigned integer
+set	Turns a flag on, or on or off
+clear	Turns a flag off
+toggle	Flips a flag
+set_all	Turns every flag on
+clear_all	Turns every flag off
+toggle_all	Flips every flag
+is_on	Whether a flag is on
+is_off	Whether a flag is off
+has_any	Whether any of the given flags is on
+has_all	Whether all of the given flags are on
+has_none	Whether none of the given flags is on
+includes	Whether every flag of `other` is on here
+is_subset_of	Whether every flag here is on in `other`
+count	How many flags are on
+empty	Whether none are on
+full	Whether all are on
+begin	The first flag that's on, for `for` loops
+end	Past the last flag
+to_string	The names of the flags that are on, such as `"Read | Exec"`
+operator|	Union
+operator&	The flags in both
+operator^	The flags in exactly one
+operator-	The flags of the left without the right
+operator~	Every other enumerator
+Step	The iterator a `for` loop over `Flags` uses
+## std::Flags::Step
+owner	The flags
+at	The current bit
+constructor	An iterator at a bit
+operator++	Steps to the next flag that's on
+operator*	The current flag
+## std::core
+move	Marks a value as one that can be moved from
+forward	Passes an argument on exactly as it was received
+to_string	A number, `bool`, `char`, `string`, `text`, enum or `var` as text, or a class's own `to_string()`
+is_integer	Whether a number is whole
+is_even	Whether a number is even
+is_odd	Whether a number is odd
+is_zero	Whether it's 0
+is_nonzero	Whether it isn't 0
+is_positive	Whether it's above 0
+is_negative	Whether it's below 0
+is_nonnegative	Whether it's 0 or more
+is_nonpositive	Whether it's 0 or less
+is_finite	Whether it's an ordinary number
+is_infinite	Whether it's `inf` or `-inf`
+is_nan	Whether it's NaN
+is_undefined	Whether it's `undefined`
+is_indeterminate	Whether it's `indeterminate`
+is_special	Whether it's any special value
+is_power_of_two	Whether it's a power of two
+is_multiple_of	Whether `n` divides it
+is_between	Whether it's from `low` to `high`
+is_normal	Whether a float is normal
+is_subnormal	Whether a float is subnormal
+contains_in	Whether `items` holds `value`, by its `contains` method or by searching; `x in items` calls this
+element_of	The first element; throws `empty_sequence` when there is none
+equals_any	Whether `value` equals any of the others; `x in {a, b}` calls this
+## std::traits
+is_const	Whether `T` is `const`
+is_volatile	Whether `T` is `volatile`
+is_ref	Whether `T` is a reference
+is_lvalue_ref	Whether `T` is an lvalue reference
+is_rvalue_ref	Whether `T` is an rvalue reference
+is_pointer	Whether `T` is a pointer
+is_null_pointer	Whether `T` is the type of `nullptr`
+is_array	Whether `T` is an array
+is_fixed_array	Whether `T` is an array with a size fixed while compiling
+is_runtime_array	Whether `T` is an array sized while running
+is_integer	Whether `T` is an integer type
+is_float	Whether `T` is a float type
+is_bool	Whether `T` is `bool`
+is_char	Whether `T` is a character type
+is_string	Whether `T` is `string`, `text` or `string_view`
+is_text	Whether `T` is `text`
+is_string_view	Whether `T` is `string_view`
+is_str	Whether `T` is `string`
+is_enum	Whether `T` is an enum
+is_class	Whether `T` is a class
+is_struct	Whether `T` is a struct
+is_union	Whether `T` is a union
+is_variant	Whether `T` is a `variant(...)`
+is_function	Whether `T` is a function type
+is_closure	Whether `T` is a lambda's type
+is_void	Whether `T` is `void`
+is_dynamic	Whether `T` is `var`
+is_special	Whether `T` is a special value type such as `undefined`
+is_abstract	Whether `T` has a pure virtual method
+is_polymorphic	Whether `T` has a virtual method
+is_empty	Whether `T` has no data
+is_native	Whether `T` is a C++ class used from Walnut
+is_signed	Whether `T` can be negative
+is_unsigned	Whether `T` can't be negative
+is_floating	Whether `T` is a float type
+is_number	Whether `T` is a number type
+is_arithmetic	Whether `T` is a number, `bool` or `char` type
+is_signed_integer	Whether `T` is a signed integer type
+is_unsigned_integer	Whether `T` is an unsigned integer type
+is_signed_float	Whether `T` is a signed float type
+is_unsigned_float	Whether `T` is an unsigned float type
+is_reference	Whether `T` is a reference
+is_character	Whether `T` is a character type
+is_boolean	Whether `T` is `bool`
+is_text_like	Whether `T` is `string`, `text` or `char`
+is_scalar	Whether `T` is a number, `bool`, `char`, enum or pointer
+is_fundamental	Whether `T` is a built-in type
+is_compound	Whether `T` isn't a built-in type
+is_object	Whether `T` is a type that values can have
+is_record	Whether `T` is a class, struct or union
+is_callable_type	Whether `T` is a function or lambda type
+is_default_constructible	Whether `T` can be made with no arguments
+is_copy_constructible	Whether `T` can be copied
+is_move_constructible	Whether `T` can be moved
+is_copy_assignable	Whether `T` can be copy-assigned
+is_move_assignable	Whether `T` can be move-assigned
+is_constructible	Whether `T` can be made from `Args`
+is_nothrow_constructible	Whether `T` can be made from `Args` without throwing
+is_constexpr_constructible	Whether `T` can be made from `Args` while compiling
+is_nothrow_default_constructible	Whether `T` can be made with no arguments without throwing
+is_nothrow_copy_constructible	Whether `T` can be copied without throwing
+is_nothrow_move_constructible	Whether `T` can be moved without throwing
+is_constexpr_default_constructible	Whether `T` can be made with no arguments while compiling
+is_constexpr_copy_constructible	Whether `T` can be copied while compiling
+is_constexpr_move_constructible	Whether `T` can be moved while compiling
+is_assignable	Whether A `U` can be assigned to a `T`
+is_nothrow_assignable	Whether A `U` can be assigned to a `T` without throwing
+is_constexpr_assignable	Whether A `U` can be assigned to a `T` while compiling
+is_nothrow_copy_assignable	Whether `T` can be copy-assigned without throwing
+is_nothrow_move_assignable	Whether `T` can be move-assigned without throwing
+is_constexpr_copy_assignable	Whether `T` can be copy-assigned while compiling
+is_constexpr_move_assignable	Whether `T` can be move-assigned while compiling
+is_destructible	Whether `T` can be destroyed
+is_nothrow_destructible	Whether `T` can be destroyed without throwing
+is_copyable	Whether `T` can be copied and copy-assigned
+is_movable	Whether `T` can be moved and move-assigned
+is_equality_comparable	Whether `T` has `==` and `!=`
+is_totally_ordered	Whether `T` has every comparison
+is_iterable	Whether `T` has `begin()` and `end()`
+is_iterator	Whether `T` works as an iterator
+is_random_access_iterator	Whether `T` is an iterator that can jump
+has_to_string	Whether `T` has a `to_string()` method
+is_hashable	Whether `T` can be hashed for unordered maps and sets
+is_container	Whether `T` has `size()` and can be looped over
+is_stringifiable	Whether `std::core::to_string` works on `T`
+can_for_each	Whether `T` works in a for-each loop
+is_callable	Whether `F` can be called with `Args`
+is_function_like	Whether `F` can be called
+has_operator	Whether The operator `Op` works on `A` and `B`
+overloads_operator	Whether The operator `Op` works on `A` and `B` through an operator function someone wrote
+is_same	Whether `A` and `B` are the same type
+is_convertible	Whether `From` converts to `To`
+is_base_of	Whether `Base` is a base class of `Derived`
+is_derived_from	Whether `Derived` inherits from `Base`
+is_same_ignoring_cv	Whether `A` and `B` are the same apart from `const` and `volatile`
+is_same_decayed	Whether `A` and `B` are the same once decayed
+is_builtin_integer	Whether `T` is one of Walnut's integer types
+is_builtin_float	Whether `T` is one of Walnut's float types
+is_builtin_number	Whether `T` is one of Walnut's number types
+is_hardware	Whether `T` is a hardware number type
+is_hardware_int	Whether `T` is a hardware integer
+is_hardware_float	Whether `T` is a hardware float
+integer_rank	The width step of an integer type: `int` is 0, each wider type adds one
+float_rank	The width step of a float type: `float` is 0
+integer_bits	How many bits an integer type has
+float_bits	How many bits a float type has
+float_mantissa_bits	The stored mantissa bits
+float_exponent_bits	The exponent bits
+float_digits10	Decimal digits that always survive a round trip
+float_max_digits10	Decimal digits needed to write any value exactly
+float_exponent_bias	The exponent bias
+float_max_exponent	The largest binary exponent
+float_min_exponent	The smallest normal binary exponent
+float_epsilon	The gap between 1 and the next float
+float_min	The smallest positive normal value
+float_max	The largest finite value
+float_lowest	The most negative finite value
+float_subnormal_min	The smallest positive subnormal value
+array_extent	How many elements an array type has
+enum_min	The smallest enumerator value
+enum_max	The largest enumerator value
+enum_bits	A mask with a bit for each enumerator
+discard_volatile	`T` without `volatile`
+discard_cv	`T` without `const` and `volatile`
+discard_ref	`T` without a reference
+discard_pointer	The type a pointer points to
+decay	`T` without reference, `const` and `volatile`, with arrays as pointers
+add_const	`const T`
+add_volatile	`volatile T`
+add_ref	`T&`
+add_rvalue_ref	`T&&`
+add_pointer	`T*`
+make_signed	The signed integer type of the same width
+make_unsigned	The unsigned integer type of the same width
+element_type	The element type of an array, pointer or container
+underlying_type	The integer type an enum is stored as
+return_type	The type a function type returns
+promote	The next wider type of the same kind
+demote	The next narrower type of the same kind
+int_from_float	The integer type as wide as a float type
+float_from_int	The float type as wide as an integer type
+common_type	The type both `A` and `B` convert to
+conditional	`A` when the condition is true, otherwise `B`
+op	Tags that name each operator, for `has_operator`
+integer_traits	Facts about an integer type, like C++'s `numeric_limits`
+float_traits	Facts about a float type
+numeric_traits	Facts about any number type, like C++'s `numeric_limits`
+## std::traits::op
+*	One tag per operator, such as `op::add` for `+` and `op::subscript` for `[]`, for `has_operator` and `overloads_operator`
+add	`+`
+subtract	`-`
+multiply	`*`
+divide	`/`
+modulo	`%`
+power	`**`
+equal	`==`
+not_equal	`!=`
+less	`<`
+greater	`>`
+less_equal	`<=`
+greater_equal	`>=`
+logical_and	`&&`
+logical_or	`\|\|`
+logical_not	`!`
+bit_and	`&`
+bit_or	`\|`
+bit_xor	`^`
+bit_not	`~`
+shift_left	`<<`
+shift_right	`>>`
+assign	`=`
+add_assign	`+=`
+subtract_assign	`-=`
+multiply_assign	`*=`
+divide_assign	`/=`
+modulo_assign	`%=`
+power_assign	`**=`
+bit_and_assign	`&=`
+bit_or_assign	`\|=`
+bit_xor_assign	`^=`
+shift_left_assign	`<<=`
+shift_right_assign	`>>=`
+negate	`-x`
+positive	`+x`
+increment	`++`
+decrement	`--`
+dereference	`*x`
+subscript	`[]`
+call	`()`
+## std::traits::integer_traits
+type	The type
+unsigned_type	The unsigned type of the same width
+signed_type	The signed type of the same width
+bits	How many bits
+bytes	How many bytes
+rank	The same as `integer_rank`
+is_signed	Whether it can be negative
+digits	Value bits, not counting the sign
+digits10	Decimal digits it can always hold
+radix	2
+has_special_values	Whether it can hold `inf`, `undefined` and the other special values
+is_hardware	Whether it's a hardware type
+max	The largest value
+min	The smallest value
+lowest	The most negative value
+zero	0
+one	1
+is_integer	Whether it holds only whole numbers
+is_exact	Whether arithmetic is exact
+is_bounded	Whether its range is finite
+mantissa_bits	The stored mantissa bits
+exponent_bits	The exponent bits
+max_digits10	Decimal digits needed to write any value exactly
+exponent_bias	The exponent bias
+max_exponent	The largest binary exponent
+min_exponent	The smallest normal binary exponent
+max_exponent10	The largest decimal exponent
+min_exponent10	The smallest normal decimal exponent
+has_infinity	Whether it has infinity
+has_nan	Whether it has NaN
+has_subnormals	Whether it has subnormals
+epsilon	The gap between 1 and the next value
+subnormal_min	The smallest positive subnormal
+infinity	Positive infinity
+nan	A quiet NaN
+round_error	The largest rounding error, 0.5
+## std::traits::float_traits
+type	The type
+unsigned_type	The unsigned type of the same width
+signed_type	The signed type of the same width
+bits	How many bits
+bytes	How many bytes
+rank	The same as `integer_rank`
+is_signed	Whether it can be negative
+digits	Value bits, not counting the sign
+digits10	Decimal digits it can always hold
+radix	2
+has_special_values	Whether it can hold `inf`, `undefined` and the other special values
+is_hardware	Whether it's a hardware type
+max	The largest value
+min	The smallest value
+lowest	The most negative value
+zero	0
+one	1
+is_integer	Whether it holds only whole numbers
+is_exact	Whether arithmetic is exact
+is_bounded	Whether its range is finite
+mantissa_bits	The stored mantissa bits
+exponent_bits	The exponent bits
+max_digits10	Decimal digits needed to write any value exactly
+exponent_bias	The exponent bias
+max_exponent	The largest binary exponent
+min_exponent	The smallest normal binary exponent
+max_exponent10	The largest decimal exponent
+min_exponent10	The smallest normal decimal exponent
+has_infinity	Whether it has infinity
+has_nan	Whether it has NaN
+has_subnormals	Whether it has subnormals
+epsilon	The gap between 1 and the next value
+subnormal_min	The smallest positive subnormal
+infinity	Positive infinity
+nan	A quiet NaN
+round_error	The largest rounding error, 0.5
+## std::traits::numeric_traits
+type	The type
+unsigned_type	The unsigned type of the same width
+signed_type	The signed type of the same width
+bits	How many bits
+bytes	How many bytes
+rank	The same as `integer_rank`
+is_signed	Whether it can be negative
+digits	Value bits, not counting the sign
+digits10	Decimal digits it can always hold
+radix	2
+has_special_values	Whether it can hold `inf`, `undefined` and the other special values
+is_hardware	Whether it's a hardware type
+max	The largest value
+min	The smallest value
+lowest	The most negative value
+zero	0
+one	1
+is_integer	Whether it holds only whole numbers
+is_exact	Whether arithmetic is exact
+is_bounded	Whether its range is finite
+mantissa_bits	The stored mantissa bits
+exponent_bits	The exponent bits
+max_digits10	Decimal digits needed to write any value exactly
+exponent_bias	The exponent bias
+max_exponent	The largest binary exponent
+min_exponent	The smallest normal binary exponent
+max_exponent10	The largest decimal exponent
+min_exponent10	The smallest normal decimal exponent
+has_infinity	Whether it has infinity
+has_nan	Whether it has NaN
+has_subnormals	Whether it has subnormals
+epsilon	The gap between 1 and the next value
+subnormal_min	The smallest positive subnormal
+infinity	Positive infinity
+nan	A quiet NaN
+round_error	The largest rounding error, 0.5
+## std::traits::float_traits
+min	The smallest positive normal value
+rank	The same as `float_rank`
+## std::traits::numeric_traits
+min	The smallest positive normal value for floats, the smallest value for integers
+## std::concepts
+same_as	True when `T` and `U` are the same type
+same_as_ignoring_cv	True when `T` and `U` are the same apart from `const` and `volatile`
+same_as_decayed	True when `T` and `U` are the same once decayed
+convertible_to	True when `From` converts to `To`
+derived_from	True when `Derived` inherits from `Base`
+integer_type	True when `T` is an integer type
+signed_integer	True when `T` is a signed integer type
+unsigned_integer	True when `T` is an unsigned integer type
+floating_point	True when `T` is a float type
+real_float	True when `T` is a real float type
+number	True when `T` is a number type
+arithmetic	True when `T` is a number, `bool` or `char`
+bool_type	True when `T` is `bool`
+char_type	True when `T` is a character type
+string_like	True when `T` is `string`, `text` or `string_view`
+enumeration	True when `T` is an enum
+class_type	True when `T` is a class or struct
+scalar	True when `T` is a scalar
+pointer	True when `T` is a pointer
+default_constructible	True when `T` can be made with no arguments
+copy_constructible	True when `T` can be copied
+move_constructible	True when `T` can be moved
+copy_assignable	True when `T` can be copy-assigned
+move_assignable	True when `T` can be move-assigned
+copyable	True when `T` can be copied and copy-assigned
+movable	True when `T` can be moved and move-assigned
+hashable	True when `T` can be hashed
+equality_comparable	True when `T` has `==` and `!=`
+totally_ordered	True when `T` has every comparison
+has_to_string	True when `T` has `to_string()`
+sized	True when `T` has `size()`
+container	True when `T` is a container
+for_each_able	True when `T` works in a for-each loop
+stringifiable	True when `std::core::to_string` works on `T`
+callable	True when `F` can be called with `Args`
+function_like	True when `F` can be called
+iterable	True when `T` has `begin()` and `end()`
+iterator	True when `I` works as an iterator: `*it`, `++it` and `!=`
+random_access_iterator	True when `I` is an iterator that can jump

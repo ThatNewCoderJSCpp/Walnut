@@ -412,6 +412,22 @@ private:
     bool unchecked_body_ok(nodes::ASTNode* n, const Sym* container, const Sym* counter, std::vector<const nodes::SubscriptExpression*>& found);
     bool fast_container_type(Type* t);
     std::unordered_set<const nodes::SubscriptExpression*> m_unchecked_subscripts;
+    std::unordered_set<const nodes::SubscriptExpression*> m_read_subscripts;
+    void collect_read_subscripts(nodes::ASTNode* body, Type* ret);
+    bool subscript_read_use(const nodes::ASTNode* use, const nodes::ASTNode* parent, Type* ret);
+    bool native_container_subscript(const nodes::SubscriptExpression* s);
+    std::string site_arg(const nodes::ASTNode* n);
+    std::unordered_set<const nodes::SubscriptExpression*> m_hoisted_writes;
+    std::vector<const nodes::Identifier*> plan_touch_hoist(std::initializer_list<nodes::ASTNode*> parts);
+    bool scan_simple_loop(std::initializer_list<nodes::ASTNode*> parts, bool no_labels, std::vector<const nodes::SubscriptExpression*>& subs, std::unordered_set<const Sym*>& blocked);
+    struct RangeProof {
+        nodes::ASTNode* bound = nullptr;
+        std::vector<const nodes::Identifier*> containers;
+        std::vector<const nodes::Identifier*> written;
+        std::vector<const nodes::SubscriptExpression*> subscripts;
+    };
+    RangeProof plan_range_proof(nodes::ForStatement* f);
+    void emit_touch_hoist(CodeBuffer& os, const std::vector<const nodes::Identifier*>& containers);
 
     static int effect_class(const nodes::ASTNode* n) {
         if (!n || n->kind == K::Literal) return 0;

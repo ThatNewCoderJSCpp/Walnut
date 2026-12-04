@@ -1,0 +1,249 @@
+## std::chemistry
+element_count	How many elements the periodic table has
+element	An element by symbol, name or atomic number
+molar_mass	The molar mass of a formula in g/mol
+name_of	The name of a formula, such as `"Fe2O3"` → `"iron(III) oxide"`
+kind_of	What kind of compound a formula is, such as `"ionic compound"` or `"acid"`
+formula_of	The formula for a name, such as `"sulfuric acid"` → `"H2SO4"`
+balance	The balanced equation
+predict	The products of the reactants, worked out from the reaction rules, as a balanced equation
+polyatomic_ion_count	How many polyatomic ions the table has (over 150)
+polyatomic_ion_name	Ion `i`'s name
+polyatomic_ion_formula	Ion `i`'s formula
+polyatomic_ion_charge	Ion `i`'s charge
+polyatomic_ion_category	Ion `i`'s category, such as an oxyanion family
+polyatomic_ion_structure	Ion `i`'s structure as SMILES
+polyatomic_ion_acid	The acid ion `i` comes from
+find_polyatomic_ion	An ion's index by name or formula, or `std::npos`
+ion_name	The name of an ion written as `"Fe3+"`, `"SO4^2-"` or `"iron(III)"`
+ion_charge	The charge of an ion written the same ways
+ionic_formula	The formula of the compound of a cation and an anion, such as `"Al2(SO4)3"`
+solubility	`"soluble"`, `"slightly soluble"`, `"insoluble"` or `"reacts with water"`, from the solubility rules
+bond_energy	The average bond energy in kJ/mol between two elements, single by default
+bond_length	The average bond length in pm, single by default
+ionic_character	The fraction of ionic character from the electronegativity difference
+vsepr_shape	The VSEPR shape's name, such as `"bent"`
+convert	Converts a value between two units of the same kind, such as `"atm"` to `"kPa"`
+units_for	The unit names a dimension accepts
+radial_probability	The radial probability density r²R² per pm of a hydrogen-like orbital
+effective_nuclear_charge	The effective nuclear charge by Slater's rules
+orbital_name	The name of a real orbital, such as `"3d_x²-y²"`
+most_probable_radius	The radius in pm where an orbital's radial probability peaks
+solve	Solves one of the chemistry equations for `unknown`, in `unit`, from `name = value unit` knowns separated by `;`
+equation_ids	The names of every equation `solve` knows, separated by commas
+theoretical_yield	How much of `target` forms (or is used up), after finding the limiting reactant
+limiting_reactant	The limiting reactant, from the given amounts
+strong_acid_ph	The pH of a strong acid at a concentration in mol/L
+weak_acid_ph	The pH of a weak acid from its concentration and Ka
+strong_base_ph	The pH of a strong base
+weak_base_ph	The pH of a weak base from its concentration and Kb
+buffer_ph	The pH of a buffer by Henderson–Hasselbalch
+bond_dissociation_gibbs	ΔG in kJ/mol for breaking a bond into gas-phase atoms at a temperature and pressure
+bond_fraction_broken	The equilibrium fraction of bonds broken at a temperature and pressure
+Element	One element of the periodic table and its data
+Formula	A parsed chemical formula, with groups, hydrates, charges and phases
+Reaction	A chemical equation that can be balanced and has thermodynamic data
+Prediction	The details of a predicted reaction: the equation, its kind and why
+Molecule	A graph of atoms and bonds, built atom by atom or from SMILES
+IonicCrystal	An ionic solid from a cation and anion, with its structure and lattice energy
+Metal	A pure metal or an alloy given by atom fractions, such as `"Cu:0.7, Zn:0.3"`
+PhaseDiagram	The phase diagram of a substance
+Gas	An equation of state for a gas, such as van der Waals or Peng–Robinson
+## std::chemistry::Element
+constructor	No element, or the element with that atomic number, symbol or name
+atomic_number	The atomic number
+symbol	The symbol, such as `"Fe"`
+name	The name
+group	The group, 1 to 18
+period	The period, 1 to 7
+block	`"s"`, `"p"`, `"d"` or `"f"`
+category	The category, such as `"transition metal"`
+classification	Metal, metalloid or nonmetal
+is_metal	Whether it's a metal
+is_metalloid	Whether it's a metalloid
+is_nonmetal	Whether it's a nonmetal
+is_stable	Whether it has a stable isotope
+is_noble_gas	Whether it's a noble gas
+molar_mass	The standard atomic weight in g/mol (the most stable isotope's mass for radioactive elements)
+molar_mass_uncertainty	The uncertainty of the atomic weight
+mass_number	The mass number of the most common isotope
+neutrons	The neutrons in that isotope
+electronegativity	The Pauling electronegativity
+electron_affinity	The electron affinity in eV
+ionization_energy	The `n`th ionization energy in eV
+ionization_energy_count	How many ionization energies are known
+covalent_radius	The covalent radius in pm
+atomic_radius	The atomic radius in pm
+van_der_waals_radius	The van der Waals radius in pm
+metallic_radius	The metallic radius in pm
+ionic_radius	The ionic radius in pm for a charge and coordination number
+melting_point	The melting point in K
+boiling_point	The boiling point in K
+density	The density in g/cm³
+atomization_enthalpy	The enthalpy of atomization in kJ/mol
+standard_state	Solid, liquid or gas at standard conditions
+electron_configuration	The electron configuration in noble-gas form
+full_electron_configuration	The full electron configuration
+valence_electrons	How many valence electrons
+unpaired_electrons	How many unpaired electrons
+most_common_oxidation_state	The most common oxidation state
+oxidation_states	Every oxidation state, such as `"-2 +2 +3* +6"`, with `*` marking common ones
+crystal_structure	The crystal structure of the solid
+isotope_count	How many isotopes are known
+isotope_mass_number	Isotope `i`'s mass number
+isotope_mass	Isotope `i`'s mass in u
+isotope_abundance	Isotope `i`'s natural abundance
+isotope_half_life	Isotope `i`'s half-life in seconds
+isotope_is_stable	Whether isotope `i` is stable
+to_string	The element as text
+## std::chemistry::Formula
+constructor	An empty formula, or one parsed from text such as `"Ca(NO3)2"`
+molar_mass	The molar mass in g/mol
+charge	The charge
+atom_count	How many atoms
+element_count	How many different elements
+count	How many atoms of an element
+mass_percent	An element's share of the mass, in percent
+electrons	How many electrons
+degree_of_unsaturation	Rings plus π bonds, from the formula
+is_ion	Whether it has a charge
+is_organic	Whether it's an organic compound
+phase	The phase written after it, such as `"aq"`
+to_string	The formula as typed
+unicode	The formula with subscripts and superscripts
+hill	The formula in Hill order
+flat	The formula with groups multiplied out
+empirical	The simplest whole-number ratio
+name	The compound's name
+moles	How many moles `grams` grams is
+grams	How many grams `moles` moles is
+## std::chemistry::Reaction
+constructor	An empty reaction, or one parsed from an equation such as `"CH4 + O2 -> CO2 + H2O"`
+balance	Balances it in place
+is_balanced	Whether it's balanced
+is_reversible	Whether it's written as reversible
+is_redox	Whether oxidation states change
+type	What kind of reaction it is, such as `"combustion"`
+reactant_count	How many reactants
+product_count	How many products
+reactant_coefficient	Reactant `i`'s coefficient
+product_coefficient	Product `i`'s coefficient
+reactant	Reactant `i`'s formula
+product	Product `i`'s formula
+has_thermo_data	Whether thermodynamic data exists for every species
+delta_h	ΔH in J/mol at a temperature
+delta_s	ΔS in J/(mol·K) at a temperature
+delta_g	ΔG in J/mol at a temperature
+equilibrium_constant	K at a temperature
+electrons_transferred	How many electrons move in a redox reaction
+net_ionic	The net ionic equation
+complete_ionic	The complete ionic equation
+to_string	The equation as text
+unicode	The equation with subscripts and arrows
+## std::chemistry::Prediction
+constructor	An empty prediction, or the prediction for the reactants
+ok	Whether the reactants could be read
+no_reaction	Whether nothing happens
+equation	The balanced equation
+unicode	The equation with subscripts
+kind	The kind of reaction, such as `"single replacement"`
+explanation	Why these products form
+net_ionic	The net ionic equation
+complete_ionic	The complete ionic equation
+spectators	The spectator ions
+notes	Anything else worth knowing
+## std::chemistry::Molecule
+constructor	An empty molecule
+from_smiles	A molecule read from SMILES
+add_atom	Adds an atom and gives its number
+add_bond	Adds a bond (order 1, 2, 3, or 4 for aromatic) and gives its number
+set_formal_charge	Sets an atom's formal charge
+set_position	Sets an atom's position in pm
+add_hydrogens	Fills every atom's free valence with hydrogens and gives how many were added
+atom_count	How many atoms
+bond_count	How many bonds
+atom_symbol	Atom `i`'s element symbol
+formal_charge	Atom `i`'s formal charge
+x	Atom `i`'s x in pm
+y	Atom `i`'s y in pm
+z	Atom `i`'s z in pm
+bond_atom_a	Bond `i`'s first atom
+bond_atom_b	Bond `i`'s second atom
+bond_order	Bond `i`'s order
+bond_length	Bond `i`'s length in pm
+bond_energy	Bond `i`'s energy in kJ/mol
+lone_pairs	Atom `i`'s lone pairs
+geometry_at	The VSEPR geometry around atom `i`
+hybridization_at	Atom `i`'s hybridization, such as `"sp3"`
+charge	The total charge
+formula	The molecular formula
+molar_mass	The molar mass in g/mol
+ring_count	How many rings
+is_valid	Whether every atom's valence is satisfied
+total_bond_energy	The sum of the bond energies in kJ/mol
+estimated_enthalpy_of_formation	ΔHf estimated from the bond energies, in kJ/mol
+fix_lewis_structure	Picks the bond orders and formal charges of the textbook Lewis structure
+resonance_count	How many equivalent best Lewis structures there are
+layout_2d	Works out 2D coordinates in pm
+layout_3d	Works out 3D coordinates in pm from VSEPR electron domains
+dipole_moment	The dipole moment in debye
+is_polar	Whether it's polar
+name	The molecule's name, when known
+## std::chemistry::IonicCrystal
+constructor	An empty crystal, or one from a cation and an anion, as elements or ions
+formula	The formula
+name	The name
+structure	The crystal structure, such as rock salt
+structure_reason	Why that structure was picked
+lattice_energy	The lattice energy in kJ/mol, by Born–Haber when the data exists, then Born–Landé, then Kapustinskii
+born_lande	The lattice energy by the Born–Landé equation
+born_mayer	The lattice energy by the Born–Mayer equation
+kapustinskii	The lattice energy by the Kapustinskii equation
+born_haber	The lattice energy by the Born–Haber cycle
+lattice_constant	The lattice constant in pm
+density	The density in g/cm³
+radius_ratio	The cation to anion radius ratio
+cation_coordination	How many anions surround each cation
+anion_coordination	How many cations surround each anion
+percent_ionic	The percent ionic character
+solubility	The solubility from the solubility rules
+steps	The Born–Haber cycle's steps as text
+## std::chemistry::Metal
+constructor	An empty metal, or a metal or alloy such as `"Cu:0.7, Zn:0.3"`
+name	The common name, such as brass or bronze
+formula	The composition
+structure	The crystal structure
+type	The kind of alloy, such as a substitutional solid solution
+lattice_constant	The lattice constant in pm, by Vegard's law
+density	The density in g/cm³
+packing_fraction	The fraction of space the atoms fill
+coordination	How many neighbours each atom has
+fermi_energy	The Fermi energy in eV, from the free-electron model
+melting_point	The melting point in K
+valence_electrons_per_atom	The average valence electrons per atom
+notes	Which values were estimated
+## std::chemistry::PhaseDiagram
+constructor	An empty diagram, or one for a substance by name or formula
+ok	Whether the substance was found or estimated
+name	The substance's name
+phase_at	The phase at a temperature and pressure
+describe	A sentence about the phase at that point
+vapor_pressure	The vapor pressure at a temperature
+sublimation_pressure	The sublimation pressure at a temperature
+melting_pressure	The pressure on the melting curve at a temperature
+boiling_temperature	The boiling point at a pressure
+melting_temperature	The melting point at a pressure
+triple_temperature	The triple point's temperature
+triple_pressure	The triple point's pressure
+critical_temperature	The critical temperature
+critical_pressure	The critical pressure
+notes	Which values were estimated
+## std::chemistry::Gas
+constructor	An ideal gas, or the named equation of state for a substance
+name	The model's name
+pressure	The pressure at a temperature and molar volume
+molar_volume	The molar volume at a temperature and pressure
+compressibility	The compressibility factor Z = PV/RT
+fugacity_coefficient	The fugacity coefficient
+saturation_pressure	The vapor pressure at a temperature
+phase	The phase the model gives at a temperature and pressure

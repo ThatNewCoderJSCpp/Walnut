@@ -55,7 +55,7 @@ function main() -> int {
 
     UnorderedMap<string, int>: counts;
     for (const string&: w in words) {
-        counts[w] += 1;
+        ++counts[w];
     }
 
     words.sort();
@@ -105,8 +105,11 @@ This prints `apple fig fig pear pear` and `pears: 2, kinds: 3`.
 - `for (T: x in c)` visits every element in order. Containers that hand out references (`Vector`, `DynamicArray`, `SmallVector`, `Span`, `LinkedList`, `Deque`, `UnorderedMap`, `Map`) let the loop change elements with `T&: x`. See [Looping over your own classes](../../documentation.md#looping-over-your-own-classes) for how this works.
 - `for (T: x in c.backwards())` visits them from the last to the first, without copying. `rbegin()` and `rend()` give the iterators it uses, and each container names its iterator types `Iterator` and `ReverseIterator`; they come from [iterators](iterators.md#going-backwards).
 - Containers that own their elements copy deeply: `Vector<int>: b = a;` makes an independent copy. Moving one with `std::move` takes over its memory and leaves the source empty.
-- Indexes are `unsigned long int`, start at `0`, and are checked: an index out of range throws a [`std::errors::collection_error`](#errors), and so does taking an element from an empty container.
-- `Vector`, `DynamicArray` and `SmallVector` also take a [hardware integer](../../documentation.md#hardware-numbers) in `[]`, such as `std::hardware_int`, and check it with plain machine arithmetic, so `v[i]` in a tight loop costs about what it does in C++. It is checked the same way and throws the same error. A negative hardware index throws a `collection_error` too. Indexing with a Walnut integer uses the `unsigned long int` version.
+- Indexes are `unsigned long int` and start at `0`. `at(i)` is always checked: an index out of range throws a [`std::errors::collection_error`](#errors), and so does taking an element from an empty container.
+- **`v[i]` on a `Vector`, `DynamicArray` or `SmallVector` is the fast, unsafe accessor**, like `operator[]` on a C++ `std::vector`. It doesn't check the index, it is `noexcept`, and the operators are marked `unsafe` inside the library's safe region. An index past the end is a bug: the program reads or writes memory that isn't part of the container. **`at(i)` is the safe accessor**: it always checks, and throws a `collection_error` you can catch.
+- Building with [`--check-bounds`](../../documentation.md#safety-checks) turns on a check in `v[i]` too, for testing. Since `[]` is `noexcept`, a bad index can't be caught: it stops the program with the `.wal` line and exit code 70. The check is one comparison with the size, and in a loop like `for (unsigned long int: i = 0; i < n; ++i)` that only reads and writes `v[i]` (no calls besides `size()` and `empty()`), the compiler checks `n` against the size once before the loop instead of checking every `v[i]`, so a checked loop runs as fast as an unchecked one. `--check-bounds` on its own also doesn't record every line the program runs the way the other checks do.
+- `[]` also takes a [hardware integer](../../documentation.md#hardware-numbers), such as `std::hardware_int`, which is used as it is. Indexing with a Walnut integer uses the `unsigned long int` version.
+- Reading `v[i]` (adding it to something, copying it into a variable, comparing it, passing it by value or `const&`, returning it) never makes the container forget its [known order](#known-order); only writing through `v[i]` does.
 - `find(value)` gives the index of the first match, or `undefined` when there is none (check with `i is undefined`). `contains(value)` gives a `bool`.
 
 ## Vector
@@ -291,7 +294,7 @@ import module.io
 
 function main() -> int {
     std::collections::DynamicArray<int>: v;
-    for (int: i = 0; i < 1000000; i++) {
+    for (int: i = 0; i < 1000000; ++i) {
         v.push_back(i % 1000);
     }
     v.parallel_for_each([](int&: x) -> void { x = x * 2; });
@@ -318,7 +321,7 @@ This prints `1000 4000` and then `0 1998`.
 **Safety.** While a parallel method runs, the collection is marked as busy, and these mistakes stop the program with a `collection error` that names what happened, instead of corrupting memory:
 
 - changing the collection's size or order (adding, removing, sorting, clearing, swapping and so on) from any thread, including from inside the callback;
-- reaching its elements through the collection itself (`v[i]`, `v.data()`, a `for` loop over `v`) while a parallel method is changing them;
+- reaching its elements through the collection itself (`v[i]`, `v.data()`, a `for` loop over `v`) while a parallel method is changing them. This one is only caught when the program is built with `--check-parallel` (part of `--checks`), because checking it on every `v[i]` would slow down every loop;
 - starting a parallel method that changes the elements while another parallel method is still reading the collection, or the other way round. Several parallel reads at once are fine.
 
 A parallel method called from inside another parallel callback runs on the calling thread, so threads never multiply. An exception thrown by a callback stops the other threads early and is rethrown on the calling thread once they've all finished. Each thread gets its own copy of the callback, so a lambda that captures by value (`[=]`) has private copies of its captured variables; anything captured by reference (`[&]`) is shared by all threads, so protect it with an [`Atomic`](threading.md#atomic) or a [`Mutex`](threading.md#mutexes). `parallel_sum` and `parallel_reduce` add in a different order than `sum()`, so floating-point totals can differ in the last digits, and an integer total that overflows to `inf` partway through can come out differently.
@@ -449,7 +452,7 @@ function main() -> int {
     std::collections::UnorderedMap<string, int>: ages;
     ages["ann"] = 31;
     ages.set("bob", 25);
-    ages["ann"] += 1;
+    ++ages["ann"];
     bool: added = ages.insert("bob", 99);
     int: missing = ages.get("zed", -1);
     int*: found = ages.find("bob");
@@ -508,7 +511,7 @@ function main() -> int {
     stock["pears"] = 4;
     stock.set("figs", 9);
     stock["apples"] = 2;
-    stock["pears"] += 1;
+    ++stock["pears"];
     stock.move_to_end("pears");
     for (auto: [name, count] in stock) {
         std::io::print(name, "=", count, " ");
@@ -796,7 +799,7 @@ using std::collections::make_tuple;
 
 function main() -> int {
     Tuple<string, int, bool>: t{"age", 30, true};
-    t.items[1] += 1;
+    ++t.items[1];
     auto: [label, value, flag] = t;
     auto: u = make_tuple("age", 31, true);
     std::io::println(label, " ", t.items[1], " ", t.size(), " ", t == u);
@@ -885,8 +888,10 @@ Here `slot` is `3`, `big` is `3`, `dropped` is `2` (the `4` and the `8`), `repea
 
 | Method | Does |
 |---|---|
-| `sort()`, `sort(comp)` | Sorts, smallest first or by `comp`. `sort()` picks the fastest method for the element type, such as radix sort for numbers (see [How sort chooses](algorithms.md#how-sort-chooses)) |
+| `sort()`, `sort(comp)` | Sorts, smallest first or by `comp`, keeping equal elements in their order. `sort()` picks the fastest method for the element type, such as radix sort for numbers, and finishes early on sorted or nearly sorted data (see [How sort chooses](algorithms.md#how-sort-chooses)) |
 | `sort_descending()` | Sorts largest first |
+| `sort_unstable()`, `sort_unstable(comp)`, `sort_unstable_descending()`, `unstable_sort()` | Sorts without keeping equal elements in their order, at the same speed on every input |
+| `auto_sort()`, `auto_sort(comp)`, `auto_sort_descending()` | The fastest sort: returns at once when the container knows it is sorted, uses any order already there, and may change the order of equal elements |
 | `sort_by(key)`, `stable_sort_by(key)` | Sorts by `key(element)`, working out each key once; equal keys keep their order |
 | `sort_by_descending(key)` | Sorts by `key(element)`, largest first |
 | `stable_sort()`, `stable_sort(comp)` | Sorts, keeping equal elements in their order |
@@ -982,7 +987,7 @@ This prints `0 1 1 0`: sorting sets the flag, adding `9` at the end keeps it bec
 - `is_sorted()` and `is_sorted_descending()` remember a `true` answer.
 - `push_back` keeps the order when the new element doesn't break it, and `DynamicArray`'s `push_front` does the same at the front. `insert_sorted(value)` keeps it smallest first.
 - Removing elements (`pop_back`, `remove_at`, `erase`, `truncate`, a smaller `resize`, and `pop_front` on a `DynamicArray`) keeps it, `clear()` and `DynamicArray`'s `fill(value)` make it known both ways, and `reverse()` turns smallest first into largest first.
-- Everything else that can change an element clears it: `v[i]` on a container that isn't `const`, `data()`, `begin()` and `end()` that aren't `const`, `insert`, `assign`, a bigger `resize`, and a `for` loop whose variable is a non-`const` reference. Reading through a `const` container, or a loop whose variable is a copy or a `const` reference, keeps it.
+- Everything else that can change an element clears it: writing through `v[i]` (assigning to it, `+=`, `++`, binding it to a non-`const` reference), `data()`, `begin()` and `end()` that aren't `const`, `insert`, `assign`, a bigger `resize`, and a `for` loop whose variable is a non-`const` reference. Reading through a `const` container, or a loop whose variable is a copy or a `const` reference, keeps it.
 - Writing through a pointer, iterator, reference or `Span` taken before the container was sorted isn't seen. Call `forget_sorted()` after writing that way.
 - The flag lives in the object itself, so threads can call `is_sorted()` on the same `const` container at once.
 
@@ -1090,3 +1095,1358 @@ function main() -> int {
 - `sum` needs `+`, and `counting_sort` and `radix_sort` need integers or chars.
 
 A method that needs an operator has a `requires` line, so it's only checked when it's used: `Vector<Point>` works even if `Point` has no `<`, as long as `sort()` isn't called on it. Calling it anyway gives an error at your call, such as `constraints not satisfied for 'sort': std::traits::has_operator<less, Point> is not satisfied`. A container whose whole job needs an operator, such as `Map` without `<` or `UnorderedSet` without a hash, gives that error where you name the type.
+
+## Reference
+
+Every public name in `collections`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::collection_error` (class)
+
+Thrown for an index out of range, an empty container where an element was needed, or a missing key.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `collection_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::collections`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `set_parallel_threads` | `(unsigned int: count)` | `void` | How many threads the `parallel_` methods use by default (0 means one per core) |
+| `parallel_threads` | `()` | `unsigned long int` | How many threads the `parallel_` methods use by default |
+| `make_tuple<Ts>` | `(Ts...: values)` | `Tuple<Ts...>` | A `Tuple` of the values |
+| `hash_address<P>` | `(P: value)` | `unsigned long int` | A hash of a pointer's address |
+| `hash_text` | `(string_view: s)` | `unsigned long int` | A hash of text |
+| `hash_of<T>` | `(const T&: value)`<br>`(const Pair<A, B>&: p)` | `unsigned long int` | The hash an unordered map or set uses for a value |
+| `HashKey<T>` (concept) | | `bool` | True for types that can be keys of unordered maps and sets |
+| `hash_combine` | `(unsigned long int: a, unsigned long int: b)` | `unsigned long int` | Mixes another hash into a seed |
+| `TrieSet` (type) | | `Trie` | The same as `Trie` |
+
+### `std::collections::Pair<A, B>` (struct)
+
+Two values: `first` and `second`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `first` (field) | | `A` | The first value |
+| `second` (field) | | `B` | The second value |
+| `Pair(...)` | `()`<br>`(const A&: a, const B&: b)` | — | Default values, or the two given |
+| `operator==` | `(const Pair&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Pair&: other)` | `bool` | True when the two differ |
+
+### `std::collections::Tuple<Ts>` (struct)
+
+A fixed list of values of different types.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `size` | `()` | `unsigned long int` | How many values |
+
+### `std::collections::WhereQuery<C, E>` (class)
+
+A view of the elements that pass a test, to count, read or change in place.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `WhereQuery(...)` | `()`<br>`(C*: items, Vector<unsigned long int>&&: picked)` | — | An empty query |
+| `matching` (static) | `(C&: items, std::Predicate<E>: pred)` | `WhereQuery` | A query of the elements that pass `pred` |
+| `equal_to` (static) | `(C&: items, const E&: value)` | `WhereQuery` | A query of the elements equal to `value` |
+| `at_indices` (static) | `(C&: items, const Vector<unsigned long int>&: picked)` | `WhereQuery` | A query of the elements at `indices` |
+| `count` | `()` | `unsigned long int` | How many elements match |
+| `size` | `()` | `unsigned long int` | How many elements match |
+| `empty` | `()` | `bool` | Whether none match |
+| `index` | `(unsigned long int: k)` | `unsigned long int` | The index of match `i` |
+| `first_index` | `()` | `unsigned long int` | The index of the first match, or `std::npos` |
+| `last_index` | `()` | `unsigned long int` | The index of the last match, or `std::npos` |
+| `contains_index` | `(unsigned long int: i)` | `bool` | Whether the element at `index` matches |
+| `indices` | `()` | `Vector<unsigned long int>` | Every matching index |
+| `operator[]` | `(unsigned long int: k)` | `E` | Match `i` |
+| `at` | `(unsigned long int: k)` | `E` | Match `i`, checked |
+| `first_value` | `()` | `E` | The first match |
+| `last_value` | `()` | `E` | The last match |
+| `values` | `()` | `C` | Copies of the matches |
+| `to_vector` | `()` | `Vector<E>` | Copies of the matches |
+| `first` | `(unsigned long int: n = 1)` | `WhereQuery` | A query of the first `n` matches |
+| `take` | `(unsigned long int: n)` | `WhereQuery` | A query of the first `n` matches |
+| `last` | `(unsigned long int: n = 1)` | `WhereQuery` | A query of the last `n` matches |
+| `skip` | `(unsigned long int: n)` | `WhereQuery` | A query without the first `n` matches |
+| `skip_last` | `(unsigned long int: n)` | `WhereQuery` | A query without the last `n` matches |
+| `slice` | `(unsigned long int: start, unsigned long int: stop)` | `WhereQuery` | A query of matches `start` to `stop` |
+| `range` | `(unsigned long int: lo, unsigned long int: hi)` | `WhereQuery` | A query of the matches between two indexes |
+| `step` | `(unsigned long int: n)` | `WhereQuery` | Every `n`th match |
+| `even` | `()` | `WhereQuery` | The matches at even positions |
+| `odd` | `()` | `WhereQuery` | The matches at odd positions |
+| `where` | `(std::Predicate<E>: pred)`<br>`(const E&: value)` | `WhereQuery` | Also requiring `pred` |
+| `where_not` | `(std::Predicate<E>: pred)` | `WhereQuery` | Also requiring `pred` to fail |
+| `where_indexed` | `(function(unsigned long int, const E&) -> bool: pred)` | `WhereQuery` | Also requiring `pred(index, x)` |
+| `invert` | `()` | `WhereQuery` | The elements that don't match |
+| `union_with` | `(const WhereQuery&: other)` | `WhereQuery` | The elements in either query |
+| `intersect_with` | `(const WhereQuery&: other)` | `WhereQuery` | The elements in both queries |
+| `except` | `(const WhereQuery&: other)` | `WhereQuery` | The elements in this query but not `other` |
+| `or_where` | `(std::Predicate<E>: pred)` | `WhereQuery` | Also taking the elements that pass `pred` |
+| `count_if` | `(std::Predicate<E>: pred)` | `unsigned long int` | How many matches pass `pred` |
+| `all_of` | `(std::Predicate<E>: pred)` | `bool` | Whether every match passes `pred` |
+| `any_of` | `(std::Predicate<E>: pred)` | `bool` | Whether some match passes `pred` |
+| `none_of` | `(std::Predicate<E>: pred)` | `bool` | Whether no match passes `pred` |
+| `sum` | `()` | `E` | The matches added up |
+| `min_index` | `()` | `unsigned long int` | The index of the smallest match |
+| `max_index` | `()` | `unsigned long int` | The index of the largest match |
+| `min_value` | `()` | `E` | The smallest match |
+| `max_value` | `()` | `E` | The largest match |
+| `for_each` | `(std::Action<E>: func)` | `WhereQuery&` | Calls `func` on each match, which it may change |
+| `for_each_indexed` | `(function(unsigned long int, E&) -> void: func)` | `WhereQuery&` | Calls `func(index, x)` on each match |
+| `transform` | `(std::Transform<E, E>: func)` | `WhereQuery&` | Replaces each match with `func(x)` |
+| `map<U>` | `(std::Transform<E, U>: func)` | `Vector<U>` | A `Vector` of `func(x)` for each match |
+| `replace` | `(const E&: value)` | `WhereQuery&` | Sets every match to `value` |
+| `fill` | `(const E&: value)` | `WhereQuery&` | Sets every match to `value` |
+| `remove` | `()` | `unsigned long int` | Removes the matches from the container; gives how many |
+| `pop` | `()` | `C` | Removes the matches and gives them back |
+| `extract` | `()` | `C` | Removes the matches and gives them back |
+| `sort` | `(std::Compare<E>: comp)`<br>`()` | `WhereQuery&` | Sorts the matches among their own positions |
+| `sort_descending` | `()` | `WhereQuery&` | Sorts the matches largest first |
+| `stable_sort` | `(std::Compare<E>: comp)`<br>`()` | `WhereQuery&` | Sorts the matches, keeping equal ones in order |
+| `sort_by<K>` | `(std::Transform<E, K>: key)` | `WhereQuery&` | Sorts the matches by `key(x)` |
+| `sort_by_descending<K>` | `(std::Transform<E, K>: key)` | `WhereQuery&` | Sorts the matches by `key(x)`, largest first |
+| `reverse` | `()` | `WhereQuery&` | Reverses the matches among their positions |
+| `rotate_left` | `(unsigned long int: steps = 1)` | `WhereQuery&` | Rotates the matches towards the front |
+| `rotate_right` | `(unsigned long int: steps = 1)` | `WhereQuery&` | Rotates the matches towards the back |
+| `shuffle` | `()` | `WhereQuery&` | Shuffles the matches among their positions |
+| `copy_to<Dest>` | `(Dest&: dest)` | `void` | Copies the matches onto the end of another container |
+| `move_to<Dest>` | `(Dest&: dest)` | `void` | Moves the matches onto the end of another container |
+| `insert_before` | `(const E&: value)` | `void` | Inserts `value` before each match |
+| `insert_after` | `(const E&: value)` | `void` | Inserts `value` after each match |
+
+### `std::collections::Vector<T>` (class)
+
+A growable array.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Vector(...)` | `()`<br>`(T...: items)` | — | Empty, or from the given elements |
+| `filled` (static) | `(unsigned long int: count, const T&: value)` | `Vector` | `n` copies of `value` |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `capacity` | `()` | `unsigned long int` | How many elements fit before it has to grow |
+| `empty` | `()` | `bool` | Whether it has no elements |
+| `data` | `()` | `T*`<br>`const T*` | A pointer to the first element |
+| `begin` | `()` | `T*`<br>`const T*` | The first element, for `for` loops |
+| `end` | `()` | `T*`<br>`const T*` | Just past the last element |
+| `rbegin` | `()` | `std::iterators::Pointer<T, true>`<br>`std::iterators::Pointer<const T, true>` | An iterator at the last element, going backwards |
+| `rend` | `()` | `std::iterators::Pointer<T, true>`<br>`std::iterators::Pointer<const T, true>` | An iterator just before the first element |
+| `backwards` | `()` | `std::iterators::Range<std::iterators::Pointer<T, true>>`<br>`std::iterators::Range<std::iterators::Pointer<const T, true>>` | A range that walks from the back |
+| `check_bounds` | `(unsigned long int: index)`<br>`(std::hardware_int64: index)` | `void` | Stops the program with an error if `index` is out of range |
+| `operator[]` | `(unsigned long int: index)`<br>`(std::hardware_int64: index)` | `T&`<br>`const T&` | Element `index`, unchecked and fast. Use `at` for a checked read |
+| `hardware_size` | `()` | `std::hardware_int64` | The size as a hardware integer |
+| `at` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index`, checked |
+| `front` | `()` | `T&`<br>`const T&` | The first element |
+| `back` | `()` | `T&`<br>`const T&` | The last element |
+| `reserve` | `(unsigned long int: wanted)` | `void` | Makes room for `wanted` elements |
+| `push_back` | `(const T&: value)`<br>`(T&&: value)` | `void` | Adds an element at the end |
+| `emplace_back<Ts>` | `(Ts&&...: args)` | `T&` | Builds an element at the end from constructor arguments |
+| `pop_back` | `()` | `T` | Removes and gives back the last element |
+| `insert` | `(unsigned long int: index, const T&: value)` | `void` | Puts `value` in at `index` |
+| `erase` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `remove` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`; gives how many |
+| `resize` | `(unsigned long int: count)`<br>`(unsigned long int: count, const T&: value)` | `void` | Changes the size, filling new elements with `T()` or `value` |
+| `clear` | `()` | `void` | Removes every element |
+| `shrink_to_fit` | `()` | `void` | Gives back unused capacity |
+| `find` | `(const T&: value)` | `unsigned long int` | The index of the first element equal to `value`, or `std::npos` |
+| `contains` | `(const T&: value)` | `bool` | Whether an element equals `value` |
+| `extend` | `(const Vector&: other)` | `void` | Adds every element of another vector |
+| `reverse` | `()` | `void` | Reverses the order in place |
+| `sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts smallest first (or by `comp`), keeping equal elements in order, picking the fastest method for the type |
+| `sort_descending` | `()` | `void` | Sorts largest first |
+| `sort_by<K>` | `(std::Transform<T, K>: key)` | `void` | Sorts by `key(x)`, keeping equal keys in order |
+| `sort_by_descending<K>` | `(std::Transform<T, K>: key)` | `void` | Sorts by `key(x)`, largest first |
+| `stable_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts, keeping equal elements in order |
+| `sort_unstable` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts without keeping equal elements in order, at the same speed on every input |
+| `sort_unstable_descending` | `()` | `void` | Sorts largest first without keeping equal elements in order |
+| `unstable_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | The same as `sort_unstable` |
+| `auto_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | The fastest sort: returns at once when known sorted, and uses any order already there |
+| `auto_sort_descending` | `()` | `void` | The fastest sort, largest first |
+| `stable_sort_by<K>` | `(std::Transform<T, K>: key)` | `void` | The same as `sort_by` |
+| `heap_sort` | `()` | `void` | Sorts with heapsort |
+| `quick_sort` | `()` | `void` | Sorts with quicksort |
+| `merge_sort` | `()` | `void` | Sorts with merge sort |
+| `insertion_sort` | `()` | `void` | Sorts with insertion sort |
+| `selection_sort` | `()` | `void` | Sorts with selection sort |
+| `bubble_sort` | `()` | `void` | Sorts with bubble sort |
+| `shell_sort` | `()` | `void` | Sorts with Shell sort |
+| `counting_sort` | `(bool: descending = false)` | `void` | Sorts integers or characters by counting, largest first with `true` |
+| `radix_sort` | `()` | `void` | Sorts integers digit by digit |
+| `partial_sort` | `(unsigned long int: count)` | `void` | Puts the `count` smallest elements, in order, at the front |
+| `nth_element` | `(unsigned long int: index)` | `void` | Puts the element that belongs at `index` there, smaller before and larger after |
+| `is_sorted` | `()`<br>`(std::Compare<T>: comp)` | `bool` | Whether it's in order |
+| `is_sorted_descending` | `()` | `bool` | Whether it's in order from largest to smallest |
+| `known_sorted` | `()` | `bool` | Whether it already knows it's sorted, without looking |
+| `known_sorted_descending` | `()` | `bool` | Whether it already knows it's sorted largest first |
+| `forget_sorted` | `()` | `void` | Makes it forget its known order |
+| `sorted` | `()`<br>`(std::Compare<T>: comp)` | `Vector` | A sorted copy |
+| `reversed` | `()` | `Vector` | A reversed copy |
+| `binary_search` | `(const T&: value)` | `bool` | Whether a sorted container has `value` |
+| `lower_bound` | `(const T&: value)` | `unsigned long int` | The first index where `value` could go in a sorted container |
+| `upper_bound` | `(const T&: value)` | `unsigned long int` | The last index where `value` could go |
+| `binary_find` | `(const T&: value)` | `unsigned long int` | The index of `value` in a sorted container, or `std::npos` |
+| `insert_sorted` | `(const T&: value)`<br>`(const T&: value, std::Compare<T>: comp)` | `unsigned long int` | Inserts into a sorted container, keeping it sorted; gives the index |
+| `find_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the first element that passes `pred`, or `std::npos` |
+| `find_last` | `(const T&: value)` | `unsigned long int` | The index of the last element equal to `value`, or `std::npos` |
+| `find_last_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the last element that passes `pred`, or `std::npos` |
+| `find_all` | `(const T&: value)` | `Vector<unsigned long int>` | Every index holding `value` |
+| `count` | `(const T&: value)` | `unsigned long int` | How many elements equal `value` |
+| `count_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | How many pass `pred` |
+| `contains_if` | `(std::Predicate<T>: pred)` | `bool` | Whether an element passes `pred` |
+| `all_of` | `(std::Predicate<T>: pred)` | `bool` | Whether every element passes `pred` |
+| `any_of` | `(std::Predicate<T>: pred)` | `bool` | Whether some element passes `pred` |
+| `none_of` | `(std::Predicate<T>: pred)` | `bool` | Whether no element passes `pred` |
+| `min_index` | `()` | `unsigned long int` | The index of the smallest element, or `std::npos` |
+| `max_index` | `()` | `unsigned long int` | The index of the largest element, or `std::npos` |
+| `min` | `()` | `T` | The smallest element |
+| `max` | `()` | `T` | The largest element |
+| `sum` | `()` | `T` | The elements added up |
+| `accumulate<U>` | `(U: init, std::Combine<U, T>: op)` | `U` | `init` combined with every element by `op` |
+| `for_each` | `(std::Action<T>: func)` | `void` | Calls `func` on every element, which it may change |
+| `for_each_indexed` | `(function(unsigned long int, T&) -> void: func)` | `void` | Calls `func(index, element)` on every element |
+| `transform` | `(std::Transform<T, T>: func)` | `void` | Replaces each element with `func(x)` |
+| `map<U>` | `(std::Transform<T, U>: func)` | `Vector<U>` | A `Vector` of `func(x)` for each element |
+| `filter` | `(std::Predicate<T>: pred)` | `Vector` | A copy with only the elements that pass `pred` |
+| `remove_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | Removes the elements that pass `pred`; gives how many |
+| `retain_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | Keeps only the elements that pass `pred`; gives how many were removed |
+| `remove_at` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `remove_unordered` | `(unsigned long int: index)` | `T` | Removes element `index` by moving the last element into its place, and gives it back |
+| `swap_remove` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `erase_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `take_at_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `remove_at_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `remove_first_unordered` | `(const T&: value)` | `bool` | Removes the first element equal to `value` by filling from the end; gives whether there was one |
+| `remove_all_unordered` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`, filling from the end; gives how many |
+| `remove_if_unordered` | `(std::Predicate<T>: drop)` | `unsigned long int` | Removes the elements that pass `drop`, filling from the end; gives how many |
+| `retain_if_unordered` | `(std::Predicate<T>: keep)` | `unsigned long int` | Keeps the elements that pass `keep`, filling from the end; gives how many were removed |
+| `remove_range_unordered` | `(unsigned long int: start, unsigned long int: stop)` | `void` | Removes a range by filling the hole from the end |
+| `remove_first` | `(const T&: value)` | `bool` | Removes the first element equal to `value`; gives whether there was one |
+| `unique` | `()` | `unsigned long int` | Removes repeats that are next to each other; gives how many |
+| `deduplicate` | `()` | `unsigned long int` | Removes every repeat, keeping the first of each value; gives how many |
+| `distinct` | `()` | `Vector` | A copy with every repeat removed |
+| `replace` | `(const T&: old_value, const T&: new_value)` | `unsigned long int` | Replaces every `old_value` with `new_value`; gives how many |
+| `replace_if` | `(std::Predicate<T>: pred, const T&: new_value)` | `unsigned long int` | Replaces every element that passes `pred`; gives how many |
+| `rotate_left` | `(unsigned long int: steps = 1)` | `void` | Rotates towards the front by `steps` |
+| `rotate_right` | `(unsigned long int: steps = 1)` | `void` | Rotates towards the back by `steps` |
+| `shuffle` | `()` | `void` | Puts the elements in a random order |
+| `swap_items` | `(unsigned long int: a, unsigned long int: b)` | `void` | Swaps two elements |
+| `partition` | `(std::Predicate<T>: pred)` | `unsigned long int` | Moves the elements that pass `pred` to the front; gives how many |
+| `stable_partition` | `(std::Predicate<T>: pred)` | `unsigned long int` | The same, keeping each group's order |
+| `append` | `(const T&: value)` | `void` | Adds an element at the end |
+| `prepend` | `(const T&: value)` | `void` | Adds an element at the front |
+| `insert_n` | `(unsigned long int: index, unsigned long int: count, const T&: value)` | `void` | Inserts `count` copies of `value` at `index` |
+| `insert_all` | `(unsigned long int: index, const Vector&: items)` | `void` | Inserts every element of another container at `index` |
+| `append_n` | `(unsigned long int: count, const T&: value)` | `void` | Adds `count` copies of `value` at the end |
+| `insert_unordered` | `(unsigned long int: index, const T&: value)` | `void` | Puts `value` at `index` and moves the old element there to the end |
+| `take` | `(unsigned long int: count)` | `Vector` | A copy of the first `count` elements |
+| `skip` | `(unsigned long int: count)` | `Vector` | A copy without the first `count` elements |
+| `slice` | `(unsigned long int: start, unsigned long int: stop)` | `Vector` | A copy of the elements from `start` up to `stop` |
+| `sliced` | `(long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop)` | `Vector` | What a `[start:stop:step]` slice calls; a `step` of 0 throws a `collection_error` |
+| `starts_with` | `(const Vector&: prefix)` | `bool` | Whether it begins with another container's elements |
+| `ends_with` | `(const Vector&: suffix)` | `bool` | Whether it ends with another container's elements |
+| `where` | `(const T&: value)`<br>`(std::Predicate<T>: pred)` | `WhereQuery<Vector, T>` | A `WhereQuery` over the elements equal to `value` or passing `pred` |
+| `where_indices` | `(const Vector<unsigned long int>&: indices)` | `WhereQuery<Vector, T>` | A `WhereQuery` over the elements at `indices` |
+| `all` | `()` | `WhereQuery<Vector, T>` | A `WhereQuery` over every element |
+| `parallel_for_each` | `(std::Action<T>: func, unsigned int: threads = 0u)` | `void` | `for_each` split over `threads` threads (0 means one per core) |
+| `parallel_for_each_indexed` | `(function(unsigned long int, T&) -> void: func, unsigned int: threads = 0u)` | `void` | `for_each_indexed` split over threads |
+| `parallel_transform` | `(std::Transform<T, T>: func, unsigned int: threads = 0u)` | `void` | `transform` split over threads |
+| `parallel_count_if` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `unsigned long int` | `count_if` split over threads |
+| `parallel_find_if` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `unsigned long int` | `find_if` split over threads |
+| `parallel_any_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `any_of` split over threads |
+| `parallel_all_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `all_of` split over threads |
+| `parallel_none_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `none_of` split over threads |
+| `parallel_reduce` | `(const T&: init, std::Combine<T, T>: combine, unsigned int: threads = 0u)` | `T` | The elements combined by `combine` from `init`, split over threads; `combine` must not care about order |
+| `parallel_sort` | `(std::Compare<T>: comp, unsigned int: threads = 0u)`<br>`(unsigned int: threads = 0u)` | `void` | `sort_unstable` split over threads |
+| `parallel_stable_sort` | `(std::Compare<T>: comp, unsigned int: threads = 0u)`<br>`(unsigned int: threads = 0u)` | `void` | `stable_sort` split over threads |
+| `parallel_count` | `(const T&: value, unsigned int: threads = 0u)` | `unsigned long int` | `count` split over threads |
+| `parallel_find` | `(const T&: value, unsigned int: threads = 0u)` | `unsigned long int` | `find` split over threads |
+| `parallel_contains` | `(const T&: value, unsigned int: threads = 0u)` | `bool` | `contains` split over threads |
+| `parallel_min_index` | `(unsigned int: threads = 0u)` | `unsigned long int` | `min_index` split over threads |
+| `parallel_max_index` | `(unsigned int: threads = 0u)` | `unsigned long int` | `max_index` split over threads |
+| `parallel_sum` | `(unsigned int: threads = 0u)` | `T` | `sum` split over threads |
+| `parallel_min` | `(unsigned int: threads = 0u)` | `T` | `min` split over threads |
+| `parallel_max` | `(unsigned int: threads = 0u)` | `T` | `max` split over threads |
+| `swap` | `(Vector&: other)` | `void` | Exchanges contents with another |
+| `operator==` | `(const Vector&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Vector&: other)` | `bool` | True when the two differ |
+
+### `std::collections::Span<T>` (class)
+
+A view of elements stored one after another, without owning them.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Span(...)` | `()`<br>`(T*: first, unsigned long int: count)`<br>`(Vector<T>&: v)` | — | An empty span, or one over elements |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | Whether it has none |
+| `data` | `()` | `T*` | A pointer to the first |
+| `begin` | `()` | `T*` | The first element |
+| `end` | `()` | `T*` | Just past the last |
+| `rbegin` | `()` | `std::iterators::Pointer<T, true>` | An iterator at the last element, going backwards |
+| `rend` | `()` | `std::iterators::Pointer<T, true>` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<std::iterators::Pointer<T, true>>` | A range that walks from the back |
+| `operator[]` | `(unsigned long int: index)` | `T&` | Element `index` |
+| `at` | `(unsigned long int: index)` | `T&` | Element `index`, checked |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `subspan` | `(unsigned long int: offset, unsigned long int: count)` | `Span` | A span over `count` elements from `start` |
+| `first` | `(unsigned long int: count)` | `Span` | A span over the first `count` |
+| `last` | `(unsigned long int: count)` | `Span` | A span over the last `count` |
+| `find` | `(const T&: value)` | `unsigned long int` | The index of `value`, or `std::npos` |
+| `contains` | `(const T&: value)` | `bool` | Whether an element equals `value` |
+| `fill` | `(const T&: value)` | `void` | Sets every element |
+| `sort` | `()` | `void` | Sorts the elements in place |
+
+### `std::collections::DynamicArray<T>` (class)
+
+Fizmo's growable array: `Vector`'s methods plus front operations, unordered removal and many extras.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `DynamicArray(...)` | `()`<br>`(unsigned long int: count)`<br>`(unsigned long int: count, const T&: value)` | — | Empty, `count` default elements, or `count` copies of `value` |
+| `of` (static) | `(T...: items)` | `DynamicArray` | An array of the given elements |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `capacity` | `()` | `unsigned long int` | How many elements fit before it has to grow |
+| `empty` | `()` | `bool` | Whether it has no elements |
+| `data` | `()` | `T*`<br>`const T*` | A pointer to the first element |
+| `begin` | `()` | `T*`<br>`const T*` | The first element, for `for` loops |
+| `end` | `()` | `T*`<br>`const T*` | Just past the last element |
+| `rbegin` | `()` | `std::iterators::Pointer<T, true>`<br>`std::iterators::Pointer<const T, true>` | An iterator at the last element, going backwards |
+| `rend` | `()` | `std::iterators::Pointer<T, true>`<br>`std::iterators::Pointer<const T, true>` | An iterator just before the first element |
+| `backwards` | `()` | `std::iterators::Range<std::iterators::Pointer<T, true>>`<br>`std::iterators::Range<std::iterators::Pointer<const T, true>>` | A range that walks from the back |
+| `check_bounds` | `(unsigned long int: index)`<br>`(std::hardware_int64: index)` | `void` | Stops the program with an error if `index` is out of range |
+| `operator[]` | `(unsigned long int: index)`<br>`(std::hardware_int64: index)` | `T&`<br>`const T&` | Element `index`, unchecked and fast. Use `at` for a checked read |
+| `hardware_size` | `()` | `std::hardware_int64` | The size as a hardware integer |
+| `at` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index`, checked |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `reserve` | `(unsigned long int: wanted)` | `void` | Makes room for `wanted` elements |
+| `push_back` | `(const T&: value)`<br>`(T&&: value)` | `void` | Adds an element at the end |
+| `emplace_back<Ts>` | `(Ts&&...: args)` | `T&` | Builds an element at the end from constructor arguments |
+| `push_front` | `(const T&: value)` | `void` | Adds an element at the front |
+| `pop_back` | `()` | `T` | Removes and gives back the last element |
+| `pop_front` | `()` | `T` | Removes and gives back the first element |
+| `insert` | `(unsigned long int: index, const T&: value)` | `void` | Puts `value` in at `index` |
+| `erase` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `remove` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`; gives how many |
+| `resize` | `(unsigned long int: count)`<br>`(unsigned long int: count, const T&: value)` | `void` | Changes the size, filling new elements with `T()` or `value` |
+| `fill` | `(const T&: value)` | `void` | Sets every element to `value` |
+| `clear` | `()` | `void` | Removes every element |
+| `shrink_to_fit` | `()` | `void` | Gives back unused capacity |
+| `reverse` | `()` | `void` | Reverses the order in place |
+| `find` | `(const T&: value)` | `unsigned long int` | The index of the first element equal to `value`, or `std::npos` |
+| `contains` | `(const T&: value)` | `bool` | Whether an element equals `value` |
+| `sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts smallest first (or by `comp`), keeping equal elements in order, picking the fastest method for the type |
+| `as_span` | `()` | `Span<T>` | A `Span` over the elements |
+| `sort_descending` | `()` | `void` | Sorts largest first |
+| `sort_by<K>` | `(std::Transform<T, K>: key)` | `void` | Sorts by `key(x)`, keeping equal keys in order |
+| `sort_by_descending<K>` | `(std::Transform<T, K>: key)` | `void` | Sorts by `key(x)`, largest first |
+| `stable_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts, keeping equal elements in order |
+| `sort_unstable` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts without keeping equal elements in order, at the same speed on every input |
+| `sort_unstable_descending` | `()` | `void` | Sorts largest first without keeping equal elements in order |
+| `unstable_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | The same as `sort_unstable` |
+| `auto_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | The fastest sort: returns at once when known sorted, and uses any order already there |
+| `auto_sort_descending` | `()` | `void` | The fastest sort, largest first |
+| `stable_sort_by<K>` | `(std::Transform<T, K>: key)` | `void` | The same as `sort_by` |
+| `heap_sort` | `()` | `void` | Sorts with heapsort |
+| `quick_sort` | `()` | `void` | Sorts with quicksort |
+| `merge_sort` | `()` | `void` | Sorts with merge sort |
+| `insertion_sort` | `()` | `void` | Sorts with insertion sort |
+| `selection_sort` | `()` | `void` | Sorts with selection sort |
+| `bubble_sort` | `()` | `void` | Sorts with bubble sort |
+| `shell_sort` | `()` | `void` | Sorts with Shell sort |
+| `counting_sort` | `(bool: descending = false)` | `void` | Sorts integers or characters by counting, largest first with `true` |
+| `radix_sort` | `()` | `void` | Sorts integers digit by digit |
+| `partial_sort` | `(unsigned long int: count)` | `void` | Puts the `count` smallest elements, in order, at the front |
+| `nth_element` | `(unsigned long int: index)` | `void` | Puts the element that belongs at `index` there, smaller before and larger after |
+| `is_sorted` | `()`<br>`(std::Compare<T>: comp)` | `bool` | Whether it's in order |
+| `is_sorted_descending` | `()` | `bool` | Whether it's in order from largest to smallest |
+| `known_sorted` | `()` | `bool` | Whether it already knows it's sorted, without looking |
+| `known_sorted_descending` | `()` | `bool` | Whether it already knows it's sorted largest first |
+| `forget_sorted` | `()` | `void` | Makes it forget its known order |
+| `sorted` | `()`<br>`(std::Compare<T>: comp)` | `DynamicArray` | A sorted copy |
+| `reversed` | `()` | `DynamicArray` | A reversed copy |
+| `binary_search` | `(const T&: value)` | `bool` | Whether a sorted container has `value` |
+| `lower_bound` | `(const T&: value)` | `unsigned long int` | The first index where `value` could go in a sorted container |
+| `upper_bound` | `(const T&: value)` | `unsigned long int` | The last index where `value` could go |
+| `binary_find` | `(const T&: value)` | `unsigned long int` | The index of `value` in a sorted container, or `std::npos` |
+| `insert_sorted` | `(const T&: value)`<br>`(const T&: value, std::Compare<T>: comp)` | `unsigned long int` | Inserts into a sorted container, keeping it sorted; gives the index |
+| `find_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the first element that passes `pred`, or `std::npos` |
+| `find_last` | `(const T&: value)` | `unsigned long int` | The index of the last element equal to `value`, or `std::npos` |
+| `find_last_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the last element that passes `pred`, or `std::npos` |
+| `find_all` | `(const T&: value)` | `Vector<unsigned long int>` | Every index holding `value` |
+| `count` | `(const T&: value)` | `unsigned long int` | How many elements equal `value` |
+| `count_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | How many pass `pred` |
+| `contains_if` | `(std::Predicate<T>: pred)` | `bool` | Whether an element passes `pred` |
+| `all_of` | `(std::Predicate<T>: pred)` | `bool` | Whether every element passes `pred` |
+| `any_of` | `(std::Predicate<T>: pred)` | `bool` | Whether some element passes `pred` |
+| `none_of` | `(std::Predicate<T>: pred)` | `bool` | Whether no element passes `pred` |
+| `min_index` | `()` | `unsigned long int` | The index of the smallest element, or `std::npos` |
+| `max_index` | `()` | `unsigned long int` | The index of the largest element, or `std::npos` |
+| `min` | `()` | `T` | The smallest element |
+| `max` | `()` | `T` | The largest element |
+| `sum` | `()` | `T` | The elements added up |
+| `accumulate<U>` | `(U: init, std::Combine<U, T>: op)` | `U` | `init` combined with every element by `op` |
+| `for_each` | `(std::Action<T>: func)` | `void` | Calls `func` on every element, which it may change |
+| `for_each_indexed` | `(function(unsigned long int, T&) -> void: func)` | `void` | Calls `func(index, element)` on every element |
+| `transform` | `(std::Transform<T, T>: func)` | `void` | Replaces each element with `func(x)` |
+| `map<U>` | `(std::Transform<T, U>: func)` | `Vector<U>` | A `Vector` of `func(x)` for each element |
+| `filter` | `(std::Predicate<T>: pred)` | `DynamicArray` | A copy with only the elements that pass `pred` |
+| `remove_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | Removes the elements that pass `pred`; gives how many |
+| `retain_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | Keeps only the elements that pass `pred`; gives how many were removed |
+| `remove_at` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `remove_unordered` | `(unsigned long int: index)` | `T` | Removes element `index` by moving the last element into its place, and gives it back |
+| `swap_remove` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `erase_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `take_at_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `remove_at_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `remove_first_unordered` | `(const T&: value)` | `bool` | Removes the first element equal to `value` by filling from the end; gives whether there was one |
+| `remove_all_unordered` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`, filling from the end; gives how many |
+| `remove_if_unordered` | `(std::Predicate<T>: drop)` | `unsigned long int` | Removes the elements that pass `drop`, filling from the end; gives how many |
+| `retain_if_unordered` | `(std::Predicate<T>: keep)` | `unsigned long int` | Keeps the elements that pass `keep`, filling from the end; gives how many were removed |
+| `remove_range_unordered` | `(unsigned long int: start, unsigned long int: stop)` | `void` | Removes a range by filling the hole from the end |
+| `take_front_unordered` | `()` | `T` | Removes the first element by moving the last into its place, and gives it back |
+| `pop_front_unordered` | `()` | `T` | The same as `take_front_unordered` |
+| `remove_first` | `(const T&: value)` | `bool` | Removes the first element equal to `value`; gives whether there was one |
+| `unique` | `()` | `unsigned long int` | Removes repeats that are next to each other; gives how many |
+| `deduplicate` | `()` | `unsigned long int` | Removes every repeat, keeping the first of each value; gives how many |
+| `distinct` | `()` | `DynamicArray` | A copy with every repeat removed |
+| `replace` | `(const T&: old_value, const T&: new_value)` | `unsigned long int` | Replaces every `old_value` with `new_value`; gives how many |
+| `replace_if` | `(std::Predicate<T>: pred, const T&: new_value)` | `unsigned long int` | Replaces every element that passes `pred`; gives how many |
+| `rotate_left` | `(unsigned long int: steps = 1)` | `void` | Rotates towards the front by `steps` |
+| `rotate_right` | `(unsigned long int: steps = 1)` | `void` | Rotates towards the back by `steps` |
+| `shuffle` | `()` | `void` | Puts the elements in a random order |
+| `swap_items` | `(unsigned long int: a, unsigned long int: b)` | `void` | Swaps two elements |
+| `partition` | `(std::Predicate<T>: pred)` | `unsigned long int` | Moves the elements that pass `pred` to the front; gives how many |
+| `stable_partition` | `(std::Predicate<T>: pred)` | `unsigned long int` | The same, keeping each group's order |
+| `append` | `(const T&: value)` | `void` | Adds an element at the end |
+| `prepend` | `(const T&: value)` | `void` | Adds an element at the front |
+| `insert_n` | `(unsigned long int: index, unsigned long int: count, const T&: value)` | `void` | Inserts `count` copies of `value` at `index` |
+| `insert_all` | `(unsigned long int: index, const DynamicArray&: items)` | `void` | Inserts every element of another container at `index` |
+| `append_n` | `(unsigned long int: count, const T&: value)` | `void` | Adds `count` copies of `value` at the end |
+| `insert_unordered` | `(unsigned long int: index, const T&: value)` | `void` | Puts `value` at `index` and moves the old element there to the end |
+| `take` | `(unsigned long int: count)` | `DynamicArray` | A copy of the first `count` elements |
+| `skip` | `(unsigned long int: count)` | `DynamicArray` | A copy without the first `count` elements |
+| `slice` | `(unsigned long int: start, unsigned long int: stop)` | `DynamicArray` | A copy of the elements from `start` up to `stop` |
+| `sliced` | `(long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop)` | `DynamicArray` | What a `[start:stop:step]` slice calls; a `step` of 0 throws a `collection_error` |
+| `starts_with` | `(const DynamicArray&: prefix)` | `bool` | Whether it begins with another container's elements |
+| `ends_with` | `(const DynamicArray&: suffix)` | `bool` | Whether it ends with another container's elements |
+| `where` | `(const T&: value)`<br>`(std::Predicate<T>: pred)` | `WhereQuery<DynamicArray, T>` | A `WhereQuery` over the elements equal to `value` or passing `pred` |
+| `where_indices` | `(const Vector<unsigned long int>&: indices)` | `WhereQuery<DynamicArray, T>` | A `WhereQuery` over the elements at `indices` |
+| `all` | `()` | `WhereQuery<DynamicArray, T>` | A `WhereQuery` over every element |
+| `remaining_capacity` | `()` | `unsigned long int` | `capacity() - size()` |
+| `memory_usage` | `()` | `unsigned long int` | Bytes used, capacity included |
+| `max_size` | `()` | `unsigned long int` | The most elements it could ever hold |
+| `needs_reallocation` | `()`<br>`(unsigned long int: count)` | `bool` | Whether adding one (or `count`) more would make it grow |
+| `is_valid_index` | `(unsigned long int: index)` | `bool` | Whether `index` is in range |
+| `middle_index` | `()` | `unsigned long int` | `size() / 2` |
+| `try_reserve` | `(unsigned long int: wanted)` | `bool` | Reserves room, giving `false` instead of an error when memory runs out |
+| `ensure_capacity` | `(unsigned long int: wanted)` | `void` | Makes sure there's room for `wanted` elements |
+| `shrink` | `()` | `void` | Gives back unused capacity |
+| `deallocate` | `()` | `void` | Frees the storage, leaving it empty |
+| `release` | `()` | `owned[] T*` | Hands the elements over as a plain array the caller must `delete[]`, leaving it empty |
+| `assign` | `(unsigned long int: count, const T&: value)` | `void` | Replaces the contents with `count` copies of `value` |
+| `with_capacity` (static) | `(unsigned long int: wanted)` | `DynamicArray` | An empty array with room for `wanted` elements |
+| `resize_uninit` | `(unsigned long int: count)` | `void` | Resizes without filling new elements (hardware types only) |
+| `get` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index`, checked |
+| `checked` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index`, checked |
+| `get_or` | `(unsigned long int: index, const T&: fallback)` | `T` | Element `index`, or `fallback` when out of range |
+| `middle` | `()` | `T&`<br>`const T&` | The element at `size() / 2` |
+| `cbegin` | `()` | `const T*` | A read-only pointer to the first element |
+| `cend` | `()` | `const T*` | A read-only pointer just past the last element |
+| `crbegin` | `()` | `std::iterators::Pointer<const T, true>` | A read-only iterator at the last element, going backwards |
+| `crend` | `()` | `std::iterators::Pointer<const T, true>` | A read-only iterator before the first element |
+| `span` | `()`<br>`(unsigned long int: start, unsigned long int: stop)` | `Span<T>` | A `Span` over the elements, or over `start` to `stop` |
+| `to_array` | `()` | `DynamicArray` | A copy |
+| `copy` | `()` | `DynamicArray` | A copy |
+| `copy_from` | `(const DynamicArray&: other)` | `void` | Replaces the contents with a copy of another's |
+| `move_from` | `(DynamicArray&: other)` | `void` | Takes another's contents, leaving it empty |
+| `emplace<Ts>` | `(unsigned long int: index, Ts&&...: args)` | `T&` | Builds an element at `index` from constructor arguments |
+| `emplace_front<Ts>` | `(Ts&&...: args)` | `T&` | Builds an element at the front |
+| `pop_back_count` | `(unsigned long int: count)` | `DynamicArray` | Removes the last `count` elements and gives them back |
+| `pop_front_count` | `(unsigned long int: count)` | `DynamicArray` | Removes the first `count` elements and gives them back |
+| `remove_back` | `()`<br>`(unsigned long int: count)` | `void` | Removes the last element, or the last `count` |
+| `remove_front` | `()`<br>`(unsigned long int: count)` | `void` | Removes the first element, or the first `count` |
+| `pop` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `pop_at` | `(unsigned long int: index)` | `T` | The same as `pop` |
+| `pop_unordered` | `(unsigned long int: index)`<br>`(unsigned long int: start, unsigned long int: stop)` | `T`<br>`DynamicArray` | Removes element `index` (or a range) by filling from the end, and gives it back |
+| `pop_at_unordered` | `(unsigned long int: index)` | `T` | The same as `pop_unordered` |
+| `pop_if` | `(std::Predicate<T>: pred)` | `DynamicArray` | Removes every element that passes `pred` and gives them back, keeping order |
+| `pop_if_unordered` | `(std::Predicate<T>: pred)` | `DynamicArray` | The same, filling from the end |
+| `pop_by_value` | `(const T&: value)` | `DynamicArray` | Removes every element equal to `value` and gives them back |
+| `pop_by_value_unordered` | `(const T&: value)` | `DynamicArray` | The same, filling from the end |
+| `remove_by_value` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`; gives how many |
+| `remove_by_value_unordered` | `(const T&: value)` | `unsigned long int` | The same, filling from the end |
+| `take_range` | `(DynamicArray&: source, unsigned long int: start, unsigned long int: stop)` | `void` | Moves elements `start` to `stop` out of `source` onto the end of this one |
+| `replace_at` | `(const Vector<unsigned long int>&: indices, const T&: value)` | `void` | Sets the elements at `indices` to `value` |
+| `replace_by_value` | `(const T&: old_value, const T&: new_value)` | `unsigned long int` | Replaces every `old_value` with `new_value`; gives how many |
+| `copy_within` | `(unsigned long int: source, unsigned long int: count, unsigned long int: target)` | `void` | Copies `count` elements from `source` to `target` inside the array |
+| `move_within` | `(unsigned long int: source, unsigned long int: count, unsigned long int: target)` | `void` | Moves `count` elements from `source` to `target` inside the array |
+| `swap_ranges` | `(unsigned long int: first, unsigned long int: second, unsigned long int: count)` | `void` | Swaps two runs of `count` elements |
+| `reset` | `()` | `void` | Sets every element to `T()` |
+| `deep_reset` | `()` | `void` | Sets every element to `T()` |
+| `generate` | `(function() -> T: make)`<br>`(unsigned long int: start, unsigned long int: stop, function() -> T: make)` | `void` | Sets every element (or a range) to `make()` |
+| `iota` | `(const T&: start, const T&: step)`<br>`(const T&: start)` | `void` | Sets the elements to `start`, `start + step`, and so on |
+| `transform_in_place` | `(std::Transform<T, T>: func)`<br>`(unsigned long int: start, unsigned long int: stop, std::Transform<T, T>: func)` | `void` | Replaces each element (or a range) with `func(x)` |
+| `partition_in_place` | `(std::Predicate<T>: pred)` | `unsigned long int` | The same as `partition` |
+| `stable_partition_in_place` | `(std::Predicate<T>: pred)` | `unsigned long int` | The same as `stable_partition` |
+| `unsecure_shuffle` | `()` | `void` | The same as `shuffle` |
+| `count_value` | `(const T&: value)`<br>`(const T&: value, unsigned long int: start, unsigned long int: stop)` | `unsigned long int` | How many elements equal `value`, in all or a range |
+| `index_of` | `(const T&: value)` | `unsigned long int` | The index of the first element equal to `value`, or `std::npos` |
+| `find_indices` | `(const T&: value)` | `Vector<unsigned long int>` | Every index holding `value` |
+| `find_indices_if` | `(std::Predicate<T>: pred)` | `Vector<unsigned long int>` | Every index whose element passes `pred` |
+| `find_subsequence` | `(const DynamicArray&: needle)` | `unsigned long int` | Where another array first appears as a run, or `std::npos` |
+| `find_last_subsequence` | `(const DynamicArray&: needle)` | `unsigned long int` | Where another array last appears as a run, or `std::npos` |
+| `contains_subsequence` | `(const DynamicArray&: needle)` | `bool` | Whether another array appears as a run |
+| `count_subsequence` | `(const DynamicArray&: needle)` | `unsigned long int` | How many times another array appears as a run |
+| `min_max` | `()` | `Pair<T, T>` | The smallest and largest elements |
+| `min_max_index` | `()` | `Pair<unsigned long int, unsigned long int>` | The indexes of the smallest and largest elements |
+| `min_element_index` | `()` | `unsigned long int` | The index of the smallest element |
+| `max_element_index` | `()` | `unsigned long int` | The index of the largest element |
+| `equal_range` | `(const T&: value)` | `Pair<unsigned long int, unsigned long int>` | In a sorted array, the run of indexes holding `value` |
+| `exponential_search` | `(const T&: value)` | `unsigned long int` | Finds `value` in a sorted array by doubling steps |
+| `fibonacci_search` | `(const T&: value)` | `unsigned long int` | Finds `value` in a sorted array with Fibonacci steps |
+| `mean` | `()` | `double` | The average |
+| `product` | `()` | `T` | The elements multiplied |
+| `frequency` | `()` | `Vector<Pair<T, unsigned long int>>` | Each distinct element with how often it appears, in order of first appearance |
+| `hash` | `()` | `unsigned long int` | A hash of the elements |
+| `equals` | `(const DynamicArray&: other)`<br>`(const DynamicArray&: other, std::Compare<T>: same)` | `bool` | Whether two arrays hold equal elements (by `same` if given) |
+| `compare` | `(const DynamicArray&: other)` | `int` | Negative, zero or positive as this sorts before, with or after `other` |
+| `accumulate_if<U>` | `(U: init, std::Predicate<T>: pred, std::Combine<U, T>: op)` | `U` | `init` combined by `op` with the elements that pass `pred` |
+| `reduce` | `(std::Combine<T, T>: op)`<br>`(U: init, std::Combine<U, T>: op)` | `T`<br>`U` | The elements combined by `op`, from the left |
+| `fold_right<U>` | `(U: init, function(const T&, const U&) -> U: op)`<br>`(function(const T&, const T&) -> T: op)` | `U`<br>`T` | The elements combined by `op`, from the right |
+| `scan<U>` | `(U: init, std::Combine<U, T>: op)`<br>`(std::Combine<T, T>: op)` | `Vector<U>`<br>`DynamicArray` | Every running result of combining the elements by `op` |
+| `prefix_sum` | `()` | `DynamicArray` | The running totals |
+| `map_indexed<U>` | `(function(unsigned long int, const T&) -> U: func)` | `Vector<U>` | A `Vector` of `func(index, x)` |
+| `filter_indexed` | `(function(unsigned long int, const T&) -> bool: pred)` | `DynamicArray` | A copy with only the elements where `pred(index, x)` is true |
+| `flat_map<U>` | `(function(const T&) -> Vector<U>: func)` | `Vector<U>` | Every `func(x)` joined into one `Vector` |
+| `zip_with<U>` | `(const DynamicArray&: other, function(const T&, const T&) -> U: func)` | `Vector<U>` | A `Vector` of `func(a, b)` for pairs from both arrays |
+| `take_while` | `(std::Predicate<T>: pred)` | `DynamicArray` | A copy of the elements before the first one that fails `pred` |
+| `drop_while` | `(std::Predicate<T>: pred)` | `DynamicArray` | A copy from the first element that fails `pred` on |
+| `group_by<K>` | `(std::Transform<T, K>: key)` | `Vector<DynamicArray>` | The elements grouped by `key(x)` |
+| `chunks` | `(unsigned long int: chunk_size)` | `Vector<Span<T>>` | Spans of `chunk_size` elements (the last may be shorter) |
+| `windows` | `(unsigned long int: window_size)` | `Vector<Span<T>>` | Every run of `window_size` elements, as spans |
+| `split` | `(const T&: delimiter, bool: keep_empty = true)` | `Vector<DynamicArray>` | The pieces between each `delimiter` |
+| `split_if` | `(std::Predicate<T>: is_delimiter, bool: keep_empty = true)` | `Vector<DynamicArray>` | The pieces between the elements that pass `is_delimiter` |
+| `concat` | `(const DynamicArray&: other)` | `DynamicArray` | A copy with another array's elements added |
+| `union_with` | `(const DynamicArray&: other)` | `DynamicArray` | The elements in either array, without repeats |
+| `intersect` | `(const DynamicArray&: other)` | `DynamicArray` | The elements in both arrays |
+| `difference` | `(const DynamicArray&: other)` | `DynamicArray` | The elements not in `other` |
+| `stable_sorted` | `()`<br>`(std::Compare<T>: comp)` | `DynamicArray` | A sorted copy, keeping equal elements in order |
+| `counting_sort_desc` | `()` | `void` | Counting sort, largest first |
+| `radix_sort_lsd` | `()` | `void` | Radix sort from the least significant digit |
+| `radix_sort_msd` | `()` | `void` | Radix sort from the most significant digit |
+| `radix_sort_lsd_desc` | `()` | `void` | LSD radix sort, largest first |
+| `radix_sort_msd_desc` | `()` | `void` | MSD radix sort, largest first |
+| `parallel_for_each` | `(std::Action<T>: func, unsigned int: threads = 0u)` | `void` | `for_each` split over `threads` threads (0 means one per core) |
+| `parallel_for_each_indexed` | `(function(unsigned long int, T&) -> void: func, unsigned int: threads = 0u)` | `void` | `for_each_indexed` split over threads |
+| `parallel_transform` | `(std::Transform<T, T>: func, unsigned int: threads = 0u)` | `void` | `transform` split over threads |
+| `parallel_count_if` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `unsigned long int` | `count_if` split over threads |
+| `parallel_find_if` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `unsigned long int` | `find_if` split over threads |
+| `parallel_any_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `any_of` split over threads |
+| `parallel_all_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `all_of` split over threads |
+| `parallel_none_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `none_of` split over threads |
+| `parallel_reduce` | `(const T&: init, std::Combine<T, T>: combine, unsigned int: threads = 0u)` | `T` | The elements combined by `combine` from `init`, split over threads; `combine` must not care about order |
+| `parallel_sort` | `(std::Compare<T>: comp, unsigned int: threads = 0u)`<br>`(unsigned int: threads = 0u)` | `void` | `sort_unstable` split over threads |
+| `parallel_stable_sort` | `(std::Compare<T>: comp, unsigned int: threads = 0u)`<br>`(unsigned int: threads = 0u)` | `void` | `stable_sort` split over threads |
+| `parallel_count` | `(const T&: value, unsigned int: threads = 0u)` | `unsigned long int` | `count` split over threads |
+| `parallel_find` | `(const T&: value, unsigned int: threads = 0u)` | `unsigned long int` | `find` split over threads |
+| `parallel_contains` | `(const T&: value, unsigned int: threads = 0u)` | `bool` | `contains` split over threads |
+| `parallel_min_index` | `(unsigned int: threads = 0u)` | `unsigned long int` | `min_index` split over threads |
+| `parallel_max_index` | `(unsigned int: threads = 0u)` | `unsigned long int` | `max_index` split over threads |
+| `parallel_sum` | `(unsigned int: threads = 0u)` | `T` | `sum` split over threads |
+| `parallel_min` | `(unsigned int: threads = 0u)` | `T` | `min` split over threads |
+| `parallel_max` | `(unsigned int: threads = 0u)` | `T` | `max` split over threads |
+| `swap` | `(DynamicArray&: other)` | `void` | Exchanges contents with another |
+| `operator==` | `(const DynamicArray&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const DynamicArray&: other)` | `bool` | True when the two differ |
+
+### `std::collections::SmallVector<T, N>` (class)
+
+A growable array that keeps its first few elements inside the object.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `SmallVector(...)` | `()`<br>`(T...: items)` | — | Empty, `count` default elements, or `count` copies of `value` |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `capacity` | `()` | `unsigned long int` | How many elements fit before it has to grow |
+| `empty` | `()` | `bool` | Whether it has no elements |
+| `is_inline` | `()` | `bool` | Whether the elements still fit inside the object |
+| `data` | `()` | `T*`<br>`const T*` | A pointer to the first element |
+| `begin` | `()` | `T*`<br>`const T*` | The first element, for `for` loops |
+| `end` | `()` | `T*`<br>`const T*` | Just past the last element |
+| `rbegin` | `()` | `std::iterators::Pointer<T, true>`<br>`std::iterators::Pointer<const T, true>` | An iterator at the last element, going backwards |
+| `rend` | `()` | `std::iterators::Pointer<T, true>`<br>`std::iterators::Pointer<const T, true>` | An iterator just before the first element |
+| `backwards` | `()` | `std::iterators::Range<std::iterators::Pointer<T, true>>`<br>`std::iterators::Range<std::iterators::Pointer<const T, true>>` | A range that walks from the back |
+| `check_bounds` | `(unsigned long int: index)`<br>`(std::hardware_int64: index)` | `void` | Stops the program with an error if `index` is out of range |
+| `operator[]` | `(unsigned long int: index)`<br>`(std::hardware_int64: index)` | `T&`<br>`const T&` | Element `index`, unchecked and fast. Use `at` for a checked read |
+| `hardware_size` | `()` | `std::hardware_int64` | The size as a hardware integer |
+| `at` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index`, checked |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `reserve` | `(unsigned long int: wanted)` | `void` | Makes room for `wanted` elements |
+| `push_back` | `(const T&: value)`<br>`(T&&: value)` | `void` | Adds an element at the end |
+| `emplace_back<Ts>` | `(Ts&&...: args)` | `T&` | Builds an element at the end from constructor arguments |
+| `push_front` | `(const T&: value)` | `void` | Adds an element at the front |
+| `pop_front` | `()` | `T` | Removes and gives back the first element |
+| `fill` | `(const T&: value)` | `void` | Sets every element to `value` |
+| `pop_back` | `()` | `T` | Removes and gives back the last element |
+| `insert` | `(unsigned long int: index, const T&: value)` | `void` | Puts `value` in at `index` |
+| `erase` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `remove` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`; gives how many |
+| `resize` | `(unsigned long int: count)`<br>`(unsigned long int: count, const T&: value)` | `void` | Changes the size, filling new elements with `T()` or `value` |
+| `clear` | `()` | `void` | Removes every element |
+| `shrink_to_fit` | `()` | `void` | Gives back unused capacity |
+| `reverse` | `()` | `void` | Reverses the order in place |
+| `find` | `(const T&: value)` | `unsigned long int` | The index of the first element equal to `value`, or `std::npos` |
+| `contains` | `(const T&: value)` | `bool` | Whether an element equals `value` |
+| `sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts smallest first (or by `comp`), keeping equal elements in order, picking the fastest method for the type |
+| `sort_descending` | `()` | `void` | Sorts largest first |
+| `sort_by<K>` | `(std::Transform<T, K>: key)` | `void` | Sorts by `key(x)`, keeping equal keys in order |
+| `sort_by_descending<K>` | `(std::Transform<T, K>: key)` | `void` | Sorts by `key(x)`, largest first |
+| `stable_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts, keeping equal elements in order |
+| `sort_unstable` | `()`<br>`(std::Compare<T>: comp)` | `void` | Sorts without keeping equal elements in order, at the same speed on every input |
+| `sort_unstable_descending` | `()` | `void` | Sorts largest first without keeping equal elements in order |
+| `unstable_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | The same as `sort_unstable` |
+| `auto_sort` | `()`<br>`(std::Compare<T>: comp)` | `void` | The fastest sort: returns at once when known sorted, and uses any order already there |
+| `auto_sort_descending` | `()` | `void` | The fastest sort, largest first |
+| `stable_sort_by<K>` | `(std::Transform<T, K>: key)` | `void` | The same as `sort_by` |
+| `heap_sort` | `()` | `void` | Sorts with heapsort |
+| `quick_sort` | `()` | `void` | Sorts with quicksort |
+| `merge_sort` | `()` | `void` | Sorts with merge sort |
+| `insertion_sort` | `()` | `void` | Sorts with insertion sort |
+| `selection_sort` | `()` | `void` | Sorts with selection sort |
+| `bubble_sort` | `()` | `void` | Sorts with bubble sort |
+| `shell_sort` | `()` | `void` | Sorts with Shell sort |
+| `counting_sort` | `(bool: descending = false)` | `void` | Sorts integers or characters by counting, largest first with `true` |
+| `radix_sort` | `()` | `void` | Sorts integers digit by digit |
+| `partial_sort` | `(unsigned long int: count)` | `void` | Puts the `count` smallest elements, in order, at the front |
+| `nth_element` | `(unsigned long int: index)` | `void` | Puts the element that belongs at `index` there, smaller before and larger after |
+| `is_sorted` | `()`<br>`(std::Compare<T>: comp)` | `bool` | Whether it's in order |
+| `is_sorted_descending` | `()` | `bool` | Whether it's in order from largest to smallest |
+| `known_sorted` | `()` | `bool` | Whether it already knows it's sorted, without looking |
+| `known_sorted_descending` | `()` | `bool` | Whether it already knows it's sorted largest first |
+| `forget_sorted` | `()` | `void` | Makes it forget its known order |
+| `sorted` | `()`<br>`(std::Compare<T>: comp)` | `SmallVector` | A sorted copy |
+| `reversed` | `()` | `SmallVector` | A reversed copy |
+| `binary_search` | `(const T&: value)` | `bool` | Whether a sorted container has `value` |
+| `lower_bound` | `(const T&: value)` | `unsigned long int` | The first index where `value` could go in a sorted container |
+| `upper_bound` | `(const T&: value)` | `unsigned long int` | The last index where `value` could go |
+| `binary_find` | `(const T&: value)` | `unsigned long int` | The index of `value` in a sorted container, or `std::npos` |
+| `insert_sorted` | `(const T&: value)`<br>`(const T&: value, std::Compare<T>: comp)` | `unsigned long int` | Inserts into a sorted container, keeping it sorted; gives the index |
+| `find_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the first element that passes `pred`, or `std::npos` |
+| `find_last` | `(const T&: value)` | `unsigned long int` | The index of the last element equal to `value`, or `std::npos` |
+| `find_last_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the last element that passes `pred`, or `std::npos` |
+| `find_all` | `(const T&: value)` | `Vector<unsigned long int>` | Every index holding `value` |
+| `count` | `(const T&: value)` | `unsigned long int` | How many elements equal `value` |
+| `count_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | How many pass `pred` |
+| `contains_if` | `(std::Predicate<T>: pred)` | `bool` | Whether an element passes `pred` |
+| `all_of` | `(std::Predicate<T>: pred)` | `bool` | Whether every element passes `pred` |
+| `any_of` | `(std::Predicate<T>: pred)` | `bool` | Whether some element passes `pred` |
+| `none_of` | `(std::Predicate<T>: pred)` | `bool` | Whether no element passes `pred` |
+| `min_index` | `()` | `unsigned long int` | The index of the smallest element, or `std::npos` |
+| `max_index` | `()` | `unsigned long int` | The index of the largest element, or `std::npos` |
+| `min` | `()` | `T` | The smallest element |
+| `max` | `()` | `T` | The largest element |
+| `sum` | `()` | `T` | The elements added up |
+| `accumulate<U>` | `(U: init, std::Combine<U, T>: op)` | `U` | `init` combined with every element by `op` |
+| `for_each` | `(std::Action<T>: func)` | `void` | Calls `func` on every element, which it may change |
+| `for_each_indexed` | `(function(unsigned long int, T&) -> void: func)` | `void` | Calls `func(index, element)` on every element |
+| `transform` | `(std::Transform<T, T>: func)` | `void` | Replaces each element with `func(x)` |
+| `map<U>` | `(std::Transform<T, U>: func)` | `Vector<U>` | A `Vector` of `func(x)` for each element |
+| `filter` | `(std::Predicate<T>: pred)` | `SmallVector` | A copy with only the elements that pass `pred` |
+| `remove_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | Removes the elements that pass `pred`; gives how many |
+| `retain_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | Keeps only the elements that pass `pred`; gives how many were removed |
+| `remove_at` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `remove_unordered` | `(unsigned long int: index)` | `T` | Removes element `index` by moving the last element into its place, and gives it back |
+| `swap_remove` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `erase_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `take_at_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `remove_at_unordered` | `(unsigned long int: index)` | `T` | The same as `remove_unordered` |
+| `remove_first_unordered` | `(const T&: value)` | `bool` | Removes the first element equal to `value` by filling from the end; gives whether there was one |
+| `remove_all_unordered` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`, filling from the end; gives how many |
+| `remove_if_unordered` | `(std::Predicate<T>: drop)` | `unsigned long int` | Removes the elements that pass `drop`, filling from the end; gives how many |
+| `retain_if_unordered` | `(std::Predicate<T>: keep)` | `unsigned long int` | Keeps the elements that pass `keep`, filling from the end; gives how many were removed |
+| `remove_range_unordered` | `(unsigned long int: start, unsigned long int: stop)` | `void` | Removes a range by filling the hole from the end |
+| `remove_first` | `(const T&: value)` | `bool` | Removes the first element equal to `value`; gives whether there was one |
+| `unique` | `()` | `unsigned long int` | Removes repeats that are next to each other; gives how many |
+| `deduplicate` | `()` | `unsigned long int` | Removes every repeat, keeping the first of each value; gives how many |
+| `distinct` | `()` | `SmallVector` | A copy with every repeat removed |
+| `replace` | `(const T&: old_value, const T&: new_value)` | `unsigned long int` | Replaces every `old_value` with `new_value`; gives how many |
+| `replace_if` | `(std::Predicate<T>: pred, const T&: new_value)` | `unsigned long int` | Replaces every element that passes `pred`; gives how many |
+| `rotate_left` | `(unsigned long int: steps = 1)` | `void` | Rotates towards the front by `steps` |
+| `rotate_right` | `(unsigned long int: steps = 1)` | `void` | Rotates towards the back by `steps` |
+| `shuffle` | `()` | `void` | Puts the elements in a random order |
+| `swap_items` | `(unsigned long int: a, unsigned long int: b)` | `void` | Swaps two elements |
+| `partition` | `(std::Predicate<T>: pred)` | `unsigned long int` | Moves the elements that pass `pred` to the front; gives how many |
+| `stable_partition` | `(std::Predicate<T>: pred)` | `unsigned long int` | The same, keeping each group's order |
+| `append` | `(const T&: value)` | `void` | Adds an element at the end |
+| `prepend` | `(const T&: value)` | `void` | Adds an element at the front |
+| `insert_n` | `(unsigned long int: index, unsigned long int: count, const T&: value)` | `void` | Inserts `count` copies of `value` at `index` |
+| `insert_all` | `(unsigned long int: index, const SmallVector&: items)` | `void` | Inserts every element of another container at `index` |
+| `append_n` | `(unsigned long int: count, const T&: value)` | `void` | Adds `count` copies of `value` at the end |
+| `insert_unordered` | `(unsigned long int: index, const T&: value)` | `void` | Puts `value` at `index` and moves the old element there to the end |
+| `take` | `(unsigned long int: count)` | `SmallVector` | A copy of the first `count` elements |
+| `skip` | `(unsigned long int: count)` | `SmallVector` | A copy without the first `count` elements |
+| `slice` | `(unsigned long int: start, unsigned long int: stop)` | `SmallVector` | A copy of the elements from `start` up to `stop` |
+| `sliced` | `(long int: start, long int: stop, long int: step, bool: has_start, bool: has_stop)` | `SmallVector` | What a `[start:stop:step]` slice calls; a `step` of 0 throws a `collection_error` |
+| `starts_with` | `(const SmallVector&: prefix)` | `bool` | Whether it begins with another container's elements |
+| `ends_with` | `(const SmallVector&: suffix)` | `bool` | Whether it ends with another container's elements |
+| `where` | `(const T&: value)`<br>`(std::Predicate<T>: pred)` | `WhereQuery<SmallVector, T>` | A `WhereQuery` over the elements equal to `value` or passing `pred` |
+| `where_indices` | `(const Vector<unsigned long int>&: indices)` | `WhereQuery<SmallVector, T>` | A `WhereQuery` over the elements at `indices` |
+| `all` | `()` | `WhereQuery<SmallVector, T>` | A `WhereQuery` over every element |
+| `remaining_capacity` | `()` | `unsigned long int` | `capacity() - size()` |
+| `memory_usage` | `()` | `unsigned long int` | Bytes used, capacity included |
+| `max_size` | `()` | `unsigned long int` | The most elements it could ever hold |
+| `needs_reallocation` | `()`<br>`(unsigned long int: count)` | `bool` | Whether adding one (or `count`) more would make it grow |
+| `is_valid_index` | `(unsigned long int: index)` | `bool` | Whether `index` is in range |
+| `middle_index` | `()` | `unsigned long int` | `size() / 2` |
+| `try_reserve` | `(unsigned long int: wanted)` | `bool` | Reserves room, giving `false` instead of an error when memory runs out |
+| `ensure_capacity` | `(unsigned long int: wanted)` | `void` | Makes sure there's room for `wanted` elements |
+| `shrink` | `()` | `void` | Gives back unused capacity |
+| `deallocate` | `()` | `void` | Frees the storage, leaving it empty |
+| `release` | `()` | `owned[] T*` | Hands the elements over as a plain array the caller must `delete[]`, leaving it empty |
+| `assign` | `(unsigned long int: count, const T&: value)` | `void` | Replaces the contents with `count` copies of `value` |
+| `with_capacity` (static) | `(unsigned long int: wanted)` | `SmallVector` | An empty array with room for `wanted` elements |
+| `resize_uninit` | `(unsigned long int: count)` | `void` | Resizes without filling new elements (hardware types only) |
+| `get` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index`, checked |
+| `checked` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index`, checked |
+| `get_or` | `(unsigned long int: index, const T&: fallback)` | `T` | Element `index`, or `fallback` when out of range |
+| `middle` | `()` | `T&`<br>`const T&` | The element at `size() / 2` |
+| `cbegin` | `()` | `const T*` | A read-only pointer to the first element |
+| `cend` | `()` | `const T*` | A read-only pointer just past the last element |
+| `crbegin` | `()` | `std::iterators::Pointer<const T, true>` | A read-only iterator at the last element, going backwards |
+| `crend` | `()` | `std::iterators::Pointer<const T, true>` | A read-only iterator before the first element |
+| `span` | `()`<br>`(unsigned long int: start, unsigned long int: stop)` | `Span<T>` | A `Span` over the elements, or over `start` to `stop` |
+| `to_array` | `()` | `SmallVector` | A copy |
+| `copy` | `()` | `SmallVector` | A copy |
+| `copy_from` | `(const SmallVector&: other)` | `void` | Replaces the contents with a copy of another's |
+| `move_from` | `(SmallVector&: other)` | `void` | Takes another's contents, leaving it empty |
+| `emplace<Ts>` | `(unsigned long int: index, Ts&&...: args)` | `T&` | Builds an element at `index` from constructor arguments |
+| `emplace_front<Ts>` | `(Ts&&...: args)` | `T&` | Builds an element at the front |
+| `pop_back_count` | `(unsigned long int: count)` | `SmallVector` | Removes the last `count` elements and gives them back |
+| `pop_front_count` | `(unsigned long int: count)` | `SmallVector` | Removes the first `count` elements and gives them back |
+| `remove_back` | `()`<br>`(unsigned long int: count)` | `void` | Removes the last element, or the last `count` |
+| `remove_front` | `()`<br>`(unsigned long int: count)` | `void` | Removes the first element, or the first `count` |
+| `pop` | `(unsigned long int: index)` | `T` | Removes and gives back element `index` |
+| `pop_at` | `(unsigned long int: index)` | `T` | The same as `pop` |
+| `pop_unordered` | `(unsigned long int: index)`<br>`(unsigned long int: start, unsigned long int: stop)` | `T`<br>`SmallVector` | Removes element `index` (or a range) by filling from the end, and gives it back |
+| `pop_at_unordered` | `(unsigned long int: index)` | `T` | The same as `pop_unordered` |
+| `pop_if` | `(std::Predicate<T>: pred)` | `SmallVector` | Removes every element that passes `pred` and gives them back, keeping order |
+| `pop_if_unordered` | `(std::Predicate<T>: pred)` | `SmallVector` | The same, filling from the end |
+| `pop_by_value` | `(const T&: value)` | `SmallVector` | Removes every element equal to `value` and gives them back |
+| `pop_by_value_unordered` | `(const T&: value)` | `SmallVector` | The same, filling from the end |
+| `remove_by_value` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`; gives how many |
+| `remove_by_value_unordered` | `(const T&: value)` | `unsigned long int` | The same, filling from the end |
+| `take_range` | `(SmallVector&: source, unsigned long int: start, unsigned long int: stop)` | `void` | Moves elements `start` to `stop` out of `source` onto the end of this one |
+| `replace_at` | `(const Vector<unsigned long int>&: indices, const T&: value)` | `void` | Sets the elements at `indices` to `value` |
+| `replace_by_value` | `(const T&: old_value, const T&: new_value)` | `unsigned long int` | Replaces every `old_value` with `new_value`; gives how many |
+| `copy_within` | `(unsigned long int: source, unsigned long int: count, unsigned long int: target)` | `void` | Copies `count` elements from `source` to `target` inside the array |
+| `move_within` | `(unsigned long int: source, unsigned long int: count, unsigned long int: target)` | `void` | Moves `count` elements from `source` to `target` inside the array |
+| `swap_ranges` | `(unsigned long int: first, unsigned long int: second, unsigned long int: count)` | `void` | Swaps two runs of `count` elements |
+| `reset` | `()` | `void` | Sets every element to `T()` |
+| `deep_reset` | `()` | `void` | Sets every element to `T()` |
+| `generate` | `(function() -> T: make)`<br>`(unsigned long int: start, unsigned long int: stop, function() -> T: make)` | `void` | Sets every element (or a range) to `make()` |
+| `iota` | `(const T&: start, const T&: step)`<br>`(const T&: start)` | `void` | Sets the elements to `start`, `start + step`, and so on |
+| `transform_in_place` | `(std::Transform<T, T>: func)`<br>`(unsigned long int: start, unsigned long int: stop, std::Transform<T, T>: func)` | `void` | Replaces each element (or a range) with `func(x)` |
+| `partition_in_place` | `(std::Predicate<T>: pred)` | `unsigned long int` | The same as `partition` |
+| `stable_partition_in_place` | `(std::Predicate<T>: pred)` | `unsigned long int` | The same as `stable_partition` |
+| `unsecure_shuffle` | `()` | `void` | The same as `shuffle` |
+| `count_value` | `(const T&: value)`<br>`(const T&: value, unsigned long int: start, unsigned long int: stop)` | `unsigned long int` | How many elements equal `value`, in all or a range |
+| `index_of` | `(const T&: value)` | `unsigned long int` | The index of the first element equal to `value`, or `std::npos` |
+| `find_indices` | `(const T&: value)` | `Vector<unsigned long int>` | Every index holding `value` |
+| `find_indices_if` | `(std::Predicate<T>: pred)` | `Vector<unsigned long int>` | Every index whose element passes `pred` |
+| `find_subsequence` | `(const SmallVector&: needle)` | `unsigned long int` | Where another array first appears as a run, or `std::npos` |
+| `find_last_subsequence` | `(const SmallVector&: needle)` | `unsigned long int` | Where another array last appears as a run, or `std::npos` |
+| `contains_subsequence` | `(const SmallVector&: needle)` | `bool` | Whether another array appears as a run |
+| `count_subsequence` | `(const SmallVector&: needle)` | `unsigned long int` | How many times another array appears as a run |
+| `min_max` | `()` | `Pair<T, T>` | The smallest and largest elements |
+| `min_max_index` | `()` | `Pair<unsigned long int, unsigned long int>` | The indexes of the smallest and largest elements |
+| `min_element_index` | `()` | `unsigned long int` | The index of the smallest element |
+| `max_element_index` | `()` | `unsigned long int` | The index of the largest element |
+| `equal_range` | `(const T&: value)` | `Pair<unsigned long int, unsigned long int>` | In a sorted array, the run of indexes holding `value` |
+| `exponential_search` | `(const T&: value)` | `unsigned long int` | Finds `value` in a sorted array by doubling steps |
+| `fibonacci_search` | `(const T&: value)` | `unsigned long int` | Finds `value` in a sorted array with Fibonacci steps |
+| `mean` | `()` | `double` | The average |
+| `product` | `()` | `T` | The elements multiplied |
+| `frequency` | `()` | `Vector<Pair<T, unsigned long int>>` | Each distinct element with how often it appears, in order of first appearance |
+| `hash` | `()` | `unsigned long int` | A hash of the elements |
+| `equals` | `(const SmallVector&: other)`<br>`(const SmallVector&: other, std::Compare<T>: same)` | `bool` | Whether two arrays hold equal elements (by `same` if given) |
+| `compare` | `(const SmallVector&: other)` | `int` | Negative, zero or positive as this sorts before, with or after `other` |
+| `accumulate_if<U>` | `(U: init, std::Predicate<T>: pred, std::Combine<U, T>: op)` | `U` | `init` combined by `op` with the elements that pass `pred` |
+| `reduce` | `(std::Combine<T, T>: op)`<br>`(U: init, std::Combine<U, T>: op)` | `T`<br>`U` | The elements combined by `op`, from the left |
+| `fold_right<U>` | `(U: init, function(const T&, const U&) -> U: op)`<br>`(function(const T&, const T&) -> T: op)` | `U`<br>`T` | The elements combined by `op`, from the right |
+| `scan<U>` | `(U: init, std::Combine<U, T>: op)`<br>`(std::Combine<T, T>: op)` | `Vector<U>`<br>`SmallVector` | Every running result of combining the elements by `op` |
+| `prefix_sum` | `()` | `SmallVector` | The running totals |
+| `map_indexed<U>` | `(function(unsigned long int, const T&) -> U: func)` | `Vector<U>` | A `Vector` of `func(index, x)` |
+| `filter_indexed` | `(function(unsigned long int, const T&) -> bool: pred)` | `SmallVector` | A copy with only the elements where `pred(index, x)` is true |
+| `flat_map<U>` | `(function(const T&) -> Vector<U>: func)` | `Vector<U>` | Every `func(x)` joined into one `Vector` |
+| `zip_with<U>` | `(const SmallVector&: other, function(const T&, const T&) -> U: func)` | `Vector<U>` | A `Vector` of `func(a, b)` for pairs from both arrays |
+| `take_while` | `(std::Predicate<T>: pred)` | `SmallVector` | A copy of the elements before the first one that fails `pred` |
+| `drop_while` | `(std::Predicate<T>: pred)` | `SmallVector` | A copy from the first element that fails `pred` on |
+| `group_by<K>` | `(std::Transform<T, K>: key)` | `Vector<SmallVector>` | The elements grouped by `key(x)` |
+| `chunks` | `(unsigned long int: chunk_size)` | `Vector<Span<T>>` | Spans of `chunk_size` elements (the last may be shorter) |
+| `windows` | `(unsigned long int: window_size)` | `Vector<Span<T>>` | Every run of `window_size` elements, as spans |
+| `split` | `(const T&: delimiter, bool: keep_empty = true)` | `Vector<SmallVector>` | The pieces between each `delimiter` |
+| `split_if` | `(std::Predicate<T>: is_delimiter, bool: keep_empty = true)` | `Vector<SmallVector>` | The pieces between the elements that pass `is_delimiter` |
+| `concat` | `(const SmallVector&: other)` | `SmallVector` | A copy with another array's elements added |
+| `union_with` | `(const SmallVector&: other)` | `SmallVector` | The elements in either array, without repeats |
+| `intersect` | `(const SmallVector&: other)` | `SmallVector` | The elements in both arrays |
+| `difference` | `(const SmallVector&: other)` | `SmallVector` | The elements not in `other` |
+| `stable_sorted` | `()`<br>`(std::Compare<T>: comp)` | `SmallVector` | A sorted copy, keeping equal elements in order |
+| `counting_sort_desc` | `()` | `void` | Counting sort, largest first |
+| `radix_sort_lsd` | `()` | `void` | Radix sort from the least significant digit |
+| `radix_sort_msd` | `()` | `void` | Radix sort from the most significant digit |
+| `radix_sort_lsd_desc` | `()` | `void` | LSD radix sort, largest first |
+| `radix_sort_msd_desc` | `()` | `void` | MSD radix sort, largest first |
+| `parallel_for_each` | `(std::Action<T>: func, unsigned int: threads = 0u)` | `void` | `for_each` split over `threads` threads (0 means one per core) |
+| `parallel_for_each_indexed` | `(function(unsigned long int, T&) -> void: func, unsigned int: threads = 0u)` | `void` | `for_each_indexed` split over threads |
+| `parallel_transform` | `(std::Transform<T, T>: func, unsigned int: threads = 0u)` | `void` | `transform` split over threads |
+| `parallel_count_if` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `unsigned long int` | `count_if` split over threads |
+| `parallel_find_if` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `unsigned long int` | `find_if` split over threads |
+| `parallel_any_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `any_of` split over threads |
+| `parallel_all_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `all_of` split over threads |
+| `parallel_none_of` | `(std::Predicate<T>: pred, unsigned int: threads = 0u)` | `bool` | `none_of` split over threads |
+| `parallel_reduce` | `(const T&: init, std::Combine<T, T>: combine, unsigned int: threads = 0u)` | `T` | The elements combined by `combine` from `init`, split over threads; `combine` must not care about order |
+| `parallel_sort` | `(std::Compare<T>: comp, unsigned int: threads = 0u)`<br>`(unsigned int: threads = 0u)` | `void` | `sort_unstable` split over threads |
+| `parallel_stable_sort` | `(std::Compare<T>: comp, unsigned int: threads = 0u)`<br>`(unsigned int: threads = 0u)` | `void` | `stable_sort` split over threads |
+| `parallel_count` | `(const T&: value, unsigned int: threads = 0u)` | `unsigned long int` | `count` split over threads |
+| `parallel_find` | `(const T&: value, unsigned int: threads = 0u)` | `unsigned long int` | `find` split over threads |
+| `parallel_contains` | `(const T&: value, unsigned int: threads = 0u)` | `bool` | `contains` split over threads |
+| `parallel_min_index` | `(unsigned int: threads = 0u)` | `unsigned long int` | `min_index` split over threads |
+| `parallel_max_index` | `(unsigned int: threads = 0u)` | `unsigned long int` | `max_index` split over threads |
+| `parallel_sum` | `(unsigned int: threads = 0u)` | `T` | `sum` split over threads |
+| `parallel_min` | `(unsigned int: threads = 0u)` | `T` | `min` split over threads |
+| `parallel_max` | `(unsigned int: threads = 0u)` | `T` | `max` split over threads |
+| `swap` | `(SmallVector&: other)` | `void` | Exchanges contents with another |
+| `operator==` | `(const SmallVector&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const SmallVector&: other)` | `bool` | True when the two differ |
+
+### `std::collections::LinkedList<T>` (class)
+
+A doubly linked list.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | | `std::iterators::Linked<Node, T>` | Its iterator type |
+| `ReverseIterator` (type) | | `std::iterators::Linked<Node, T, true>` | Its reverse iterator type |
+| `LinkedList(...)` | `()`<br>`(T...: items)`<br>`(const LinkedList&: other)`<br>`(LinkedList&&: other)` | — | Empty, or from the given elements |
+| `operator=` | `(const LinkedList&: other)`<br>`(LinkedList&&: other)` | `LinkedList&` | Replaces the contents with a copy of another's |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | Whether it has none |
+| `begin` | `()` | `Iterator` | The first element, for `for` loops |
+| `end` | `()` | `Iterator` | Just past the last |
+| `rbegin` | `()` | `ReverseIterator` | An iterator at the last element, going backwards |
+| `rend` | `()` | `ReverseIterator` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<ReverseIterator>` | A range that walks from the back |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `push_back` | `(const T&: value)` | `void` | Adds at the end |
+| `push_front` | `(const T&: value)` | `void` | Adds at the front |
+| `pop_back` | `()` | `T` | Removes and gives back the last element |
+| `pop_front` | `()` | `T` | Removes and gives back the first element |
+| `operator[]` | `(unsigned long int: index)` | `T&` | Element `index` |
+| `at` | `(unsigned long int: index)` | `T&` | Element `index`, checked |
+| `insert` | `(unsigned long int: index, const T&: value)` | `void` | Puts `value` in at `index` |
+| `erase` | `(unsigned long int: index)` | `T` | Removes element `index` |
+| `remove` | `(const T&: value)` | `unsigned long int` | Removes every element equal to `value`; gives how many |
+| `clear` | `()` | `void` | Removes every element |
+| `find` | `(const T&: value)` | `unsigned long int` | The index of `value`, or `std::npos` |
+| `contains` | `(const T&: value)` | `bool` | Whether an element equals `value` |
+| `reverse` | `()` | `void` | Reverses the order |
+| `to_vector` | `()` | `Vector<T>` | A copy as a `Vector` |
+| `count` | `(const T&: value)` | `unsigned long int` | How many equal `value` |
+| `count_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | How many pass `pred` |
+| `find_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the first element that passes `pred`, or `std::npos` |
+| `contains_if` | `(std::Predicate<T>: pred)` | `bool` | Whether an element passes `pred` |
+| `all_of` | `(std::Predicate<T>: pred)` | `bool` | Whether every element passes `pred` |
+| `any_of` | `(std::Predicate<T>: pred)` | `bool` | Whether some element passes `pred` |
+| `none_of` | `(std::Predicate<T>: pred)` | `bool` | Whether no element passes `pred` |
+| `for_each` | `(std::Action<T>: func)` | `void` | Calls `func` on every element |
+| `transform` | `(std::Transform<T, T>: func)` | `void` | Replaces each element with `func(x)` |
+| `sort` | `(std::Compare<T>: comp)`<br>`()` | `void` | Sorts in place |
+| `stable_sort` | `(std::Compare<T>: comp)`<br>`()` | `void` | Sorts, keeping equal elements in order |
+| `is_sorted` | `()` | `bool` | Whether it's in order |
+| `min` | `()` | `T` | The smallest element |
+| `max` | `()` | `T` | The largest element |
+| `where` | `(const T&: value)`<br>`(std::Predicate<T>: pred)` | `WhereQuery<LinkedList, T>` | A `WhereQuery` over the matching elements |
+
+### `std::collections::Deque<T>` (class)
+
+A double-ended queue: fast at both ends.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | | `std::iterators::Indexed<Deque, T>` | Its iterator type |
+| `ReverseIterator` (type) | | `std::iterators::Indexed<Deque, T, true>` | Its reverse iterator type |
+| `Deque(...)` | `()`<br>`(T...: items)`<br>`(const Deque&: other)`<br>`(Deque&&: other)` | — | Empty, or from the given elements |
+| `operator=` | `(const Deque&: other)`<br>`(Deque&&: other)` | `Deque&` | Replaces the contents with a copy of another's |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | Whether it has none |
+| `begin` | `()` | `Iterator` | The first element, for `for` loops |
+| `end` | `()` | `Iterator` | Just past the last |
+| `rbegin` | `()` | `ReverseIterator` | An iterator at the last element, going backwards |
+| `rend` | `()` | `ReverseIterator` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<ReverseIterator>` | A range that walks from the back |
+| `operator[]` | `(unsigned long int: index)` | `T&`<br>`const T&` | Element `index` |
+| `at` | `(unsigned long int: index)` | `T&` | Element `index`, checked |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `push_back` | `(const T&: value)` | `void` | Adds at the end |
+| `push_front` | `(const T&: value)` | `void` | Adds at the front |
+| `pop_back` | `()` | `T` | Removes and gives back the last element |
+| `pop_front` | `()` | `T` | Removes and gives back the first element |
+| `clear` | `()` | `void` | Removes every element |
+| `find` | `(const T&: value)` | `unsigned long int` | The index of `value`, or `std::npos` |
+| `contains` | `(const T&: value)` | `bool` | Whether an element equals `value` |
+| `to_vector` | `()` | `Vector<T>` | A copy as a `Vector` |
+| `count` | `(const T&: value)` | `unsigned long int` | How many equal `value` |
+| `count_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | How many pass `pred` |
+| `find_if` | `(std::Predicate<T>: pred)` | `unsigned long int` | The index of the first element that passes `pred`, or `std::npos` |
+| `contains_if` | `(std::Predicate<T>: pred)` | `bool` | Whether an element passes `pred` |
+| `all_of` | `(std::Predicate<T>: pred)` | `bool` | Whether every element passes `pred` |
+| `any_of` | `(std::Predicate<T>: pred)` | `bool` | Whether some element passes `pred` |
+| `none_of` | `(std::Predicate<T>: pred)` | `bool` | Whether no element passes `pred` |
+| `for_each` | `(std::Action<T>: func)` | `void` | Calls `func` on every element |
+| `transform` | `(std::Transform<T, T>: func)` | `void` | Replaces each element with `func(x)` |
+| `sort` | `(std::Compare<T>: comp)`<br>`()` | `void` | Sorts in place |
+| `stable_sort` | `(std::Compare<T>: comp)`<br>`()` | `void` | Sorts, keeping equal elements in order |
+| `is_sorted` | `()` | `bool` | Whether it's in order |
+| `min` | `()` | `T` | The smallest element |
+| `max` | `()` | `T` | The largest element |
+| `where` | `(const T&: value)`<br>`(std::Predicate<T>: pred)` | `WhereQuery<Deque, T>` | A `WhereQuery` over the matching elements |
+
+### `std::collections::Stack<T>` (class)
+
+Last in, first out.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Stack(...)` | `()` | — | An empty stack |
+| `push` | `(const T&: value)` | `void` | Adds on top |
+| `pop` | `()` | `T` | Removes and gives back the top |
+| `top` | `()` | `T&` | The top element |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `clear` | `()` | `void` | Removes every element |
+
+### `std::collections::Queue<T>` (class)
+
+First in, first out.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Queue(...)` | `()` | — | An empty queue |
+| `push` | `(const T&: value)` | `void` | Adds at the back |
+| `pop` | `()` | `T` | Removes and gives back the front |
+| `front` | `()` | `T&` | The front element |
+| `back` | `()` | `T&` | The back element |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `clear` | `()` | `void` | Removes every element |
+
+### `std::collections::PriorityQueue<T, Largest>` (class)
+
+Always gives the largest element first, or the smallest with `Largest = false`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `PriorityQueue(...)` | `()`<br>`(T...: items)` | — | An empty queue, ordered by `<` or by `comp` |
+| `push` | `(const T&: value)` | `void` | Adds an element |
+| `top` | `()` | `const T&` | The element that comes out next |
+| `pop` | `()` | `T` | Removes and gives back the element that comes out next |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `clear` | `()` | `void` | Removes every element |
+
+### `std::collections::UnorderedMap<K, V>` (class)
+
+Keys to values, found by hash.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | | `std::iterators::Sparse<Pair<K, V>>` | Its iterator type |
+| `ReverseIterator` (type) | | `std::iterators::Sparse<Pair<K, V>, true>` | Its reverse iterator type |
+| `UnorderedMap(...)` | `()`<br>`(const UnorderedMap&: other)`<br>`(UnorderedMap&&: other)` | — | An empty map |
+| `operator=` | `(const UnorderedMap&: other)`<br>`(UnorderedMap&&: other)` | `UnorderedMap&` | Replaces the contents with a copy of another's |
+| `size` | `()` | `unsigned long int` | How many entries |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `Iterator` | The first entry, for `for` loops |
+| `end` | `()` | `Iterator` | Past the last entry |
+| `rbegin` | `()` | `ReverseIterator` | An iterator at the last entry, going backwards |
+| `rend` | `()` | `ReverseIterator` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<ReverseIterator>` | A range that walks from the back |
+| `insert` | `(const K&: key, const V&: value)` | `bool` | Adds a key and value if the key is missing; gives whether it did |
+| `set` | `(const K&: key, const V&: value)` | `void` | Sets a key's value, adding it if needed |
+| `operator[]` | `(const K&: key)` | `V&` | The value for `key`, adding a default one if it's missing |
+| `at` | `(const K&: key)` | `V&` | The value for `key`; throws a `collection_error` when missing |
+| `find` | `(const K&: key)` | `V*` | A pointer to the value, or `nullptr` |
+| `get` | `(const K&: key, const V&: fallback)` | `V` | The value for `key`, or `fallback` |
+| `contains` | `(const K&: key)` | `bool` | Whether `key` is there |
+| `remove` | `(const K&: key)` | `bool` | Removes a key; gives whether it was there |
+| `clear` | `()` | `void` | Removes every entry |
+| `reserve` | `(unsigned long int: count)` | `void` | Makes room for that many entries |
+| `keys` | `()` | `Vector<K>` | Every key |
+| `values` | `()` | `Vector<V>` | Every value |
+
+### `std::collections::UnorderedSet<T>` (class)
+
+A set found by hash.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | |  | Its iterator type |
+| `ReverseIterator` (type) | |  | Its reverse iterator type |
+| `UnorderedSet(...)` | `()`<br>`(T...: items)` | — | An empty set, or from the given values |
+| `size` | `()` | `unsigned long int` | How many values |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `Iterator` | The first value, for `for` loops |
+| `end` | `()` | `Iterator` | Past the last value |
+| `rbegin` | `()` | `ReverseIterator` | An iterator at the last value, going backwards |
+| `rend` | `()` | `ReverseIterator` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<ReverseIterator>` | A range that walks from the back |
+| `insert` | `(const T&: value)` | `bool` | Adds a value; gives whether it was new |
+| `contains` | `(const T&: value)` | `bool` | Whether a value is there |
+| `remove` | `(const T&: value)` | `bool` | Removes a value; gives whether it was there |
+| `clear` | `()` | `void` | Removes every value |
+| `to_vector` | `()` | `Vector<T>` | The values as a `Vector` |
+
+### `std::collections::Map<K, V>` (class)
+
+Keys to values, kept sorted by key.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | |  | Its iterator type |
+| `ReverseIterator` (type) | |  | Its reverse iterator type |
+| `Map(...)` | `()` | — | An empty map |
+| `size` | `()` | `unsigned long int` | How many entries |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `Iterator` | The first entry, for `for` loops |
+| `end` | `()` | `Iterator` | Past the last entry |
+| `rbegin` | `()` | `ReverseIterator` | An iterator at the last entry, going backwards |
+| `rend` | `()` | `ReverseIterator` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<ReverseIterator>` | A range that walks from the back |
+| `insert` | `(const K&: key, const V&: value)` | `bool` | Adds a key and value if the key is missing; gives whether it did |
+| `set` | `(const K&: key, const V&: value)` | `void` | Sets a key's value, adding it if needed |
+| `operator[]` | `(const K&: key)` | `V&` | The value for `key`, adding a default one if it's missing |
+| `at` | `(const K&: key)` | `V&` | The value for `key`; throws a `collection_error` when missing |
+| `find` | `(const K&: key)` | `V*` | A pointer to the value, or `nullptr` |
+| `get` | `(const K&: key, const V&: fallback)` | `V` | The value for `key`, or `fallback` |
+| `contains` | `(const K&: key)` | `bool` | Whether `key` is there |
+| `remove` | `(const K&: key)` | `bool` | Removes a key; gives whether it was there |
+| `clear` | `()` | `void` | Removes every entry |
+| `keys` | `()` | `Vector<K>` | Every key |
+| `values` | `()` | `Vector<V>` | Every value |
+| `first` | `()` | `Pair<K, V>&` | The entry with the smallest key |
+| `last` | `()` | `Pair<K, V>&` | The entry with the largest key |
+| `entry_at` | `(unsigned long int: index)` | `Pair<K, V>&` | The entry at a position in key order |
+| `lower_bound` | `(const K&: key)` | `Iterator` | The first entry whose key isn't less than `key` |
+| `upper_bound` | `(const K&: key)` | `Iterator` | The first entry whose key is greater than `key` |
+
+### `std::collections::Set<T>` (class)
+
+A sorted set.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | | `std::iterators::Tree<detail::TreeNode<T>, const T>` | Its iterator type |
+| `ReverseIterator` (type) | | `std::iterators::Tree<detail::TreeNode<T>, const T, true>` | Its reverse iterator type |
+| `Set(...)` | `()`<br>`(T...: items)` | — | An empty set, or from the given values |
+| `size` | `()` | `unsigned long int` | How many values |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `Iterator` | The first value, for `for` loops |
+| `end` | `()` | `Iterator` | Past the last value |
+| `rbegin` | `()` | `ReverseIterator` | An iterator at the last value, going backwards |
+| `rend` | `()` | `ReverseIterator` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<ReverseIterator>` | A range that walks from the back |
+| `insert` | `(const T&: value)` | `bool` | Adds a value; gives whether it was new |
+| `contains` | `(const T&: value)` | `bool` | Whether a value is there |
+| `remove` | `(const T&: value)` | `bool` | Removes a value; gives whether it was there |
+| `clear` | `()` | `void` | Removes every value |
+| `operator[]` | `(unsigned long int: index)` | `const T&` | The value at a position in sorted order |
+| `index_of` | `(const T&: value)` | `unsigned long int` | A value's position in sorted order, or `std::npos` |
+| `first` | `()` | `const T&` | The smallest value |
+| `last` | `()` | `const T&` | The largest value |
+| `lower_bound` | `(const T&: value)` | `Iterator` | The first value not less than `value` |
+| `upper_bound` | `(const T&: value)` | `Iterator` | The first value greater than `value` |
+| `to_vector` | `()` | `Vector<T>` | The values as a `Vector` |
+
+### `std::collections::TrieMap<V>` (class)
+
+String keys to values, stored by prefix for prefix search and suggestions.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `TrieMap(...)` | `()`<br>`(bool: ignore_case)` | — | An empty trie |
+| `ignoring_case` (static) | `()` | `TrieMap` | An empty trie that ignores case |
+| `ignores_case` | `()` | `bool` | Whether it ignores case |
+| `size` | `()` | `unsigned long int` | How many keys |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `clear` | `()` | `void` | Removes every key |
+| `insert` | `(const string&: key, const V&: value)` | `bool` | Adds a key and value if the key is missing; gives whether it did |
+| `set` | `(const string&: key, const V&: value)` | `bool` | Sets a key's value, adding it if needed |
+| `find` | `(const string&: key)` | `V*`<br>`const V*` | A pointer to the value, or `nullptr` |
+| `contains` | `(const string&: key)` | `bool` | Whether a key is there |
+| `remove` | `(const string&: key)` | `bool` | Removes a key; gives whether it was there |
+| `has_prefix` | `(const string&: prefix)` | `bool` | Whether any key starts with `prefix` |
+| `count_prefix` | `(const string&: prefix)` | `unsigned long int` | How many keys start with `prefix` |
+| `keys_with_prefix` | `(const string&: prefix, unsigned long int: limit)`<br>`(const string&: prefix)` | `Vector<string>` | The keys starting with `prefix` |
+| `values_with_prefix` | `(const string&: prefix, unsigned long int: limit)`<br>`(const string&: prefix)` | `Vector<V>` | The values of keys starting with `prefix` |
+| `keys` | `()` | `Vector<string>` | Every key |
+| `complete` | `(const string&: prefix)` | `string` | `prefix` plus as much as every key starting with it shares, like a shell's Tab |
+| `longest_prefix_of` | `(const string&: subject)` | `unsigned long int` | The length of the longest key `text` starts with, or `-1` if none does |
+| `nearest` | `(const string&: word, unsigned long int: max_distance, unsigned long int: limit)`<br>`(const string&: word, unsigned long int: max_distance)` | `Vector<string>` | Keys within `max_distance` edits of `word`, closest first; at most `limit`, 10 by default |
+| `nearest_distances` | `(const string&: word, unsigned long int: max_distance, unsigned long int: limit)` | `Vector<unsigned long int>` | How many edits away each of `nearest`'s keys is |
+| `operator[]` | `(const string&: key)` | `V&` | The value for `key`, adding a default one if missing |
+| `at` | `(const string&: key)` | `V&` | The value for `key`; throws when missing |
+| `get` | `(const string&: key, const V&: fallback)` | `V` | The value for `key`, or `fallback` |
+| `entries_with_prefix` | `(const string&: prefix)` | `Vector<Pair<string, V>>` | The keys and values starting with `prefix` |
+
+### `std::collections::Trie` (class)
+
+A set of strings stored by prefix.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Trie(...)` | `()`<br>`(bool: ignore_case)`<br>`(string...: words)` | — | An empty trie |
+| `ignoring_case` (static) | `()` | `Trie` | An empty trie that ignores case |
+| `ignores_case` | `()` | `bool` | Whether it ignores case |
+| `size` | `()` | `unsigned long int` | How many keys |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `clear` | `()` | `void` | Removes every key |
+| `insert` | `(const string&: word)` | `bool` | Adds a key; gives whether it was new |
+| `contains` | `(const string&: word)` | `bool` | Whether a key is there |
+| `remove` | `(const string&: word)` | `bool` | Removes a key; gives whether it was there |
+| `has_prefix` | `(const string&: prefix)` | `bool` | Whether any key starts with `prefix` |
+| `count_prefix` | `(const string&: prefix)` | `unsigned long int` | How many keys start with `prefix` |
+| `with_prefix` | `(const string&: prefix, unsigned long int: limit)`<br>`(const string&: prefix)` | `Vector<string>` | The keys starting with `prefix` |
+| `words` | `()` | `Vector<string>` | Every key |
+| `complete` | `(const string&: prefix)` | `string` | `prefix` plus as much as every key starting with it shares, like a shell's Tab |
+| `longest_prefix_of` | `(const string&: subject)` | `unsigned long int` | The length of the longest key `text` starts with, or `-1` if none does |
+| `nearest` | `(const string&: word, unsigned long int: max_distance, unsigned long int: limit)`<br>`(const string&: word, unsigned long int: max_distance)` | `Vector<string>` | Keys within `max_distance` edits of `word`, closest first; at most `limit`, 10 by default |
+| `nearest_distances` | `(const string&: word, unsigned long int: max_distance, unsigned long int: limit)` | `Vector<unsigned long int>` | How many edits away each of `nearest`'s keys is |
+
+### `std::collections::Cache<K, V>` (class)
+
+A fixed-size map that forgets the least recently used entries.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Cache(...)` | `()`<br>`(unsigned long int: capacity)` | — | A cache holding up to `capacity` entries (256 by default; 0 means no limit) |
+| `size` | `()` | `unsigned long int` | How many entries |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `capacity` | `()` | `unsigned long int` | The most entries |
+| `set_capacity` | `(unsigned long int: capacity)` | `void` | Changes the most entries, forgetting the oldest if needed |
+| `put` | `(const K&: key, const V&: value)` | `void` | Sets a key's value, forgetting the least recently used entry when full |
+| `find` | `(const K&: key)` | `V*` | A pointer to the value (marking it used), or `nullptr` |
+| `peek` | `(const K&: key)` | `const V*` | A pointer to the value without marking it used, or `nullptr` |
+| `get` | `(const K&: key, const V&: fallback)` | `V` | The value for `key`, or `fallback` |
+| `get_or_add` | `(const K&: key, std::Supplier<V>: make)` | `V&` | The value; if missing, `make()` makes it and it's added |
+| `get_or_compute` | `(const K&: key, std::Transform<K, V>: make)` | `V&` | The value; if missing, `make(key)` makes it and it's added |
+| `contains` | `(const K&: key)` | `bool` | Whether `key` is there |
+| `remove` | `(const K&: key)` | `bool` | Removes a key |
+| `clear` | `()` | `void` | Removes every entry |
+| `hits` | `()` | `unsigned long int` | How many lookups found their key |
+| `misses` | `()` | `unsigned long int` | How many lookups didn't |
+| `evictions` | `()` | `unsigned long int` | How many entries were forgotten to make room |
+| `hit_rate` | `()` | `double` | Hits as a share of lookups |
+| `reset_stats` | `()` | `void` | Sets the counts back to zero |
+| `keys` | `()` | `Vector<K>` | The keys, most recently used first |
+| `values` | `()` | `Vector<V>` | The values, most recently used first |
+
+### `std::collections::OrderedMap<K, V>` (class)
+
+Keys to values, kept in the order they were added.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | | `Pair<K, V>*` | Its iterator type |
+| `ReverseIterator` (type) | | `std::iterators::Pointer<Pair<K, V>, true>` | Its reverse iterator type |
+| `OrderedMap(...)` | `()` | — | An empty map |
+| `size` | `()` | `unsigned long int` | How many entries |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `Pair<K, V>*`<br>`const Pair<K, V>*` | The first entry, for `for` loops |
+| `end` | `()` | `Pair<K, V>*`<br>`const Pair<K, V>*` | Past the last entry |
+| `rbegin` | `()` | `std::iterators::Pointer<Pair<K, V>, true>` | An iterator at the last entry, going backwards |
+| `rend` | `()` | `std::iterators::Pointer<Pair<K, V>, true>` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<std::iterators::Pointer<Pair<K, V>, true>>` | A range that walks from the back |
+| `insert` | `(const K&: key, const V&: value)` | `bool` | Adds a key and value if the key is missing; gives whether it did |
+| `set` | `(const K&: key, const V&: value)` | `void` | Sets a key's value, adding it if needed |
+| `operator[]` | `(const K&: key)` | `V&` | The value for `key`, adding a new key at the end if it's missing |
+| `at` | `(const K&: key)` | `V&`<br>`const V&` | The value for `key`; throws a `collection_error` when missing |
+| `find` | `(const K&: key)` | `V*` | A pointer to the value, or `nullptr` |
+| `get` | `(const K&: key, const V&: fallback)` | `V` | The value for `key`, or `fallback` |
+| `contains` | `(const K&: key)` | `bool` | Whether `key` is there |
+| `index_of` | `(const K&: key)` | `unsigned long int` | A key's position, or `std::npos` |
+| `entry` | `(unsigned long int: i)` | `Pair<K, V>&`<br>`const Pair<K, V>&` | The entry at a position |
+| `remove` | `(const K&: key)` | `bool` | Removes a key; gives whether it was there |
+| `pop` | `(const K&: key)` | `V` | Removes a key and gives back its value |
+| `pop_last` | `()` | `Pair<K, V>` | Removes and gives back the last entry |
+| `pop_first` | `()` | `Pair<K, V>` | Removes and gives back the first entry |
+| `move_to_end` | `(const K&: key)` | `void` | Moves a key to the end |
+| `move_to_front` | `(const K&: key)` | `void` | Moves a key to the front |
+| `first` | `()` | `const Pair<K, V>&` | The first entry |
+| `last` | `()` | `const Pair<K, V>&` | The last entry |
+| `clear` | `()` | `void` | Removes every entry |
+| `keys` | `()` | `Vector<K>` | Every key |
+| `values` | `()` | `Vector<V>` | Every value |
+| `items` | `()` | `Vector<Pair<K, V>>` | Every entry as a pair |
+| `update` | `(const OrderedMap&: other)` | `void` | Sets every key of another map |
+| `operator==` | `(const OrderedMap&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const OrderedMap&: other)` | `bool` | True when the two differ |
+
+### `std::collections::OrderedSet<T>` (class)
+
+A set kept in the order values were added.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | | `const T*` | Its iterator type |
+| `ReverseIterator` (type) | | `std::iterators::Pointer<const T, true>` | Its reverse iterator type |
+| `OrderedSet(...)` | `()`<br>`(T...: items)` | — | An empty set, or from the given values |
+| `size` | `()` | `unsigned long int` | How many values |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `const T*` | The first value, for `for` loops |
+| `end` | `()` | `const T*` | Past the last value |
+| `rbegin` | `()` | `std::iterators::Pointer<const T, true>` | An iterator at the last value, going backwards |
+| `rend` | `()` | `std::iterators::Pointer<const T, true>` | An iterator before the first |
+| `backwards` | `()` | `std::iterators::Range<std::iterators::Pointer<const T, true>>` | A range that walks from the back |
+| `insert` | `(const T&: value)` | `bool` | Adds a value; gives whether it was new |
+| `contains` | `(const T&: value)` | `bool` | Whether a value is there |
+| `index_of` | `(const T&: value)` | `unsigned long int` | A value's position, or `std::npos` |
+| `operator[]` | `(unsigned long int: i)` | `const T&` | The value at a position |
+| `remove` | `(const T&: value)` | `bool` | Removes a value; gives whether it was there |
+| `pop_last` | `()` | `T` | Removes and gives back the last value |
+| `clear` | `()` | `void` | Removes every value |
+| `to_vector` | `()` | `Vector<T>` | The values as a `Vector` |
+| `union_with` | `(const OrderedSet&: other)` | `OrderedSet` | The values in either set |
+| `intersect_with` | `(const OrderedSet&: other)` | `OrderedSet` | The values in both sets |
+| `except` | `(const OrderedSet&: other)` | `OrderedSet` | The values not in `other` |
+| `is_subset_of` | `(const OrderedSet&: other)` | `bool` | Whether every value is in `other` |
+| `operator==` | `(const OrderedSet&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const OrderedSet&: other)` | `bool` | True when the two differ |
+
+### `std::collections::Counter<T>` (class)
+
+Counts how many times each value appears.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Counter(...)` | `()`<br>`(T...: items)` | — | An empty counter |
+| `of` (static) | `(iterable<T>: items)` | `Counter` | A counter of the given values |
+| `size` | `()` | `unsigned long int` | How many distinct values |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `const Pair<T, unsigned long int>*` | The first entry, for `for` loops |
+| `end` | `()` | `const Pair<T, unsigned long int>*` | Past the last entry |
+| `add` | `(const T&: item)`<br>`(const T&: item, unsigned long int: times)` | `unsigned long int` | Adds one (or `n`) to a value's count |
+| `add_all` | `(iterable<T>: items)` | `void` | Adds one for each value in a collection |
+| `subtract` | `(const T&: item, unsigned long int: times = 1)` | `unsigned long int` | Takes from a value's count |
+| `set` | `(const T&: item, unsigned long int: times)` | `void` | Sets a value's count |
+| `count` | `(const T&: item)` | `unsigned long int` | A value's count, 0 when missing |
+| `operator[]` | `(const T&: item)` | `unsigned long int` | A value's count |
+| `contains` | `(const T&: item)` | `bool` | Whether a value has been counted |
+| `remove` | `(const T&: item)` | `bool` | Forgets a value |
+| `clear` | `()` | `void` | Forgets everything |
+| `total` | `()` | `unsigned long int` | The sum of every count |
+| `most_common` | `()`<br>`(unsigned long int: n)` | `Vector<Pair<T, unsigned long int>>` | Every value (or the `n` most common) with its count, most common first |
+| `least_common` | `(unsigned long int: n)` | `Vector<Pair<T, unsigned long int>>` | The least common values with their counts |
+| `elements` | `()` | `Vector<T>` | Every value repeated as many times as its count |
+| `keys` | `()` | `Vector<T>` | Every value counted |
+| `drop_zeros` | `()` | `unsigned long int` | Forgets values whose count is 0 or less |
+| `merge` | `(const Counter&: other)` | `void` | Adds another counter's counts |
+| `operator==` | `(const Counter&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Counter&: other)` | `bool` | True when the two differ |
+
+### `std::collections::DefaultMap<K, V>` (class)
+
+A map that makes a default value for a missing key.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Iterator` (type) | | `UnorderedMap<K, V>::Iterator` | Its iterator type |
+| `ReverseIterator` (type) | | `UnorderedMap<K, V>::ReverseIterator` | Its reverse iterator type |
+| `DefaultMap(...)` | `()`<br>`(function() -> V: make)`<br>`(const V&: value)` | — | An empty map whose missing keys get `make()`'s value |
+| `size` | `()` | `unsigned long int` | How many entries |
+| `empty` | `()` | `bool` | Whether it's empty |
+| `begin` | `()` | `Iterator` | The first entry, for `for` loops |
+| `end` | `()` | `Iterator` | Past the last entry |
+| `operator[]` | `(const K&: key)` | `V&` | The value for `key`, making a default one if it's missing |
+| `at` | `(const K&: key)` | `V&` | The value for `key`; throws a `collection_error` when missing |
+| `get` | `(const K&: key, const V&: fallback)` | `V` | The value for `key`, or the default without adding it |
+| `find` | `(const K&: key)` | `V*` | A pointer to the value, or `nullptr` |
+| `set` | `(const K&: key, const V&: value)` | `void` | Sets a key's value, adding it if needed |
+| `contains` | `(const K&: key)` | `bool` | Whether `key` is there |
+| `remove` | `(const K&: key)` | `bool` | Removes a key; gives whether it was there |
+| `clear` | `()` | `void` | Removes every entry |
+| `keys` | `()` | `Vector<K>` | Every key |
+| `values` | `()` | `Vector<V>` | Every value |
+
+### `std::collections::Bitset<N>` (class)
+
+A fixed-size set of bits.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `word_type` (type) | | `std::hardware_uint64` | The integer type the bits are kept in |
+| `word_count` (field) | | `static constexpr unsigned long int` | How many words |
+| `Bitset(...)` | `()`<br>`(unsigned long int...: on)` | — | All bits off, or the bits given |
+| `from_mask` (static) | `(std::hardware_uint64: mask)` | `Bitset` | Bits from a raw integer |
+| `from_string` (static) | `(const string&: bits)` | `Bitset` | Bits from text of `0`s and `1`s |
+| `size` (static) | `()` | `unsigned long int` | How many bits |
+| `test` | `(unsigned long int: index)` | `bool` | Whether a bit is on |
+| `is_on` | `(unsigned long int: index)` | `bool` | Whether a bit is on |
+| `is_off` | `(unsigned long int: index)` | `bool` | Whether a bit is off |
+| `operator[]` | `(unsigned long int: index)` | `bool` | Whether a bit is on |
+| `set` | `(unsigned long int: index)`<br>`(unsigned long int: index, bool: on)` | `Bitset&` | Turns a bit on, or on or off |
+| `clear` | `(unsigned long int: index)` | `Bitset&` | Turns a bit off |
+| `toggle` | `(unsigned long int: index)` | `Bitset&` | Flips a bit |
+| `set_all` | `()` | `Bitset&` | Turns every bit on |
+| `clear_all` | `()` | `Bitset&` | Turns every bit off |
+| `toggle_all` | `()` | `Bitset&` | Flips every bit |
+| `count` | `()` | `unsigned long int` | How many bits are on |
+| `empty` | `()` | `bool` | Whether none are on |
+| `full` | `()` | `bool` | Whether all are on |
+| `has_any` | `(const Bitset&: other)` | `bool` | Whether any of the given bits is on |
+| `has_all` | `(const Bitset&: other)` | `bool` | Whether all of the given bits are on |
+| `has_none` | `(const Bitset&: other)` | `bool` | Whether none of the given bits is on |
+| `includes` | `(const Bitset&: other)` | `bool` | Whether every bit of `other` is on here |
+| `is_subset_of` | `(const Bitset&: other)` | `bool` | Whether every bit here is on in `other` |
+| `find_first` | `()` | `unsigned long int` | The first bit that's on, or `std::npos` |
+| `find_next` | `(unsigned long int: after)` | `unsigned long int` | The next bit that's on after `index`, or `std::npos` |
+| `find_from` | `(unsigned long int: start)` | `unsigned long int` | The first bit that's on at or after `index`, or `std::npos` |
+| `begin` | `()` | `Step` | The first bit that's on, for `for` loops |
+| `end` | `()` | `Step` | Past the last bit |
+| `to_mask` | `()` | `std::hardware_uint64` | The bits as a raw integer |
+| `to_string` | `()` | `string` | The bits as `0`s and `1`s |
+| `operator==` | `(const Bitset&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Bitset&: other)` | `bool` | True when the two differ |
+| `operator\|=` | `(const Bitset&: other)` | `Bitset&` | `a \|= b` is `a = a \| b` |
+| `operator&=` | `(const Bitset&: other)` | `Bitset&` | `a &= b` is `a = a & b` |
+| `operator^=` | `(const Bitset&: other)` | `Bitset&` | `a ^= b` is `a = a ^ b` |
+| `operator-=` | `(const Bitset&: other)` | `Bitset&` | `a -= b` is `a = a - b` |
+| `operator\|` | `(const Bitset&: other)` | `Bitset` | Union |
+| `operator&` | `(const Bitset&: other)` | `Bitset` | The bits in both |
+| `operator^` | `(const Bitset&: other)` | `Bitset` | The bits in exactly one |
+| `operator-` | `(const Bitset&: other)` | `Bitset` | The bits of the left without the right |
+| `operator~` | `()` | `Bitset` | Every bit flipped |
+| `operator<<=` | `(unsigned long int: shift)` | `Bitset&` | `a <<= b` is `a = a << b` |
+| `operator>>=` | `(unsigned long int: shift)` | `Bitset&` | `a >>= b` is `a = a >> b` |
+| `operator<<` | `(unsigned long int: shift)` | `Bitset` | Shifted towards the high bits |
+| `operator>>` | `(unsigned long int: shift)` | `Bitset` | Shifted towards the low bits |
+
+### `std::collections::Bitset::Step` (class)
+
+The iterator a `for` loop over a `Bitset` uses.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `owner` (field) | | `const Bitset*` | The bitset |
+| `at` (field) | | `unsigned long int` | The current bit |
+| `Step(...)` | `(const Bitset*: o, unsigned long int: a)` | — | An iterator at a bit |
+| `operator!=` | `(const Step&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Step&` | Steps to the next bit that's on |
+| `operator*` | `()` | `unsigned long int` | The current bit's index |

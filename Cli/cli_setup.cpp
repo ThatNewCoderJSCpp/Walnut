@@ -113,12 +113,15 @@ void print_usage(std::ostream& os) {
           "                     (names starting with _ are left alone)\n"
           "\n"
           "safety (all off unless asked, since each one makes the program slower or bigger):\n"
-          "  --check-bounds     stop with the .wal line when an index is outside memory made with new[]\n"
+          "  --check-bounds     stop with the .wal line when an index is outside memory made with new[], or when []\n"
+          "                     on a Vector, DynamicArray or SmallVector is past its end (at() always checks)\n"
           "  --check-null       stop with the .wal line when a null or deleted pointer is used\n"
           "  --check-overflow   stop with the .wal line when integer +, -, * or negation overflows or a cast clamps;\n"
           "                     constants that overflow or clamp become compile errors instead of warnings\n"
           "  --check-dangling   stop with the .wal line when a pointer to a local variable is used after its function returned\n"
-          "  --checks           all four checks above\n"
+          "  --check-parallel   stop with the .wal line when a collection's elements are reached through [] or data()\n"
+          "                     while a parallel operation is using it\n"
+          "  --checks           all five checks above\n"
           "  --check-loops[=n]  stop with the .wal line when one run of a loop goes round more than n times\n"
           "                     (100000000 if n is left out; WALNUT_LOOP_LIMIT overrides it when the program runs)\n"
           "  --check-recursion[=n]  stop with the .wal line when calls are nested more than n deep, before the stack\n"
@@ -409,6 +412,7 @@ bool parse_args(int argc, char** argv, Options& o, int& exit_code) {
         else if (a == "--check-null")     o.safety.push_back("-DWALNUT_CHECK_NULL");
         else if (a == "--check-overflow") { o.safety.push_back("-DWALNUT_CHECK_OVERFLOW"); o.overflow_errors = true; }
         else if (a == "--check-dangling") o.safety.push_back("-DWALNUT_CHECK_DANGLING");
+        else if (a == "--check-parallel") o.safety.push_back("-DWALNUT_CHECK_PARALLEL");
         else if (a == "--check-loops" || a.rfind("--check-loops=", 0) == 0 || a == "--check-recursion" || a.rfind("--check-recursion=", 0) == 0) {
             const bool loops = a.rfind("--check-loops", 0) == 0;
             const std::size_t eq = a.find('=');
@@ -420,14 +424,14 @@ bool parse_args(int argc, char** argv, Options& o, int& exit_code) {
             }
             o.safety.push_back(std::string(loops ? "-DWALNUT_CHECK_LOOPS=" : "-DWALNUT_CHECK_RECURSION=") + n + "ULL");
         }
-        else if (a == "--checks")      { for (const char* d : { "-DWALNUT_CHECK_BOUNDS", "-DWALNUT_CHECK_NULL", "-DWALNUT_CHECK_OVERFLOW", "-DWALNUT_CHECK_DANGLING" }) o.safety.push_back(d); o.overflow_errors = true; }
+        else if (a == "--checks")      { for (const char* d : { "-DWALNUT_CHECK_BOUNDS", "-DWALNUT_CHECK_NULL", "-DWALNUT_CHECK_OVERFLOW", "-DWALNUT_CHECK_DANGLING", "-DWALNUT_CHECK_PARALLEL" }) o.safety.push_back(d); o.overflow_errors = true; }
         else if (a == "--leak-check" || a == "--leak-check=warn") o.safety.push_back("-DWALNUT_LEAK_CHECK");
         else if (a == "--leak-check=error") { o.safety.push_back("-DWALNUT_LEAK_CHECK"); o.safety.push_back("-DWALNUT_LEAK_ERROR"); }
         else if (a.rfind("--leak-check=", 0) == 0) { std::cerr << "walnut: --leak-check takes warn or error, not '" << a.substr(13) << "'\n"; exit_code = 2; return false; }
         else if (a == "--gc")          o.safety.push_back("-DWALNUT_GC");
         else if (a == "--ownership")   o.ownership = true;
         else if (a == "--warn-unused") o.warn_unused = true;
-        else if (a == "--safe")        { for (const char* d : { "-DWALNUT_CHECK_BOUNDS", "-DWALNUT_CHECK_NULL", "-DWALNUT_CHECK_OVERFLOW", "-DWALNUT_CHECK_DANGLING", "-DWALNUT_LEAK_CHECK" }) o.safety.push_back(d); o.ownership = true; o.overflow_errors = true; }
+        else if (a == "--safe")        { for (const char* d : { "-DWALNUT_CHECK_BOUNDS", "-DWALNUT_CHECK_NULL", "-DWALNUT_CHECK_OVERFLOW", "-DWALNUT_CHECK_DANGLING", "-DWALNUT_CHECK_PARALLEL", "-DWALNUT_LEAK_CHECK" }) o.safety.push_back(d); o.ownership = true; o.overflow_errors = true; }
         else if (a == "-v" || a == "--verbose") o.verbose = true;
         else if (a == "-c")            o.out_kind = Output::Object;
         else if (a == "--static" || a == "--lib") o.out_kind = Output::Static;

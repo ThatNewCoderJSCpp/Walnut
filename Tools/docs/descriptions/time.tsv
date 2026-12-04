@@ -1,0 +1,278 @@
+## std::errors
+time_error	Thrown when a date or time doesn't exist or text can't be read as one, such as `Date(2026, 2, 30)`
+## std::errors::time_error
+message	What went wrong
+constructor	Makes the error with its message
+what	The message
+## std::time
+is_leap_year	Whether `year` has a February 29
+days_in_year	365 or 366
+days_in_month	How many days that month of that year has
+is_valid_date	Whether the year, month (1 to 12) and day make a real date
+month_number	The month as 1 to 12
+month_of	The `Month` for 1 to 12
+month_name	The English name, such as `October`
+month_short_name	The three-letter name, such as `Oct`
+weekday_number	The ISO number, Monday = 1 to Sunday = 7
+weekday_of	The `Weekday` for an ISO number, 1 to 7
+weekday_name	The English name, such as `Thursday`
+weekday_short_name	The three-letter name, such as `Thu`
+is_weekend	True for Saturday and Sunday
+next_weekday	The day after, wrapping Sunday to Monday
+previous_weekday	The day before, wrapping Monday to Sunday
+is_am	True for hours 0 to 11
+is_pm	True for hours 12 to 23
+make12	A 24-hour clock hour on the 12-hour clock, 1 to 12
+make24	A 12-hour clock hour and AM/PM on the 24-hour clock
+operator*	`k * d`, the duration `k` times over
+nanoseconds	A duration of `count` nanoseconds
+microseconds	A duration of `count` microseconds
+milliseconds	A duration of `count` milliseconds
+seconds	A duration of `count` seconds
+minutes	A duration of `count` minutes
+hours	A duration of `count` hours
+days	A duration of `count` 24-hour days
+weeks	A duration of `count` weeks
+from_seconds	A duration from a `float` number of seconds, with the fraction
+from_milliseconds	A duration from a `float` number of milliseconds, with the fraction
+from_parts	A duration of `h` hours, `m` minutes, `s` seconds and `ns` nanoseconds
+local_utc_offset	How far the computer's time zone is ahead of UTC right now
+local_zone_name	The computer's time zone abbreviation right now, such as `CST`
+sleep	Lets other programs run for `d`. Gives whether the sleep worked
+sleep_until	Sleeps until the steady clock reaches `deadline`
+wait	Waits for `d` by sleeping and then spinning, more exactly than `sleep`
+precise_wait	Waits for `d` as exactly as the computer allows, spinning for the last part
+yield_now	Gives up the rest of this thread's time slice
+measure	How long `work()` took to run
+Month	The twelve months
+Weekday	The seven days of the week, Monday first as in ISO 8601
+HoursMinutesSeconds	A duration split into hours, minutes, seconds and nanoseconds, like C++'s `hh_mm_ss`. `Duration::split()` makes one
+Duration	A signed count of nanoseconds, reaching about 292 years either way
+IsoWeek	A date as an ISO 8601 week: the week-based year, the week (1 to 53) and the weekday
+Date	A day on the proleptic Gregorian calendar, kept as days since 1970-01-01
+TimeOfDay	A time on a 24-hour clock, to the nanosecond
+DateTime	A date and a time of day with no time zone. Times from the clock are UTC
+ZonedDateTime	A UTC `DateTime` together with an offset in seconds and a zone name
+Instant	A reading of the steady clock, which never jumps. Only differences between two are meaningful
+Stopwatch	Measures elapsed time with start, stop and laps
+CountdownTimer	Counts down from a set duration
+RepeatingTimer	Ticks once every period
+FrameClock	Times a loop that runs once a frame, as in a game
+## std::time::HoursMinutesSeconds
+negative	Whether the duration was negative
+hours	Whole hours, not limited to 24
+minutes	Minutes, 0 to 59
+seconds	Seconds, 0 to 59
+nanoseconds	The rest, in nanoseconds
+to_string	Text such as `26:03:01.5`, with a leading `-` when negative
+## std::time::Duration
+nanos	The length in nanoseconds
+constructor	A zero duration, or one of `total_nanoseconds`
+zero	The zero duration
+max	The longest duration
+min	The most negative duration
+total_nanoseconds	The length in nanoseconds
+total_microseconds	Whole microseconds, cut toward zero
+total_milliseconds	Whole milliseconds, cut toward zero
+total_seconds	Whole seconds, cut toward zero
+total_minutes	Whole minutes, cut toward zero
+total_hours	Whole hours, cut toward zero
+total_days	Whole days, cut toward zero
+total_weeks	Whole weeks, cut toward zero
+as_seconds	Seconds as a `float`, with the fraction
+as_milliseconds	Milliseconds as a `float`, with the fraction
+as_microseconds	Microseconds as a `float`, with the fraction
+as_minutes	Minutes as a `float`, with the fraction
+as_hours	Hours as a `float`, with the fraction
+as_days	Days as a `float`, with the fraction
+is_zero	True for a zero length
+is_negative	True below zero
+is_positive	True above zero
+abs	The same length without the sign
+floor_to	Rounded down to a multiple of `unit`, such as `seconds(1)`
+ceil_to	Rounded up to a multiple of `unit`
+round_to	Rounded to the nearest multiple of `unit`, halves going to the even multiple
+split	The duration as a `HoursMinutesSeconds`
+operator+	The sum of two durations
+operator-	The difference of two durations, or the negated duration
+operator*	The duration `k` times over; with a `float`, rounded to the nanosecond
+operator/	Divided by `k`, or how many whole `o` fit in this duration
+operator%	What is left after taking out every whole `o`
+ratio	This duration divided by `o`, as a `float`
+to_string	Text such as `1d 2h 3m 1.5s`
+to_iso_string	ISO 8601 text such as `P1DT2H3M1.5S`
+## std::time::IsoWeek
+year	The ISO week-based year, which can differ from the calendar year near January 1
+week	The week, 1 to 53
+weekday	The day of that week
+to_string	Text such as `2020-W53-7`
+## std::time::Date
+days_since_epoch	Days since 1970-01-01, negative before it
+constructor	1970-01-01, or the given year, month (1 to 12 or a `Month`) and day. Throws a `time_error` if the date doesn't exist
+from_days	The date `days` days after 1970-01-01
+epoch	1970-01-01
+today	Today in UTC
+today_local	Today in the computer's time zone
+nth_weekday	The `n`th such weekday of the month, `n` from 1 to 5, such as the fourth Thursday of November
+last_weekday	The last such weekday of the month
+from_ordinal	Day `day_of_year` of the year, 1 to 366
+from_iso_week	The date with that ISO week-based year, week and weekday
+parse	A date read from text with a pattern; see [Formats](#formats). Throws a `time_error` when the text doesn't fit
+days	Days since 1970-01-01
+year	The year
+month	The month, 1 to 12
+month_enum	The month as a `Month`
+day	The day of the month, 1 to 31
+weekday	The day of the week
+day_of_year	The day number in its year, 1 to 366
+quarter	The quarter, 1 to 4
+iso_week	The date's ISO week
+is_leap_year	Whether the date's year is a leap year
+days_in_month	How many days the date's month has
+days_in_year	How many days the date's year has
+is_weekend	True on Saturday and Sunday
+first_of_month	The 1st of the same month
+last_of_month	The last day of the same month
+first_of_year	January 1 of the same year
+last_of_year	December 31 of the same year
+add_days	The date `count` days later, or earlier for a negative `count`
+add_weeks	The date `count` weeks later or earlier
+add_months	The date `count` months later or earlier, keeping the day when it can and otherwise using the month's last day
+add_years	The date `count` years later or earlier, with February 29 becoming February 28 in other years
+next	The next date with that weekday, never this date itself
+previous	The previous date with that weekday, never this date itself
+days_until	Days from this date to `other`, negative if `other` is earlier
+years_until	Whole years from this date to `other`, counting a year only once its anniversary has been reached
+operator+	The date moved later by the whole days in `d`
+operator-	The date moved earlier by the whole days in `d`, or the time between two dates
+operator++	Steps to the next day
+operator--	Steps to the previous day
+format	The date as text with a pattern; see [Formats](#formats)
+to_string	Text such as `2026-10-15`
+## std::time::TimeOfDay
+nanos_since_midnight	Nanoseconds since midnight
+constructor	Midnight, or the given hour (0 to 23), minute, second and nanosecond. Throws a `time_error` when a part is out of range
+from_nanoseconds	The time `nanos` after midnight, wrapping around each day
+midnight	00:00
+noon	12:00
+parse	A time read from text with a pattern; see [Formats](#formats)
+hour	The hour, 0 to 23
+minute	The minute, 0 to 59
+second	The second, 0 to 59
+millisecond	The milliseconds within the second
+microsecond	The microseconds within the second
+nanosecond	The nanoseconds within the second
+hour12	The hour on the 12-hour clock, 1 to 12
+is_am	True before noon
+is_pm	True from noon on
+since_midnight	The time since midnight
+until_midnight	The time left until the next midnight
+operator+	The time `d` later, wrapping around midnight
+operator-	The time `d` earlier, wrapping around midnight, or the time between two times of day
+format	The time as text with a pattern; see [Formats](#formats)
+to_string	Text such as `14:05:09.123`
+## std::time::DateTime
+day_count	Days since 1970-01-01
+nanos_of_day	Nanoseconds since midnight
+constructor	1970-01-01 00:00, a `Date` and a `TimeOfDay`, or the year, month, day and optionally hour, minute, second and nanosecond
+from_unix_nanoseconds	The date-time `nanos` nanoseconds after 1970-01-01 00:00 UTC
+from_unix_seconds	The date-time from Unix seconds
+from_unix_milliseconds	The date-time from Unix milliseconds
+now	The current time in UTC
+now_local	The current time in the computer's time zone
+epoch	1970-01-01 00:00
+parse	A date-time read from text with a pattern; see [Formats](#formats). With `%z` the result is converted to UTC
+from_iso_string	A date-time read from ISO 8601, with or without fractions of a second and an offset (`Z`, `+02:00`), converted to UTC
+date	The date part
+time	The time-of-day part
+year	The year
+month	The month, 1 to 12
+day	The day of the month
+weekday	The day of the week
+hour	The hour, 0 to 23
+minute	The minute
+second	The second
+millisecond	The milliseconds within the second
+nanosecond	The nanoseconds within the second
+day_of_year	The day number in its year, 1 to 366
+unix_seconds	Whole seconds since 1970-01-01 00:00 UTC
+unix_milliseconds	Milliseconds since 1970-01-01 00:00 UTC
+unix_nanoseconds	Nanoseconds since 1970-01-01 00:00 UTC
+since_epoch	The time since 1970-01-01 00:00 as a `Duration`
+add_months	The same time `count` months later or earlier, with the day clamped like `Date::add_months`
+add_years	The same time `count` years later or earlier
+start_of_day	Midnight of the same day
+to_local	Treats this as UTC and gives the computer's local time
+to_utc_from_local	Treats this as the computer's local time and gives UTC
+tai_offset	TAI − UTC at this moment, from the table of leap seconds (37 seconds since 2017)
+gps_offset	GPS − UTC at this moment (18 seconds since 2017)
+to_tai	The same moment on TAI
+to_gps	The same moment on GPS time
+has_leap_second	Whether this UTC day ended with a leap second
+operator+	The date-time `d` later
+operator-	The date-time `d` earlier, or the time between two date-times
+format	The date-time as text with a pattern, with an optional offset and zone name for `%z` and `%Z`; see [Formats](#formats)
+to_iso_string	ISO 8601 text such as `2026-10-15T14:05:09.123Z`
+to_string	Text such as `2026-10-15 14:05:09.123`
+## std::time::ZonedDateTime
+utc	The moment, in UTC
+offset_seconds	How far the zone is ahead of UTC, in seconds
+zone	The zone's name, such as `IST`
+constructor	A UTC moment with an offset and an optional zone name
+now_local	The current time in the computer's time zone
+from_local	Starts from a local time and its offset, working out the UTC moment
+local	The local date-time in this zone
+offset	The offset as a `Duration`
+with_offset	The same moment seen in another zone
+offset_string	The offset as text such as `+05:30`
+format	The local time as text with a pattern; see [Formats](#formats)
+to_iso_string	ISO 8601 text with the offset, such as `2026-10-15T19:35:09+05:30`
+to_string	The local time as text with its offset and zone name
+operator==	True when both are the same moment, whatever their zones
+operator<	True when this moment is earlier
+## std::time::Instant
+ticks	The steady clock reading, in nanoseconds
+now	The steady clock's current reading
+elapsed	The time since this reading
+since	The time from `earlier` to this reading
+operator+	The reading `d` later
+operator-	The reading `d` earlier, or the time between two readings
+## std::time::Stopwatch
+constructor	A stopped stopwatch at zero
+started	A stopwatch that is already running
+start	Starts or resumes timing
+stop	Stops timing and gives the time so far
+reset	Stops and goes back to zero, forgetting the laps
+restart	Gives the time so far, then starts again from zero
+is_running	Whether it is timing
+elapsed	The total time it has been running
+lap	The time since the last lap (or the start), which is also added to `laps()`
+laps	Every lap so far
+to_string	The elapsed time as text
+## std::time::CountdownTimer
+constructor	A timer of length zero, or of `total`
+start	Starts or resumes counting down
+pause	Stops counting down, keeping what's left
+reset	Stops and goes back to the full length, or to a new length `total`
+is_running	Whether it is counting down
+elapsed	How much of the length has passed
+remaining	How much is left, never below zero
+expired	True once nothing is left
+progress	How much has passed, from 0 to 1
+duration	The full length
+wait_until_done	Sleeps until it expires
+## std::time::RepeatingTimer
+constructor	A timer that ticks every `every`, starting now
+ready	True once for each period that has passed since the last tick it reported. Missed ticks aren't made up
+wait_for_next	Sleeps until the next tick
+ticks	How many ticks it has reported
+until_next	The time left until the next tick
+## std::time::FrameClock
+constructor	A clock starting now
+tick	Call once a frame: the time since the previous call
+delta	The time between the last two ticks
+delta_seconds	`delta()` in seconds, as a `float`
+frames	How many ticks so far
+fps	Frames per second, smoothed over recent frames
+total	The time since the clock started
+limit	Waits out the rest of the frame so the loop runs at no more than `target_fps`

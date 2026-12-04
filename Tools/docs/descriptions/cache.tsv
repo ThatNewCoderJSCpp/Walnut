@@ -1,0 +1,44 @@
+## std::cache
+Eviction	Which value a full cache drops: `least_recently_used` (the default), `cheapest_to_rebuild` (GreedyDual, weighing load time against hits) or `oldest_first`
+Lazy	One value made by a function the first time it's needed
+LazyCache	Values made by a loader the first time each key is asked for, then kept, with an optional size limit, versions and statistics
+## std::cache::Lazy
+constructor	Takes the function that makes the value. Can be moved, not copied
+get	The value, made on the first call
+operator*	The same as `get()`
+ready	Whether the value has been made
+peek	A pointer to the value, or `nullptr` if it hasn't been made
+reset	Forgets the value, so the next `get()` makes it again
+set	Replaces the value (`T` has to be copyable)
+builds	How many times the function ran
+build_seconds	How long the last run took
+## std::cache::LazyCache
+constructor	Takes the loader, `function(const K&) -> V`, with an optional capacity (`0` means no limit) and eviction policy. Can be moved, not copied
+get	The value for `key`, made by the loader if it's missing or out of date. With `version`, it's made again whenever the version differs from the one it was made with
+operator[]	The same as `get(key)`
+operator()	The same as `get(key)`
+peek	A pointer to an up-to-date value, or `nullptr`. Never loads
+contains	Whether an up-to-date value is kept for `key`
+prefetch	Makes values now, such as during a loading screen, so later `get`s are hits
+put	Keeps a value made some other way (the value type has to be copyable)
+invalidate	Marks one value out of date, so the next `get` makes it again. Gives whether it was kept
+invalidate_all	Marks every value out of date, in constant time
+remove	Forgets one value. Gives whether it was kept
+clear	Forgets every value
+pin	Loads the value if needed and keeps it from ever being evicted
+unpin	Lets a pinned value be evicted again. Gives whether it was pinned
+is_pinned	Whether the value is pinned
+size	How many values are kept
+empty	True when no values are kept
+capacity	The most values it keeps, or 0 for no limit
+set_capacity	Changes the limit, evicting right away if it went down
+policy	The eviction policy
+hits	How many `get`s found an up-to-date value
+misses	How many `get`s had to load
+loads	How many times the loader ran
+rebuilds	How many loads replaced an out-of-date value
+evictions	How many values were dropped to stay under the capacity
+hit_rate	Hits as a fraction of all `get`s, 0 to 1
+load_seconds	Total time spent in the loader
+saved_seconds	The loading time the hits saved
+reset_stats	Sets every count back to zero

@@ -156,7 +156,7 @@ safe(compile) {
         template <typename T>
         requires std::traits::has_operator<std::traits::op::less, T>
         function leq(const T&: a, const T&: b) -> bool {
-            return !(b < a);
+            return a <= b;
         } end function leq
 
         template <typename T>
@@ -168,7 +168,7 @@ safe(compile) {
         template <typename T>
         requires std::traits::has_operator<std::traits::op::less, T>
         function geq(const T&: a, const T&: b) -> bool {
-            return !(a < b);
+            return a >= b;
         } end function geq
 
         template <typename T>
@@ -180,7 +180,7 @@ safe(compile) {
         template <typename T>
         requires std::traits::has_operator<std::traits::op::equal, T>
         function not_equal(const T&: a, const T&: b) -> bool {
-            return !(a == b);
+            return a != b;
         } end function not_equal
 
         template <typename T, typename K>
@@ -1783,7 +1783,7 @@ safe(compile) {
                     using T = std::traits::discard_cv<std::traits::discard_ref<typeof(items[0])>>;
                     unsigned long int: count = countof(items) > skip ? countof(items) - skip : 0u;
                     array[count] T: rest;
-                    for (unsigned long int: i = 0; i < count; i++) {
+                    for (unsigned long int: i = 0; i < count; ++i) {
                         rest[i] = items[i + skip];
                     }
                     return rest;
@@ -1843,7 +1843,7 @@ safe(compile) {
             }
             result.runs = count;
             result.best_ns = std::npos;
-            for (unsigned long int: i = 0; i < count; i += 1) {
+            for (unsigned long int: i = 0; i < count; ++i) {
                 const unsigned long int: start = detail_benchmark::Native::now();
                 work();
                 const unsigned long int: spent = detail_benchmark::Native::now() - start;
@@ -1900,7 +1900,7 @@ safe(compile) {
                 unsigned int: n = 0;
                 while (w != static_cast<word_type>(0)) {
                     w = static_cast<word_type>(w & static_cast<word_type>(w - static_cast<word_type>(1)));
-                    n += 1;
+                    ++n;
                 }
                 return n;
             } end function bits_in
@@ -1909,7 +1909,7 @@ safe(compile) {
                 unsigned long int: i = 0;
                 while ((w & static_cast<word_type>(1)) == static_cast<word_type>(0)) {
                     w = static_cast<word_type>(w >> static_cast<word_type>(1));
-                    i += 1;
+                    ++i;
                 }
                 return i;
             } end function lowest_bit
@@ -1924,7 +1924,7 @@ safe(compile) {
                     if (current != static_cast<word_type>(0)) then {
                         return w * word_bits + lowest_bit(current);
                     }
-                    w += 1;
+                    ++w;
                     if (w >= word_count) then {
                         return word_count * word_bits;
                     }
@@ -1934,7 +1934,7 @@ safe(compile) {
             } end function first_on
 
             function combine(self&, const Flags&: other, unsigned int: how) -> Flags& {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     if (how == 0) then {
                         self.m_words[w] = static_cast<word_type>(self.m_words[w] | other.m_words[w]);
                     } else if (how == 1) then {
@@ -1977,13 +1977,13 @@ safe(compile) {
             } end class Step
 
             constructor() {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     self.m_words[w] = static_cast<word_type>(0);
                 }
             }
 
             constructor(E...: values) {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     self.m_words[w] = static_cast<word_type>(0);
                 }
                 for (E: value in values) {
@@ -1997,7 +1997,7 @@ safe(compile) {
                     out.m_words[0] = static_cast<word_type>(mask & known_word(0));
                 } else then {
                     const unsigned long long integer: low = (static_cast<unsigned long long integer>(1) << static_cast<unsigned long long integer>(word_bits)) - static_cast<unsigned long long integer>(1);
-                    for (unsigned long int: w = 0; w < word_count; w++) {
+                    for (unsigned long int: w = 0; w < word_count; ++w) {
                         const unsigned long long integer: part = (mask >> static_cast<unsigned long long integer>(w * word_bits)) & low;
                         out.m_words[w] = static_cast<word_type>(static_cast<word_type>(part) & known_word(w));
                     }
@@ -2020,7 +2020,7 @@ safe(compile) {
                     return self.m_words[0];
                 } else then {
                     unsigned long long integer: out = 0;
-                    for (unsigned long int: w = 0; w < word_count; w++) {
+                    for (unsigned long int: w = 0; w < word_count; ++w) {
                         out = out | (static_cast<unsigned long long integer>(self.m_words[w]) << static_cast<unsigned long long integer>(w * word_bits));
                     }
                     return out;
@@ -2053,21 +2053,21 @@ safe(compile) {
             } end function toggle
 
             function set_all(self&) -> Flags& {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     self.m_words[w] = known_word(w);
                 }
                 return self;
             } end function set_all
 
             function clear_all(self&) -> Flags& {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     self.m_words[w] = static_cast<word_type>(0);
                 }
                 return self;
             } end function clear_all
 
             function toggle_all(self&) -> Flags& {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     self.m_words[w] = static_cast<word_type>(self.m_words[w] ^ known_word(w));
                 }
                 return self;
@@ -2083,7 +2083,7 @@ safe(compile) {
             } end function is_off
 
             function has_any(const self&, const Flags&: other) -> bool {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     if ((self.m_words[w] & other.m_words[w]) != static_cast<word_type>(0)) then {
                         return true;
                     }
@@ -2101,7 +2101,7 @@ safe(compile) {
             } end function has_any
 
             function has_all(const self&, const Flags&: other) -> bool {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     if ((self.m_words[w] & other.m_words[w]) != other.m_words[w]) then {
                         return false;
                     }
@@ -2141,14 +2141,14 @@ safe(compile) {
 
             function count(const self&) -> unsigned int {
                 unsigned int: n = 0;
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     n += bits_in(self.m_words[w]);
                 }
                 return n;
             } end function count
 
             function empty(const self&) -> bool {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     if (self.m_words[w] != static_cast<word_type>(0)) then {
                         return false;
                     }
@@ -2157,7 +2157,7 @@ safe(compile) {
             } end function empty
 
             function full(const self&) -> bool {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     if (self.m_words[w] != known_word(w)) then {
                         return false;
                     }
@@ -2185,7 +2185,7 @@ safe(compile) {
             } end function to_string
 
             operator(==) function(const self&, const Flags&: other) -> bool {
-                for (unsigned long int: w = 0; w < word_count; w++) {
+                for (unsigned long int: w = 0; w < word_count; ++w) {
                     if (self.m_words[w] != other.m_words[w]) then {
                         return false;
                     }

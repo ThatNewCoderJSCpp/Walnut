@@ -1701,9 +1701,9 @@ inline std::vector<T> sized_vector(const I& n) {
 }
 
 template <typename T, typename I>
-inline T& index(const array_ref<T>& c, const I& i) {
+inline T& index(const array_ref<T>& c, const I& i, const safety::site& where = safety::site{}) {
     long long n = to_ll(i);
-    if (n < 0 || static_cast<std::size_t>(n) >= c.size()) fail("array index " + std::to_string(n) + " out of range");
+    if (n < 0 || static_cast<std::size_t>(n) >= c.size()) { safety::use_site(where); fail("array index " + std::to_string(n) + " out of range"); }
     return c[static_cast<std::size_t>(n)];
 }
 
@@ -1715,9 +1715,10 @@ inline std::vector<T> fill_from(std::vector<T> target, const std::vector<T>& val
 }
 
 template <typename T, typename I>
-inline T& index(T* p, const I& i) {
+inline T& index(T* p, const I& i, const safety::site& where = safety::site{}) {
+    (void)where;
 #if defined(WALNUT_CHECK_BOUNDS) || defined(WALNUT_CHECK_NULL) || defined(WALNUT_CHECK_DANGLING)
-    safety::check_index(p, to_ll(i));
+    safety::check_index(p, to_ll(i), where);
 #endif
     return p[to_ll(i)];
 }
@@ -1766,15 +1767,16 @@ inline V gather(Parts&&... parts) {
 }
 
 template <typename C, typename I>
-inline decltype(auto) index(C& c, const I& i) {
+inline decltype(auto) index(C& c, const I& i, const safety::site& where = safety::site{}) {
+    (void)where;
     long long n = to_ll(i);
     if constexpr (std::is_pointer_v<std::decay_t<C>>) {
 #if defined(WALNUT_CHECK_BOUNDS) || defined(WALNUT_CHECK_NULL) || defined(WALNUT_CHECK_DANGLING)
-        safety::check_index(c, n);
+        safety::check_index(c, n, where);
 #endif
         return c[n];
     } else {
-        if (n < 0 || static_cast<std::size_t>(n) >= c.size()) fail("array index " + std::to_string(n) + " out of range");
+        if (n < 0 || static_cast<std::size_t>(n) >= c.size()) { safety::use_site(where); fail("array index " + std::to_string(n) + " out of range"); }
         return c[static_cast<std::size_t>(n)];
     }
 }
@@ -3006,6 +3008,17 @@ inline std::thread::id& main_thread_id() noexcept {
     return id;
 }
 
+[[noreturn]] inline void halt(const std::string& message) noexcept {
+    static std::atomic_flag reported = ATOMIC_FLAG_INIT;
+    if (reported.test_and_set()) {
+        for (;;) std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+    try { std::cout.flush(); } catch (...) {}
+    std::fprintf(stderr, "walnut runtime error: %s\n", message.c_str());
+    std::fflush(nullptr);
+    std::_Exit(70);
+}
+
 [[noreturn]] inline void stop_from_terminate() noexcept {
     int code = 71;
     std::string text = "walnut: uncaught exception";
@@ -3068,8 +3081,22 @@ inline std::vector<baked_constant>& baked_constants() {
     return table;
 }
 
+typedef void (*baked_hook)(const baked_constant*, std::size_t);
+
+inline std::vector<baked_hook>& baked_hooks() {
+    static std::vector<baked_hook> hooks;
+    return hooks;
+}
+
+inline bool add_baked_hook(baked_hook hook) {
+    baked_hooks().push_back(hook);
+    if (!baked_constants().empty()) hook(baked_constants().data(), baked_constants().size());
+    return true;
+}
+
 inline void bake_constants(const baked_constant* entries, std::size_t count) {
     baked_constants().assign(entries, entries + count);
+    for (baked_hook hook : baked_hooks()) hook(entries, count);
 }
 
 } // namespace walnut_rt

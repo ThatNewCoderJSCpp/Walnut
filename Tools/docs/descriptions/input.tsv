@@ -1,0 +1,45 @@
+## std::input
+key_name	The key's name, such as `"Space"` or `"LeftArrow"`
+key_from_index	The key with that number, or `Key::unknown`
+key_from_name	The key with that name, ignoring case, or `Key::unknown`. Common other spellings such as `"Esc"` work too
+is_letter	Whether the key is `a` to `z`
+is_digit	Whether the key is on the number row or the number pad
+is_function_key	Whether the key is `f1` to `f24`
+is_arrow	Whether the key is an arrow key
+is_modifier	Whether the key is Shift, Control, Alt or Meta, on either side
+key_string	The same as `key_name`
+key_from_string	The same as `key_from_name`
+key_kind_name	`"Physical"`, `"Logical"` or `"Either"`
+is_numpad	Whether the key is on the number pad
+is_punctuation	Whether the key is a punctuation key
+is_layout_dependent	Whether a keyboard layout can move the key: letters, the number row and punctuation
+modifier_of	The `modifier` flag a modifier key sets (`modifier::shift` for both Shift keys), or `modifier::none`
+Key	A key, named by where it sits on a US keyboard. `end`, `delete` and `down` are keywords, so those keys are `end_key`, `delete_key` and `down_arrow`
+KeyKind	Whether a check means the physical key in that spot, the logical key the layout makes it, or either
+MouseButton	A mouse button
+PointerType	What a pointer event came from: `mouse`, `touch` or `pen`
+GamepadButton	A gamepad button named by position, so the same name works on every brand of controller
+GamepadAxis	A gamepad stick axis or trigger
+Modifiers	The set of modifier keys that were held
+## std::input::modifier
+none	No modifier
+shift	Either Shift key
+control	Either Control key
+alt	Either Alt key
+meta	Either Meta key (Windows or Command)
+caps_lock	Caps Lock is on
+num_lock	Num Lock is on
+alt_gr	AltGr, the right Alt on many layouts
+## std::input::Modifiers
+bits	The raw flags, added together from `std::input::modifier`
+constructor	No modifiers, or the given flags
+shift	Whether Shift was held
+control	Whether Control was held
+alt	Whether Alt was held
+meta	Whether Meta was held
+caps_lock	Whether Caps Lock was on
+num_lock	Whether Num Lock was on
+alt_gr	Whether AltGr was held
+has	Whether a flag from `std::input::modifier` is in the set
+none	True when no modifier was held
+to_string	Text such as `"Ctrl+Shift"`, or `"none"`

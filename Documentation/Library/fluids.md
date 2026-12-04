@@ -149,3 +149,68 @@ while (win.poll()) {
 ## Errors
 
 Bad input throws a runtime error with a message naming the problem: an unknown level, preset, cell or property name, a box with no size, a fill outside 0 to 1, a radius or time step that isn't above 0, too many cells, a cell, particle or emitter number out of range, or a falling-sand method on a fluid that isn't `blocky`.
+
+## Reference
+
+Every public name in `fluids`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::fluids::Fluid2D` (class)
+
+A 2D fluid simulation at one of five levels: `"blocky"` (falling sand), `"still"`, `"flowing"`, `"waves"` or `"realistic"` (particles with a pressure solve)
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Fluid2D(...)` | `()`<br>`(const string&: level, std::hardware_float: x0, std::hardware_float: y0, std::hardware_float: x1, std::hardware_float: y1, const string&: preset, std::hardware_float: fill, std::hardware_float: cell_size, bool: heat)` | — | An empty 128 by 128 falling-sand box, or the same as `make` |
+| `make` (static) | `(const string&: level, std::hardware_float: x0, std::hardware_float: y0, std::hardware_float: x1, std::hardware_float: y1, const string&: preset = "water", std::hardware_float: fill = 0.0, std::hardware_float: cell_size = 0.0, bool: heat = false)` | `Fluid2D` | A fluid of `level` in the box from (x0, y0) to (x1, y1), filled to `fill` of its height with `preset`, with an optional cell size (0 picks one) and heat |
+| `step` | `(std::hardware_float: seconds)`<br>`()` | `void` | Moves it on by `seconds`, or by 1/60 s |
+| `level` | `()` | `string` | The level's name |
+| `cells_x` | `()` | `unsigned long int` | How many cells across |
+| `cells_y` | `()` | `unsigned long int` | How many cells down |
+| `cell_size` | `()` | `std::hardware_float` | The width of a cell |
+| `columns` | `()` | `unsigned long int` | How many columns (`waves`) |
+| `column_size` | `()` | `std::hardware_float` | The width of a column (`waves`) |
+| `min_x` | `()` | `std::hardware_float` | The box's left edge |
+| `min_y` | `()` | `std::hardware_float` | The box's bottom edge |
+| `max_x` | `()` | `std::hardware_float` | The box's right edge |
+| `max_y` | `()` | `std::hardware_float` | The box's top edge |
+| `pour` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius)`<br>`(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, const string&: preset)` | `unsigned long int` | Adds fluid in a circle, or another preset of it, and gives how many cells or particles it added. Holding the brush still never over-fills |
+| `erase` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius)` | `unsigned long int` | Removes fluid in a circle (walls stay) and gives how much it removed |
+| `clear` | `()` | `void` | Removes all the fluid |
+| `push` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, std::hardware_float: vx, std::hardware_float: vy, std::hardware_float: strength)` | `void` | Pushes the fluid in a circle towards (vx, vy); `strength` from 0 to 1 is how much |
+| `swirl` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, std::hardware_float: spin, std::hardware_float: strength)` | `void` | Stirs the fluid in a circle (`realistic`) |
+| `explode` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, std::hardware_float: strength)` | `void` | Blasts the fluid outwards; in `blocky` it also turns cells to fire and smoke |
+| `paint_wall` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, bool: on)`<br>`(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius)` | `void` | Paints walls in a circle, or erases them with `false`. Fluid inside a new wall is pushed out |
+| `add_heat` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, std::hardware_float: degrees)` | `void` | Heats (or below 0, cools) a circle. Without heat on, it boils, melts, ignites or freezes what's there at once (`blocky`) |
+| `count_cells` | `(const string&: cell)` | `unsigned long int` | How many cells have that name (`blocky`) |
+| `heat` | `()` | `bool` | Whether cells have temperatures, chosen when the fluid was made |
+| `temperature` | `(unsigned long int: i, unsigned long int: j)` | `std::hardware_float` | The temperature of cell (i, j), with heat on |
+| `paint_sand` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, const string&: cell)`<br>`(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, const string&: cell, std::hardware_float: probability)` | `unsigned long int` | Paints cells of that name in a circle, optionally only a `probability` share of them, and gives how many it painted (`blocky`) |
+| `cell` | `(unsigned long int: i, unsigned long int: j)` | `string` | The name of cell (i, j), counted from the bottom left |
+| `cell_id` | `(unsigned long int: i, unsigned long int: j)` | `unsigned long int` | The number of cell (i, j) |
+| `cell_fill` | `(unsigned long int: i, unsigned long int: j)` | `std::hardware_float` | How full cell (i, j) is: 0 or 1 in `blocky`, the share of a block in `flowing`, about 1 when full in `realistic` |
+| `particle_count` | `()` | `unsigned long int` | How many particles there are (`realistic`) |
+| `particle_x` | `(unsigned long int: index)` | `std::hardware_float` | Particle `index`'s x. The order changes from step to step |
+| `particle_y` | `(unsigned long int: index)` | `std::hardware_float` | Particle `index`'s y |
+| `particle_material` | `(unsigned long int: index)` | `unsigned long int` | 0 for the fluid's own preset, then 1, 2, ... for other presets in the order they were first poured |
+| `particle_radius` | `()` | `std::hardware_float` | The radius of every particle |
+| `particle_color` | `(unsigned long int: index)` | `Color` | Particle `index`'s color |
+| `surface_height` | `(std::hardware_float: x)` | `std::hardware_float` | The height of the surface above `x` |
+| `depth_at` | `(std::hardware_float: x, std::hardware_float: y)` | `std::hardware_float` | How far below the surface (x, y) is, negative above it |
+| `inside` | `(std::hardware_float: x, std::hardware_float: y)` | `bool` | Whether (x, y) is in the fluid |
+| `velocity_x` | `(std::hardware_float: x, std::hardware_float: y)` | `std::hardware_float` | The flow's x speed at (x, y) |
+| `velocity_y` | `(std::hardware_float: x, std::hardware_float: y)` | `std::hardware_float` | The flow's y speed at (x, y) |
+| `density_at` | `(std::hardware_float: x, std::hardware_float: y)` | `std::hardware_float` | The density of what's at (x, y) |
+| `total_volume` | `()` | `std::hardware_float` | The amount of fluid in square metres |
+| `sleeping` | `()` | `bool` | Whether the whole fluid has settled |
+| `step_ms` | `()` | `std::hardware_float` | How long the last step took, in milliseconds |
+| `set_gravity` | `(std::hardware_float: x, std::hardware_float: y)` | `void` | Sets gravity. After the start it only tilts the `realistic` level |
+| `set_quality` | `(unsigned long int: quality)` | `void` | 0 to 3 (low, medium, high, ultra): substeps and solver work |
+| `set_threads` | `(unsigned long int: count)` | `void` | Splits the work over that many threads (0 uses every core). The results are the same for any count |
+| `set_current` | `(std::hardware_float: x, std::hardware_float: y)` | `void` | Makes the fluid carry things along at (x, y) |
+| `set_property` | `(const string&: property, std::hardware_float: value)` | `void` | Sets `"density"`, `"viscosity"`, `"surface-tension"`, `"drag"`, `"friction"`, `"bounce"`, `"temperature"`, `"opacity"`, `"wave-height"` or another property of the fluid's own preset |
+| `set_color` | `(std::hardware_float: r, std::hardware_float: g, std::hardware_float: b)` | `void` | The fluid's color, 0 to 1 per channel |
+| `add_emitter` | `(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, std::hardware_float: vx, std::hardware_float: vy, std::hardware_float: rate)`<br>`(std::hardware_float: x, std::hardware_float: y, std::hardware_float: radius, std::hardware_float: vx, std::hardware_float: vy, std::hardware_float: rate, const string&: preset)` | `unsigned long int` | Adds a nozzle that pours `rate` particles (or cells) a second at velocity (vx, vy), optionally of another preset, and gives its number |
+| `set_emitter_active` | `(unsigned long int: emitter, bool: on)` | `void` | Turns an emitter on or off |
+| `emitter_count` | `()` | `unsigned long int` | How many emitters there are |
+| `clear_emitters` | `()` | `void` | Removes every emitter |
+| `to_image` | `(unsigned long int: width)`<br>`(unsigned long int: width, unsigned long int: height)` | `Image` | Draws the fluid into a new image `width` pixels across (and `height` down), row 0 at the top. 0 gives one pixel per cell |

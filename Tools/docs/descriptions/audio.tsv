@@ -1,0 +1,444 @@
+## std::errors
+audio_error	Thrown when a file can't be read or written, a device can't be opened, or an effect gets bad settings
+## std::audio
+split_on_silence	Cuts a recording into pieces at the quiet parts
+crossfade	Joins two buffers, fading one into the other over `seconds`
+mix	Two buffers added together, the second scaled by `gain`
+db_to_gain	Decibels as a gain factor
+gain_to_db	A gain factor as decibels
+backend	The sound system in use, such as `"pulse"` or `"wasapi"`
+backends	Every sound system available
+use_backend	Switches sound system; throws an `audio_error` if it isn't available
+devices	The sound devices, optionally of one kind
+default_device	The system's default device of a kind, if there is one
+file_info	A file's header, read without decoding
+format_of	A file's format, from its contents
+readable_extensions	The file extensions `load` reads
+writable_extensions	The file extensions `save` writes
+voice_preset_name	A voice preset's name
+load	Decodes a sound file into an `AudioBuffer`
+play	Plays a buffer on a device and waits for it to finish
+play_file	Plays a file on a device and waits for it to finish
+DeviceKind	`output`, `input` or `loopback` (what an output is playing)
+FileType	A sound file format, such as `wav`, `flac`, `mp3` or `ogg`, or `detect`
+SampleFormat	How WAV samples are stored, such as `s16` or `f32`
+Quality	Resampling quality
+FadeCurve	The shape of a fade, such as `linear` or `equal_power`
+FilterType	A filter's shape: low-pass, high-pass, band-pass, notch, shelves and peaks
+Waveform	An oscillator's shape: sine, square, triangle, sawtooth or noise
+VoicePreset	A ready-made voice for `voice_changer`
+Scale	A musical scale for `autotune`
+StretchQuality	`fast`, `normal` or `high`
+StretchMode	`detect`, `phase_vocoder` (music) or `wsola` (speech and drums)
+AutomationCurve	How automation moves between points
+SaveOptions	Settings for saving a sound file: format, bit depth, compression and tags
+AudioBuffer	Sound in memory as float samples, interleaved by channel, with its sample rate
+Loudness	EBU R128 loudness measurements of a buffer
+Effect	One sound effect with named parameters, from filters and dynamics to reverb, pitch and voice effects
+EffectChain	Effects run one after another, which can be saved and loaded as JSON
+Device	A sound device
+AudioFileInfo	A sound file's header: format, rate, channels, length and tags
+AudioBlock	A block of samples handed to a stream's callback or a custom effect
+Stream	A live connection to a device that calls a function for each block of sound
+LiveChain	Runs an effect chain live from an input device to an output device
+Sound	A decoded sound ready for a `Mixer` to play
+Voice	One sound playing in a `Mixer`, to control while it plays
+Mixer	Plays many sounds at once through one output, with master volume and effects
+Track	A track of a `Timeline`: clips, volume, pan, effects and automation
+Timeline	A multitrack arrangement of clips, like a simple audio editor, that renders to one buffer
+TimelinePlayer	Plays a `Timeline` live
+## std::audio::SaveOptions
+format	The file format, or `detect` from the extension
+wav_format	The WAV sample format
+dither	Whether to add dither when reducing bits
+flac_compression	FLAC compression level, 0 to 8
+flac_bits	FLAC bits per sample
+mp3_bitrate	MP3 bitrate in kbps
+mp3_vbr	Whether MP3 uses variable bitrate
+mp3_vbr_quality	MP3 VBR quality, 0 (best) to 9
+mp3_quality	MP3 encoder quality, 0 (best) to 9
+tag_keys	The metadata tag names
+tag_values	The metadata tag values
+constructor	The default options, or for a format
+tag	Adds a metadata tag, giving the options back so calls chain
+## std::audio::AudioBuffer
+constructor	An empty buffer, or one with that many channels, sample rate and frames
+make	A silent buffer of `frames` frames
+silence	A silent buffer `seconds` long
+tone	A sine tone, or another waveform
+from_samples	A buffer from interleaved samples
+load	Decodes a sound file
+save	Saves to a file, with options or a format
+channels	How many channels
+sample_rate	Samples per second
+frames	How many frames (one sample per channel each)
+sample_count	How many samples in all
+duration	The length in seconds
+empty	Whether it has no frames
+sample	The sample at a frame and channel
+set_sample	Sets the sample at a frame and channel
+samples	Every sample, interleaved
+set_samples	Replaces every sample
+channel	One channel's samples
+set_channel	Replaces one channel's samples
+set_sample_rate	Changes the stated rate without resampling
+resize	Changes the length, padding with silence
+clear	Empties it
+append	Adds another buffer at the end
+insert	Puts another buffer in at a frame
+erase	Cuts out `count` frames
+mix	Adds another buffer in at a frame, scaled by `gain`
+slice	`count` frames from `start_frame`
+cut	The part from `start_seconds`, `length_seconds` long
+with_channels	A copy with that many channels
+resampled	A copy at another sample rate
+converted	A copy with other channels and rate
+to_mono	A copy mixed down to one channel
+to_stereo	A copy with two channels
+swap_channels	Swaps two channels
+frame_at	The frame at a time
+seconds_at	The time of a frame
+peak	The largest absolute sample
+rms	The root mean square level
+peak_db	The peak in dBFS
+true_peak_db	The true peak in dBTP, between samples too
+gain	Multiplies every sample
+gain_db	Changes the level by decibels
+normalize	Scales so the peak is `target_peak`
+normalize_db	Scales so the peak is `target_db`
+clamp	Clips samples to −1 to 1
+loudness	Measures the loudness
+normalize_loudness	Scales to a target loudness in LUFS, limited by a true-peak ceiling
+fade	Fades `count` frames from one gain to another
+fade_in	Fades in over `seconds`
+fade_out	Fades out over `seconds`
+gain_envelope	Changes the level over time, in straight lines between points
+reverse	Plays backwards
+invert_polarity	Flips every sample's sign
+remove_dc	Removes any constant offset
+pad	Adds silence before and after
+trim_silence	Cuts quiet parts off both ends, keeping a little
+silent_parts	The quiet parts' frame ranges, as start, end, start, end, …
+time_stretched	Faster (`tempo` above 1) or slower without changing the pitch
+pitch_shifted	Higher or lower by `semitones` without changing the speed
+stretched	Tempo and pitch changed together
+speed_changed	Faster or slower with the pitch moving too, like a record
+pitch	The main pitch in Hz, or 0
+spectrum	The level in dB of `bands` frequency bands on a log scale
+apply	Runs an effect or chain over it in place, keeping its tail unless told not to
+applied	A copy with an effect or chain run over it
+to_string	A summary
+## std::audio::Loudness
+constructor	No measurement
+integrated	Integrated loudness in LUFS
+range	Loudness range in LU
+true_peak_db	The true peak in dBTP
+sample_peak_db	The sample peak in dBFS
+max_momentary	The loudest 400 ms, in LUFS
+max_short_term	The loudest 3 s, in LUFS
+## std::audio::Effect
+constructor	An empty effect
+gain	Changes the level
+filter	A biquad filter of a `FilterType`
+lowpass	Lets frequencies below `frequency` through
+highpass	Lets frequencies above `frequency` through
+bandpass	Lets a band around `frequency` through
+notch	Cuts a narrow band around `frequency`
+eq	A parametric equalizer with `bands` bands
+graphic_eq	A graphic equalizer with fixed bands
+dc_blocker	Removes any constant offset
+compressor	Evens out the level above `threshold_db`
+limiter	Keeps peaks below `ceiling_db`
+gate	Silences sound below `threshold_db`
+expander	Makes quiet parts quieter
+de_esser	Softens harsh `s` sounds
+reverb	Adds room echo
+delay	Adds repeating echoes
+distortion	Adds distortion
+bitcrusher	Lowers bit depth and sample rate for a lo-fi sound
+chorus	Thickens the sound with detuned copies
+flanger	A sweeping comb-filter effect
+phaser	A sweeping phase effect
+tremolo	Wobbles the volume
+vibrato	Wobbles the pitch
+autopan	Moves the sound from side to side
+pitch_shift	Shifts the pitch by `semitones`
+formant_shift	Shifts the formants, changing the voice's character but not its pitch
+autotune	Pulls the pitch to the nearest note of a key and scale
+voice_changer	A voice preset, such as robot or chipmunk
+voice_eq	An equalizer tuned for voices
+ring_modulator	Multiplies by a tone, for a metallic sound
+vocoder	Shapes a carrier with the voice's spectrum
+noise_reduction	Removes steady noise such as hiss; best after `learn_noise`
+hum_remover	Removes mains hum, finding its frequency when 0
+click_remover	Removes clicks and pops
+create	An effect by type name
+types	Every effect type name
+custom	An effect that runs your function on each block
+from_json	An effect read from JSON
+name	The effect's name
+type	The effect's type name
+has	Whether it has a parameter
+set	Sets a parameter
+get	A parameter's value
+minimum	A parameter's smallest value
+maximum	A parameter's largest value
+unit	A parameter's unit, such as `"dB"`
+parameter_names	Every parameter's name
+set_enabled	Turns the effect on or off
+enabled	Whether it's on
+reset	Clears its internal state, such as reverb tails
+latency_frames	How many frames it delays the sound
+tail_frames	How many frames of sound it adds after the input ends
+set_band	Sets an equalizer band
+set_band_gain	Sets an equalizer band's gain
+band_count	How many equalizer bands
+learn_noise	Gives `noise_reduction` a recording of just the noise
+detected_pitch	The pitch `autotune` last heard
+gain_reduction_db	How much a compressor or limiter is turning the sound down
+error	What a custom effect last threw
+clear_error	Forgets the error
+clone	An independent copy
+to_json	The effect as JSON
+process	A copy of `input` run through the effect
+apply_to	Runs the effect over a buffer in place
+## std::audio::EffectChain
+constructor	An empty chain, or one of these effects
+voice_preset	The chain for a voice preset
+voice_preset_names	Every voice preset's name
+load	A chain read from a file
+from_json	A chain read from JSON
+save	Saves the chain to a file, with a name, author and description
+to_json	The chain as JSON
+add	Adds an effect at the end
+insert	Puts an effect in at `index`
+remove	Takes out the effect at `index`
+move	Moves an effect to another place
+clear	Removes every effect
+size	How many effects
+at	The effect at `index`
+operator[]	The effect at `index`
+reset	Clears every effect's state
+set_enabled	Turns the whole chain on or off
+enabled	Whether it's on
+latency_frames	The total delay
+tail_frames	The longest tail
+as_effect	The chain as one `Effect`
+process	A copy of `input` run through the chain
+apply_to	Runs the chain over a buffer in place
+## std::audio::Device
+constructor	No device
+id	The system's id for it
+name	A name to show people
+is_default	Whether it's the default
+sample_rate	Its sample rate
+channels	Its channels
+backend	The sound system it belongs to
+kind	Output, input or loopback
+to_string	A summary
+## std::audio::AudioFileInfo
+constructor	No file
+native_read	Reads a header through the sound library itself
+native_error	Why the last native read failed
+read	Reads a file's header
+format	The format
+format_name	The format's name
+sample_rate	The sample rate
+channels	The channels
+frames	How many frames
+duration	The length in seconds
+bitrate_kbps	The bitrate
+tag	A metadata tag
+tag_keys	Every tag name
+## std::audio::AudioBlock
+constructor	An empty block
+frames	How many frames
+channels	How many channels
+sample_rate	The sample rate
+sample_count	How many samples
+writable	Whether it can be written, as for playback and effects
+get	The sample at a frame and channel
+set	Sets the sample at a frame and channel
+sample	Sample `index`, interleaved
+set_sample	Sets sample `index`
+fill	Sets every sample
+silence	Sets every sample to 0
+gain	Multiplies every sample
+peak	The largest absolute sample
+rms	The root mean square level
+copy_from	Copies samples from a buffer starting at a frame, giving how many frames
+add_from	Adds samples from a buffer starting at a frame, giving how many frames
+to_buffer	A copy as an `AudioBuffer`
+## std::audio::Stream
+constructor	No stream. It can be moved, not copied
+operator=	Takes over another stream
+playback	Opens an output that asks `callback` to fill each block
+capture	Opens an input that hands each block to `callback`
+loopback	Records what an output is playing, handing each block to `callback`
+start	Starts it
+stop	Stops it
+close	Closes the device
+is_open	Whether the device is open
+running	Whether it's running
+failed	Whether the callback threw or the device stopped working
+error	The message when it failed
+check	Throws the failure as an `audio_error`
+kind	Output, input or loopback
+sample_rate	The sample rate
+channels	The channels
+latency_frames	The device's delay
+device_name	The device's name
+frames_processed	How many frames have gone through
+seconds_processed	How many seconds have gone through
+## std::audio::LiveChain
+constructor	A stopped chain. It can be moved, not copied
+start	Opens the devices (the defaults when `""`) and starts; with `loopback`, the input is what an output is playing
+stop	Stops it
+running	Whether it's running
+failed	Whether it stopped working
+error	The message when it failed
+check	Throws the failure as an `audio_error`
+effects	The effects running
+set_effects	Replaces the effects while it runs
+set_gain	The output gain
+gain	The output gain
+set_bypass	Passes the sound through without effects
+bypass	Whether it's bypassed
+set_muted	Silences the output
+muted	Whether it's muted
+sample_rate	The sample rate
+channels	The channels
+input_device	The input device's name
+output_device	The output device's name
+underruns	Times the output ran dry
+overruns	Times the input overflowed
+dropped_frames	Frames lost
+frames_processed	Frames processed
+input_peak	The recent input peak
+output_peak	The recent output peak
+latency_ms	The delay from input to output
+## std::audio::Sound
+constructor	An empty sound, or one from a buffer
+load	Decodes a file
+valid	Whether it holds sound
+channels	The channels
+sample_rate	The sample rate
+frames	How many frames
+duration	The length in seconds
+to_buffer	A copy as an `AudioBuffer`
+## std::audio::Voice
+constructor	No voice
+id	The voice's number
+valid	Whether it's still in the mixer
+is_playing	Whether it's playing
+is_paused	Whether it's paused
+stop	Stops it, fading out over that long
+pause	Pauses it
+resume	Resumes it
+set_gain	Its volume
+set_pan	Where it sits, −1 left to 1 right
+set_speed	Playback speed, changing the pitch too
+set_loop	Sets whether it loops
+set_pitch	Shifts the pitch by semitones; gives whether it could
+set_preserve_pitch	Keeps the pitch when the speed changes
+seek	Jumps to a time
+position	Where it is, in seconds
+duration	The sound's length
+wait	Waits until it finishes, or `timeout_ms`; gives whether it finished
+## std::audio::Mixer
+constructor	A mixer at 48 kHz stereo, or at that rate and channels
+play	Plays a sound with a gain, pan, speed and looping, and gives its `Voice`
+play_file	Plays a file while it is being read, for long music
+stop_all	Stops every voice, fading out over that long
+voice_count	How many voices are playing
+set_master_gain	The overall volume
+master_gain	The overall volume
+output_peak	The recent output peak
+sample_rate	The sample rate
+channels	The channels
+effects	The effects on the whole mix
+render	Mixes `frames` frames into a buffer instead of a device
+render_seconds	Mixes that many seconds into a buffer
+start	Starts playing to a device
+stop_output	Stops the device
+output_running	Whether the device is playing
+output_failed	Whether the device stopped working
+output_error	Why it stopped
+device_name	The device's name
+wait_idle	Waits until no voice is playing, or `timeout_ms`
+## std::audio::Track
+constructor	No track
+name	The track's name
+set_name	Renames it
+index	Its position in the timeline
+set_volume_db	Its volume in dB
+volume_db	Its volume in dB
+set_pan	Its pan, −1 to 1
+pan	Its pan
+set_mute	Mutes it
+mute	Whether it's muted
+set_solo	Solos it
+solo	Whether it's soloed
+length	Where its last clip ends
+add_clip	Places a sound at a time and gives the clip's index
+clip_count	How many clips
+remove_clip	Removes a clip
+split_clip	Splits a clip in two at a time
+clip_position	Where a clip starts
+clip_length	How long a clip is
+clip_end	Where a clip ends
+clip_name	A clip's name
+move_clip	Moves a clip to start at a time
+set_clip_gain_db	A clip's gain
+set_clip_muted	Mutes a clip
+trim_clip_start	Moves a clip's start, leaving its end
+trim_clip_end	Moves a clip's end
+set_clip_fades	A clip's fade in and out
+effects	The track's effects
+automate_volume	Adds a volume point
+automate_pan	Adds a pan point
+automate_mute	Mutes or unmutes at a time
+automate_effect	Adds a point for an effect's parameter
+clear_automation	Removes every automation point
+## std::audio::Timeline
+constructor	An empty timeline at 48 kHz stereo, or at that rate and channels
+sample_rate	The sample rate
+channels	The channels
+add_track	Adds a track
+track_count	How many tracks
+track	Track `index`
+remove_track	Removes a track
+length	Where the last clip ends
+set_tempo	The tempo in beats per minute
+tempo	The tempo
+beats_to_seconds	Beats as seconds at the tempo
+bars_to_seconds	Bars as seconds
+snap	A time rounded to the nearest division of a beat
+add_marker	Adds a named marker
+marker_count	How many markers
+marker_time	A marker's time
+marker_name	A marker's name
+set_master_volume_db	The master volume
+master_volume_db	The master volume
+set_loop	A loop region
+master_effects	The effects on the whole mix
+automate_master_volume	Adds a master volume point
+render	Mixes the whole timeline, or a part, into one buffer
+export	Renders and saves to a file
+## std::audio::TimelinePlayer
+constructor	A player at 48 kHz stereo, at that rate, or for a timeline
+update	Picks up changes to the timeline
+play	Starts playing
+pause	Pauses
+stop	Stops and goes back to the start
+seek	Jumps to a time
+set_loop	A loop region
+is_playing	Whether it's playing
+position	Where it is
+output_peak	The recent output peak
+sample_rate	The sample rate
+channels	The channels
+render	Mixes `frames` frames into a buffer
+start	Starts playing to a device
+stop_output	Stops the device
+output_running	Whether the device is playing

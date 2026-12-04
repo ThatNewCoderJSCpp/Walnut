@@ -219,7 +219,7 @@ Common options:
 | `--debug-cpp` | Build for a debugger that steps through the generated C++ instead; the C++ is kept next to the program |
 | `--line-map[=file]` | Write which `.wal` line each line of generated C++ came from (to the terminal when no file is given) |
 | `-v`, `--verbose` | Print the C++ compiler command |
-| `--checks` | Stop with the `.wal` line on an index outside memory from `new[]`, a null or deleted pointer, a pointer to a local of a function that already returned, or integer overflow (or pick one: `--check-bounds`, `--check-null`, `--check-dangling`, `--check-overflow`) |
+| `--checks` | Stop with the `.wal` line on an index outside memory from `new[]`, a null or deleted pointer, a pointer to a local of a function that already returned, integer overflow, `v[i]` past the end of a `Vector`, `DynamicArray` or `SmallVector`, or `v[i]` while a parallel method is changing `v` (or pick one: `--check-bounds`, `--check-null`, `--check-dangling`, `--check-overflow`, `--check-parallel`) |
 | `--check-loops[=n]`, `--check-recursion[=n]` | Stop with the `.wal` line when one run of a loop goes round more than `n` times, or calls are nested more than `n` deep (for loops and recursion that look stuck) |
 | `--leak-check[=warn\|error]` | List memory from `new` that was never deleted when the program ends |
 | `--gc` | Free objects made with `new` automatically once nothing points to them |

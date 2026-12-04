@@ -55,6 +55,7 @@ void RawModifiers::write_to(std::ostream& os) const {
     };
 
     if (m_lazy_public) os << "public ";
+    if (m_final) os << "final ";
     for (auto&& entry : table) { if (has(entry.flag)) { os << entry.text; }}
     if (m_linkage == Linkage::C) os << "\"C\" ";
     else if (m_linkage == Linkage::Cpp) os << "\"C++\" ";

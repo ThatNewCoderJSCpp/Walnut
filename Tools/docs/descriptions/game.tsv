@@ -1,0 +1,97 @@
+## std::errors
+game_error	Thrown when an asset text file can't be read
+## std::game
+Assets	Finds files by name in a list of folders, loads each one once and hands back the cached copy, with optional hot reloading
+Node	A node of a `Scene`: a group, sprite, shape or text with a position, rotation, scale, opacity, draw order and visibility relative to its parent. It's a handle, so copies refer to the same node
+Scene	A 2D scene graph: a tree of nodes drawn in order
+Game	A ready-made main loop that opens a window and renderer, then each frame handles events, calls your update, clears, calls your draw and shows the result
+## std::game::Assets
+constructor	An asset loader with the default folders
+add_folder	Adds a folder to look names up in, at the end or, with `search_first`, at the front
+clear_folders	Forgets every folder, including the defaults
+image	Loads an image by name, or reuses the cached one. Throws an `image_error` when it can't be read
+texture	Loads a texture by name, or reuses the cached one
+read_text	A text file's contents. Throws a `game_error` when it can't be read
+loaded	Whether `name` is in the cache
+unload	Drops `name` from the cache. Gives whether it was there
+collect	Drops the cached files nothing else is using, and gives how many
+clear	Drops every cached file
+last_error	Why the last load failed
+enable_hot_reload	Starts watching the loaded files for changes
+disable_hot_reload	Stops watching
+check_reloads	Reloads the watched files that changed, and gives how many. Call it once a frame
+image_count	How many images are cached
+text_count	How many text files are cached
+image_bytes	How much memory the cached images use
+reload_count	How many reloads have happened
+## std::game::Node
+constructor	A node that refers to nothing (`valid()` is false)
+valid	Whether it refers to a node that still exists
+add_group	Adds an empty child that only groups others, and gives it back
+add_sprite	Adds a child that draws `texture`
+add_rect	Adds a `w` × `h` rectangle child
+add_rounded_rect	Adds a rectangle child with rounded corners
+add_ellipse	Adds an ellipse child that fits `w` × `h`
+add_path	Adds a child that draws `path`
+add_text	Adds a child that draws text
+name	The node's name
+set_name	Changes its name
+x	The x position relative to the parent
+y	The y position relative to the parent
+set_position	Moves it to (x, y) relative to the parent
+move	Moves it by (dx, dy)
+rotation	The rotation in degrees, relative to the parent
+set_rotation	Sets the rotation in degrees
+rotate	Turns it by `degrees`
+scale_x	The horizontal scale
+scale_y	The vertical scale
+set_scale	Sets the scale, for each direction or both
+set_origin	The point it rotates and scales around, in its own coordinates
+z_order	The draw order among its siblings; higher draws later
+set_z_order	Sets the draw order
+visible	Whether it's drawn
+set_visible	Shows or hides it and its children
+active	Whether it's updated
+set_active	Pauses or resumes it and its children
+opacity	How opaque it is, 0 to 1
+set_opacity	Fades it and its children
+world_x	The x position on screen, after all its parents
+world_y	The y position on screen, after all its parents
+world_rotation	The rotation on screen, after all its parents
+hit	Whether the world point (wx, wy) is inside it
+child_count	How many children it has
+child	Child `index`
+parent	Its parent, or an invalid node for the root
+find	The first node below it with that name, or an invalid node
+reparent	Moves it under `new_parent`, keeping its children. Gives whether it could
+remove	Deletes it and its children
+sprite	The `Sprite` of a sprite node
+set_sprite	Replaces a sprite node's `Sprite`
+set_paint	Changes a shape node's paint
+set_size	Changes a shape node's size
+set_text	Changes a text node's text
+set_style	Changes a text node's style
+text_value	A text node's text
+## std::game::Scene
+constructor	An empty scene
+root	The top node
+update	Moves the scene on by `dt` seconds. Call once a frame
+draw	Draws every visible node, optionally through a `Camera`
+pick	The topmost node at screen point (x, y), or an invalid node
+## std::game::Game
+window	The window, for reading input such as `game.window.key_down(...)`
+renderer	The renderer
+clear_color	The color the screen is cleared to each frame
+auto_clear	Set to `false` to skip clearing each frame
+max_fps	A cap on the frame rate, 0 for none
+constructor	Opens the window and starts the renderer. Throws a `window_error` or `graphics_error` when it can't
+quit	Ends the loop. Called from `update`, it stops before that frame is drawn
+is_running	Whether the loop is going
+delta_seconds	The time the last frame took, never above 0.25 so a pause doesn't make things jump
+fps	Frames per second for the last frame
+fps_average	Frames per second, smoothed
+elapsed_seconds	The total time the loop has run
+frame_count	How many frames have been drawn
+width	The window's width
+height	The window's height
+run	Runs the loop until the window closes or `quit()` is called. `update` gets the seconds since the last frame, `draw` the renderer, and `on_event` each `WindowEvent`

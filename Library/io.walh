@@ -306,7 +306,7 @@ namespace std {
                     unsigned long int: n = 0;
                     while (n < count && self.sbumpc(c)) {
                         got += c;
-                        n++;
+                        ++n;
                     }
                     return got;
                 } end function sgetn
@@ -335,10 +335,12 @@ namespace std {
             public:
                 constructor() noexcept { }
 
+            private:
                 function native_handle(const self&) noexcept -> unsigned long int {
                     return self.m_id;
                 } end function native_handle
 
+            public:
                 function sputn(self&, const string&: s) noexcept override -> unsigned long int {
                     if (self.m_id == std::npos || !walnut_rt::io_native::device_write(self.m_id, s)) then {
                         return 0;
@@ -517,8 +519,8 @@ namespace std {
                         return written;
                     }
                     self.m_data[self.m_put] = c;
-                    self.m_put++;
-                    written++;
+                    ++self.m_put;
+                    ++written;
                 }
                 return written;
             } end function sputn
@@ -535,7 +537,7 @@ namespace std {
                 if (!self.sgetc(out)) then {
                     return false;
                 }
-                self.m_get++;
+                ++self.m_get;
                 return true;
             } end function sbumpc
 
@@ -543,7 +545,7 @@ namespace std {
                 if (self.m_get <= 0) then {
                     return false;
                 }
-                self.m_get--;
+                --self.m_get;
                 return true;
             } end function sungetc
 
@@ -730,7 +732,7 @@ namespace std {
                     return;
                 }
                 string: pad = "";
-                for (unsigned long int: i = 0; i < want - have; i++) {
+                for (unsigned long int: i = 0; i < want - have; ++i) {
                     pad += self.m_s->fill;
                 }
                 const unsigned int: adjust = self.m_s->flags & ios_base::adjustfield;
@@ -753,7 +755,7 @@ namespace std {
                         } else then {
                             tail += c;
                         }
-                        at++;
+                        ++at;
                     }
                     self.emit_raw(head + pad + tail);
                 } else then {
@@ -1026,7 +1028,7 @@ namespace std {
                     }
                     token += c;
                     self.m_s->buf->sbumpc(c);
-                    self.m_gcount++;
+                    ++self.m_gcount;
                 }
                 if (token == "") then {
                     self.setstate(ios_base::failbit);
@@ -1104,7 +1106,7 @@ namespace std {
                         self.setstate(ios_base::eofbit);
                         break;
                     }
-                    self.m_gcount++;
+                    ++self.m_gcount;
                 }
                 return *this;
             } end function ignore
@@ -1119,7 +1121,7 @@ namespace std {
                         self.setstate(ios_base::eofbit);
                         break;
                     }
-                    self.m_gcount++;
+                    ++self.m_gcount;
                     if (c == delim) then {
                         break;
                     }
@@ -1140,7 +1142,7 @@ namespace std {
                         break;
                     }
                     got_any = true;
-                    self.m_gcount++;
+                    ++self.m_gcount;
                     if (c == delim) then {
                         break;
                     }
@@ -1171,7 +1173,7 @@ namespace std {
                         break;
                     }
                     s += c;
-                    self.m_gcount++;
+                    ++self.m_gcount;
                 }
                 return *this;
             } end function read
@@ -1733,7 +1735,7 @@ namespace std {
                     bool: found = false;
 
                     for (char: c in rest) {
-                        used += 1;
+                        ++used;
 
                         if (state == 0) then {
                             if (c == '%') then {
@@ -1817,7 +1819,7 @@ namespace std {
 
                 function spaces(unsigned long int: n, char: c) -> string {
                     string: s = "";
-                    for (unsigned long int: i = 0; i < n; i++) {
+                    for (unsigned long int: i = 0; i < n; ++i) {
                         s += c;
                     }
                     return s;

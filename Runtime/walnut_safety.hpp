@@ -22,7 +22,7 @@
 #define WALNUT_TRACK_ALLOCATIONS 1
 #endif
 
-#if defined(WALNUT_CHECK_BOUNDS) || defined(WALNUT_CHECK_NULL) || defined(WALNUT_CHECK_OVERFLOW) || defined(WALNUT_LEAK_CHECK) || defined(WALNUT_GC) || defined(WALNUT_CHECK_DANGLING)
+#if defined(WALNUT_CHECK_BOUNDS) || defined(WALNUT_CHECK_NULL) || defined(WALNUT_CHECK_OVERFLOW) || defined(WALNUT_LEAK_CHECK) || defined(WALNUT_GC) || defined(WALNUT_CHECK_DANGLING) || defined(WALNUT_CHECK_PARALLEL)
 #define WALNUT_SAFETY 1
 #endif
 
@@ -58,9 +58,15 @@
 #define WALNUT_PROFILE_FUNCTION_ARGS(...) ((void)0)
 #endif
 
-#if defined(WALNUT_SAFETY) && defined(WALNUT_PROFILE)
+#if defined(WALNUT_SAFETY) && (defined(WALNUT_CHECK_NULL) || defined(WALNUT_CHECK_OVERFLOW) || defined(WALNUT_LEAK_CHECK) || defined(WALNUT_GC) || defined(WALNUT_CHECK_DANGLING) || defined(WALNUT_CHECK_PARALLEL) || defined(WALNUT_GUARDS) || defined(WALNUT_TRACK_LINES))
+#define WALNUT_LINES 1
+#endif
+
+#define WALNUT_AT ::walnut_rt::safety::site{__FILE__, __LINE__}
+
+#if defined(WALNUT_LINES) && defined(WALNUT_PROFILE)
 #define WALNUT_HERE() do { ::walnut_rt::safety::here(__FILE__, __LINE__); WALNUT_PROFILE_MARK(); } while (0)
-#elif defined(WALNUT_SAFETY)
+#elif defined(WALNUT_LINES)
 #define WALNUT_HERE() ::walnut_rt::safety::here(__FILE__, __LINE__)
 #elif defined(WALNUT_PROFILE)
 #define WALNUT_HERE() WALNUT_PROFILE_MARK()
@@ -96,6 +102,10 @@ inline std::string where_now() {
 
 [[noreturn]] inline void stop(const std::string& message) {
     throw ::walnut_rt::runtime_error(where_now() + message);
+}
+
+inline void use_site(const site& at) noexcept {
+    if (at.file) current() = at;
 }
 
 template <typename T>
@@ -759,12 +769,13 @@ inline P&& checked(P&& p) {
 }
 
 template <typename T>
-inline void check_index(T* p, long long i) {
+inline void check_index(T* p, long long i, const site& where = site{}) {
+    (void)where;
 #if defined(WALNUT_CHECK_DANGLING)
     if (p) check_stack_pointer(const_cast<const void*>(static_cast<const volatile void*>(p)));
 #endif
 #if defined(WALNUT_CHECK_NULL)
-    if (!p) report("indexing a null pointer");
+    if (!p) use_site(where), report("indexing a null pointer");
 #endif
 #if defined(WALNUT_CHECK_BOUNDS)
     allocation a;
@@ -772,12 +783,12 @@ inline void check_index(T* p, long long i) {
         const std::uintptr_t at = reinterpret_cast<std::uintptr_t>(p) + static_cast<std::uintptr_t>(i) * sizeof(T);
         if (i < 0 || at + sizeof(T) > a.base + a.bytes || at < a.base) {
             const long long first = static_cast<long long>((reinterpret_cast<std::uintptr_t>(p) - a.base) / sizeof(T));
-            report("index " + std::to_string(i) + " is outside the " + std::to_string(a.count) + " " + (*a.type ? std::string(a.type) : std::string("item")) + (a.count == 1 ? "" : "s") + " made with new" + (first ? " (this pointer starts at item " + std::to_string(first) + ")" : std::string()) + made_at(a.made));
+            use_site(where), report("index " + std::to_string(i) + " is outside the " + std::to_string(a.count) + " " + (*a.type ? std::string(a.type) : std::string("item")) + (a.count == 1 ? "" : "s") + " made with new" + (first ? " (this pointer starts at item " + std::to_string(first) + ")" : std::string()) + made_at(a.made));
         }
     } else {
 #if defined(WALNUT_CHECK_NULL) && defined(WALNUT_TRACK_ALLOCATIONS)
         freed_range f;
-        if (registry::get().find_freed(p, f)) report("indexing memory that was already deleted at " + describe(f.freed) + made_at(f.made));
+        if (registry::get().find_freed(p, f)) use_site(where), report("indexing memory that was already deleted at " + describe(f.freed) + made_at(f.made));
 #endif
     }
 #else

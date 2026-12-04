@@ -1,0 +1,40 @@
+## std::errors
+image_error	Thrown when a file can't be read or written, or a pixel is outside the image
+## std::images
+Image	A picture held in memory as RGBA pixels. Loads from and saves to PNG, JPEG, BMP, GIF, WebP, TGA, QOI, ICO, PNM and more
+## std::images::Image
+constructor	An empty image, or `w` × `h` filled with a packed RGBA color
+make	A `w` × `h` image filled with `fill`, transparent by default. Throws an `image_error` for a size of 0
+from_rgba	An image from RGBA bytes, 4 per pixel, row by row from the top. Throws an `image_error` for the wrong number of bytes
+to_rgba	The pixels as RGBA bytes, 4 per pixel, row by row from the top
+load	Reads an image file, choosing the format from its contents. Throws an `image_error` when it can't
+can_read	Whether files with that extension can be loaded
+can_write	Whether files with that extension can be saved
+width	The width in pixels
+height	The height in pixels
+contains	Whether (x, y) is inside the image
+is_empty	True when it has no pixels
+save	Writes the image, choosing the format from the extension. `quality` is for lossy formats such as JPEG and WebP. Throws an `image_error` when it can't be written
+pixel	The color at (x, y). Throws an `image_error` outside the image
+set_pixel	Sets the color at (x, y). Throws an `image_error` outside the image
+fill	Sets every pixel to `c`
+fill_rect	Fills a rectangle, clipped to the image
+draw	Draws `other` on top at (x, y), or at the corner, blending by its transparency
+resized	A copy scaled to exactly `w` × `h`
+scaled	A copy scaled by `factor` in both directions
+cropped	The `w` × `h` part starting at (x, y), leaving off what falls outside the image
+flipped_horizontally	A mirror image, left to right
+flipped_vertically	A copy turned upside down
+rotated	A copy turned by `quarter_turns` quarter turns clockwise (negative is counterclockwise)
+rotated_left	A copy turned a quarter turn counterclockwise
+rotated_right	A copy turned a quarter turn clockwise
+grayscale	A copy with the color taken out, `amount` from 0 (none) to 1 (fully gray)
+inverted	A copy with every color inverted
+sepia	A copy with a sepia tone, `amount` from 0 to 1
+blurred	A copy with a box blur over `radius` pixels
+brightened	A copy with `amount` (-255 to 255) added to each color channel
+with_contrast	A copy with the contrast scaled by `factor`, 0 giving flat gray and 1 no change
+with_saturation	A copy with the saturation scaled by `amount`, 0 to 1
+hue_rotated	A copy with every hue turned by `degrees`
+with_opacity	A copy with every pixel's alpha multiplied by `amount`
+replace_color	A copy with every pixel of `old_color` changed to `new_color`

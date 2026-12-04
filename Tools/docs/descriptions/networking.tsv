@@ -1,0 +1,513 @@
+## std::errors
+network_error	Thrown when a connection fails, a host can't be resolved, a URL is malformed or a request times out
+## std::networking
+resolve	The IP addresses for a host name
+resolve4	The IPv4 addresses for a host name
+resolve6	The IPv6 addresses for a host name
+reverse_lookup	The host names for an IP address
+is_ipv4	Whether the text is an IPv4 address
+is_ipv6	Whether the text is an IPv6 address
+url_encode	Percent-encodes text for a URL
+url_decode	Undoes percent-encoding
+status_text	The reason phrase for an HTTP status, such as `"Not Found"`
+request	Sends an HTTP request with options, or with a method, body and headers
+get	A GET request
+head	A HEAD request
+post	A POST request with a body
+post_json	A POST request with a JSON body
+put	A PUT request
+patch	A PATCH request
+remove	A DELETE request
+download	The body of a successful GET; throws a `network_error` otherwise
+request_async	Sends a request and calls `callback` with the response from the event loop
+get_async	A GET request whose response goes to `callback`
+post_async	A POST request whose response goes to `callback`
+serve	Runs an HTTP server that answers every request with `handler`, until stopped
+set_timeout	Calls `callback` once after that many milliseconds, from the event loop
+set_interval	Calls `callback` every that many milliseconds
+next_tick	Calls `callback` the next time the loop runs
+run	Runs the event loop until nothing is left to do, giving how many callbacks ran
+run_once	Runs one step of the loop, waiting if needed
+poll	Runs what's ready without waiting
+run_for	Runs the loop for a while
+stop	Makes `run` return
+TcpStream	A TCP connection
+TcpListener	Accepts TCP connections on a port
+Datagram	One UDP message and who sent it
+UdpSocket	Sends and receives UDP messages
+TlsStream	An encrypted TCP connection
+Url	A parsed URL, with methods to read and change its parts
+Headers	HTTP headers, with names compared without case
+Request	An HTTP request a server received
+Response	An HTTP response: one a client got, or one a server sends
+Message	One WebSocket message
+WebSocket	A WebSocket connection
+WebSocketServer	Accepts WebSocket connections
+Timer	A pending `set_timeout` or `set_interval`, which can be cancelled
+HttpServer	An HTTP server with a handler, optionally behind a `Guard`
+RequestOptions	Settings for `request`: method, body, headers, timeout, redirects and certificate checks
+## std::networking::TcpStream
+constructor	No connection
+connect	Connects to a host and port. Throws a `network_error` when it can't
+is_open	Whether it's connected
+send	Sends what it can and gives how many bytes went
+send_all	Sends everything; gives whether it worked
+receive	Receives up to `max_bytes`, empty when the other side closed
+receive_exact	Receives exactly `count` bytes
+read_line	Receives up to a line break
+receive_all	Receives until the other side closes
+set_timeout	How long receiving waits
+close	Closes the connection
+local_address	This end's address
+remote_address	The other end's address
+last_error	What went wrong last
+write_line	Sends a line with a line break
+## std::networking::TcpListener
+constructor	Not listening
+bind	Listens on a host and port (0 picks a free one)
+accept	Waits for the next connection
+port	The port it listens on
+local_address	The address it listens on
+is_open	Whether it's listening
+close	Stops listening
+## std::networking::Datagram
+constructor	An empty message
+data	The bytes
+host	Who sent it
+port	Their port
+empty	Whether nothing arrived
+## std::networking::UdpSocket
+constructor	An unbound socket
+bind	A socket on a host and port
+send_to	Sends a message to a host and port
+receive_from	Waits for a message
+broadcast	Sends a message to every host on the network
+set_timeout	How long receiving waits
+port	Its port
+local_address	Its address
+close	Closes it
+## std::networking::TlsStream
+constructor	No connection
+connect	Connects and does the TLS handshake, checking the certificate unless `verify` is false
+is_open	Whether it's connected
+send_all	Sends everything
+receive	Receives up to `max_bytes`
+receive_all	Receives until the other side closes
+close	Closes the connection
+## std::networking::Url
+constructor	An empty URL
+parse	Parses a URL. Throws a `network_error` when it isn't one
+parse_relative	Parses a URL relative to `base`
+can_parse	Whether the text is a URL
+default_port	The usual port for a scheme, such as 443 for `https`
+href	The whole URL
+origin	The scheme, host and port
+scheme	The scheme, such as `"https"`
+username	The user name
+password	The password
+host	The host and port
+hostname	The host without the port
+port	The port
+path	The path
+query	The query, without `?`
+fragment	The fragment, without `#`
+path_and_query	The path and query together
+secure	Whether the scheme is encrypted
+param	A query parameter's value
+has_param	Whether a query parameter is there
+params	Every value of a query parameter
+param_names	Every query parameter's name
+with_scheme	A copy with another scheme
+with_host	A copy with another host
+with_port	A copy with another port
+with_path	A copy with another path
+with_query	A copy with another query
+with_fragment	A copy with another fragment
+with_param	A copy with a query parameter set
+without_param	A copy without a query parameter
+to_string	The whole URL
+## std::networking::Headers
+constructor	No headers
+set	Sets a header, replacing others with that name
+add	Adds a header, keeping others with that name
+get	A header's value
+has	Whether a header is there
+remove	Removes a header
+size	How many headers
+names	Every header's name
+## std::networking::Request
+constructor	An empty request
+method	The method, such as `"GET"`
+target	The path and query as sent
+path	The path
+query	The query
+param	A query parameter
+body	The body
+version	The HTTP version
+header	A header's value
+has_header	Whether a header is there
+header_names	Every header's name
+request_id	The guard's id for the request
+client_ip	The client's address, through trusted proxies
+tls_fingerprint	The client's JA4 fingerprint on HTTPS
+risk	`"trusted"`, `"low"`, `"medium"`, `"high"` or `"blocked"`
+risk_score	The guard's risk score
+encrypted	Whether it came over HTTPS
+user	The logged-in user, or empty
+guarded	Whether a guard checked it
+## std::networking::Response
+constructor	An empty response
+make	A response with a status, body and content type
+status	The status code
+status_text	The reason phrase
+body	The body
+url	The URL it came from, after redirects
+ok	Whether the status is 200 to 299
+header	A header's value
+has_header	Whether a header is there
+header_names	Every header's name
+error	Why the request failed
+failed	Whether the request failed before a response
+set_status	Sets the status
+set_body	Sets the body
+set_header	Sets a header
+add_header	Adds a header
+plain	A plain text response
+html	An HTML response
+json	A JSON response
+not_found	A 404 response
+redirect	A redirect to `location`
+## std::networking::Message
+constructor	An empty message
+data	The message's bytes or text
+is_binary	Whether it's binary
+is_text	Whether it's text
+ok	Whether a message arrived
+## std::networking::WebSocket
+constructor	No connection
+connect	Connects to a `ws://` or `wss://` URL
+send_text	Sends a text message
+send_binary	Sends a binary message
+receive	Waits for the next message, or `timeout_ms`
+on_message	Calls `callback` for each message from the event loop instead
+close	Closes with a code and reason
+is_open	Whether it's connected
+close_code	The code it closed with
+close_reason	The reason it closed with
+error	What went wrong
+remote_address	The other end's address
+## std::networking::WebSocketServer
+constructor	A server not yet listening
+handle	The function each new connection is given to
+listen	Starts listening on a host and port
+broadcast	Sends a text message to every client, giving how many
+client_count	How many clients are connected
+port	The port
+serve	Serves until closed
+serve_for	Serves for a while
+close	Stops the server
+## std::networking::Timer
+constructor	No timer
+cancel	Stops it from firing
+active	Whether it will still fire
+## std::networking::HttpServer
+constructor	A server not yet listening
+handle	The function that answers every request
+listen	Starts listening on a host and port
+serve	Serves until closed
+serve_for	Serves for a while
+close	Stops the server
+is_listening	Whether it's listening
+use_guard	Puts a `Guard` in front of the handler
+## std::networking::RequestOptions
+method	The method
+body	The body
+headers	The headers
+timeout_ms	How long to wait
+follow_redirects	Whether to follow redirects
+verify_certificates	Whether to check HTTPS certificates
+header	Adds a header, giving the options back so calls chain
+## std::networking::guard
+object_of	A field rule for a nested object with these fields
+hash_secret	A SHA-256 hash, for storing API keys and tokens
+LoginCheck	Whether a login attempt may go ahead, from `Guard::check_login`
+LogFields	Extra fields for a structured log line
+Logger	A structured logger with levels, redaction and rotating files
+Guard	Protects a server: rate limits, bot blocking, sessions, CSRF, login lockouts, ownership checks, security headers and error grouping
+RateDecision	What a rate limiter decided
+RateLimiter	A token bucket per key
+WindowLimiter	At most so many hits per key in a time window
+FailureStatus	A key's failures and lockout
+FailureTracker	Counts failures per key and locks keys out after too many
+Job	One job a `JobQueue` handler runs
+FieldRule	A rule one field of a job's JSON payload must meet
+JobSchema	The fields a job's JSON payload must have
+EnqueueResult	What `try_enqueue` did
+JobQueue	Background jobs with retries, schemas and a dead-letter list
+BudgetMonitor	Tracks spending against limits and raises alerts
+Debouncer	Runs a function once calls go quiet
+Throttler	Runs a function at most once per interval
+KeyedLock	Lets only one thread at a time work on each key
+SqlStatement	A parameterized SQL statement that refuses values pasted into it or more than one statement
+## std::networking::guard::LoginCheck
+constructor	An allowed check
+allowed	Whether to go on and check the password
+status	The status to send when not allowed
+retry_after_ms	How long until trying again
+delay_ms	How long to wait before answering, to slow guessing
+reason	Why it isn't allowed
+## std::networking::guard::LogFields
+constructor	No fields
+add	Adds a text field
+add_int	Adds a whole-number field
+add_float	Adds a number field
+add_bool	Adds a `bool` field
+size	How many fields
+## std::networking::guard::Logger
+constructor	A logger at `"info"`, or at a level
+to_stderr	Writes to standard error
+to_stdout	Writes to standard output
+to_file	Writes to a file, rotating at `max_bytes` and keeping `files` old ones
+as_text	Writes readable text instead of JSON
+set_level	The lowest level written
+redact	Hides a field's value in every line
+trace	Logs at trace level
+debug	Logs at debug level
+info	Logs at info level
+warn	Logs at warning level
+error	Logs at error level
+info_with	Logs info with fields
+warn_with	Logs a warning with fields
+error_with	Logs an error with fields
+flush	Writes out what's buffered
+new_request_id	A new random request id
+## std::networking::guard::Guard
+constructor	A guard with safe defaults
+rate_limit	Limits each client to `per_second` requests with bursts
+no_rate_limit	Turns the overall rate limit off
+route_limit	A separate limit for a method and path prefix
+trust_proxy	Trusts `X-Forwarded-For` from proxies
+trusted_proxy	Trusts one proxy's address
+block_bots	Refuses requests whose fingerprint looks like a script
+track_failures	Counts failed requests per client
+access_log	Logs every request
+security_headers	Adds the usual security headers
+content_security_policy	Sets the Content-Security-Policy header
+hsts	Sets the Strict-Transport-Security header
+no_store	Tells browsers not to cache responses
+allowed_origin	Allows cross-origin requests from an origin
+max_body	The largest request body accepted
+session_timeouts	How long sessions last idle and in all
+cookie_same_site	The cookies' SameSite mode
+secure_cookies	Marks cookies as HTTPS-only
+use_logger	The logger it writes to
+block_fingerprint	Refuses a JA4 fingerprint
+trust_fingerprint	Trusts a JA4 fingerprint
+authenticated	Whether the request has a live session
+user	The session's user
+has_role	Whether the session's user has a role
+session_id	The session's id
+csrf_token	The session's CSRF token
+csrf_ok	Whether the request carries the right CSRF token
+same_origin	Whether the request came from the site's own pages
+check_login	Before checking a password: whether this login may go ahead
+login_failed	Records a failed login
+login	Ends any old session, starts a new one with roles, sets the cookies, and gives the CSRF token
+login_user	The same with no roles
+new_device	Whether this login came from a device the user hasn't used before
+trust_device	Remembers this device for the user
+logout	Ends the session, or every session of the user
+revoke_sessions	Ends every session of a user, giving how many
+session_count	How many sessions a user has
+register_owner	Tells the guard who owns each object of a type
+admin_role	A role that may reach every object
+can	Whether the request's user may do `action` to an object
+idempotent	Runs `body` once per `Idempotency-Key`, giving retries the first response
+set_budget	A spending limit for a metric
+budget_level	Where a metric is against its budget
+on_budget_alert	Called when a budget crosses a level
+on_new_error	Called the first time each kind of error is seen
+error_groups	How many kinds of error have been seen
+errors_json	The grouped errors as JSON
+start_maintenance	Clears out old sessions and limits in the background
+stop_maintenance	Stops the background clean-up
+sweep	Clears out old sessions and limits now
+## std::networking::guard::RateDecision
+constructor	An allowed decision
+allowed	Whether the request may go ahead
+remaining	How much is left
+limit	The limit
+retry_after_ms	How long until it's allowed
+reset_after_ms	How long until it's full again
+## std::networking::guard::RateLimiter
+constructor	No limit, or `per_second` with `burst` and starting tokens
+per_minute	A limiter of so many per minute
+per_hour	A limiter of so many per hour
+consume	Takes `cost` from a key's bucket
+peek	What `consume` would decide, without taking
+allow	Takes one and says whether it was allowed
+refund	Gives some back
+reset	Fills a key's bucket again
+size	How many keys it tracks
+sweep	Forgets full buckets, giving how many
+## std::networking::guard::WindowLimiter
+constructor	No limit, or `limit` hits per `window_seconds`
+hit	Counts a hit for a key
+peek	What `hit` would decide, without counting
+count	How many hits a key has in the window
+reset	Forgets a key's hits
+## std::networking::guard::FailureStatus
+constructor	No failures
+failures	Recent failures
+successes	Recent successes
+failure_ratio	Failures as a share of attempts
+locked	Whether the key is locked out
+strikes	How many lockouts so far
+lock_remaining_ms	How long the lockout lasts
+delay_ms	How long to slow the next answer
+## std::networking::guard::FailureTracker
+constructor	Default limits, or `max_failures` in `window_seconds` before a lockout
+record_failure	Counts a failure
+record_success	Counts a success, clearing the failures if `forgive`
+status	A key's status
+is_locked	Whether a key is locked out
+unlock	Ends a key's lockout
+reset	Forgets a key
+## std::networking::guard::Job
+constructor	An empty job
+id	The job's id
+name	The job's name
+payload	The payload
+attempt	Which attempt this is
+max_attempts	How many attempts it gets
+last_attempt	Whether this is the last attempt
+last_error	Why the last attempt failed
+should_stop	Whether the queue is stopping, so the handler should finish soon
+## std::networking::guard::FieldRule
+constructor	A rule that accepts anything
+text_field	A text field
+int_field	A whole-number field
+float_field	A number field
+bool_field	A `bool` field
+any_field	A field of any type
+list_of	A list whose items meet `items`
+optional	May be left out
+required	Must be there
+nullable	May be `null`
+min	At least `value`
+max	At most `value`
+between	From `low` to `high`
+positive	Above 0
+min_length	At least `n` characters
+max_length	At most `n` characters
+length	From `low` to `high` characters
+non_empty	Not empty
+min_items	At least `n` items
+max_items	At most `n` items
+unique_items	No repeated items
+allow_control_chars	Allows control characters in text
+format	A named format, such as `"email"`
+one_of	One of these values
+## std::networking::guard::JobSchema
+constructor	An empty JSON object schema
+text_payload	A schema for a plain text payload
+no_payload	A schema for jobs with no payload
+add	Adds a field rule
+allow_extra_fields	Allows fields it doesn't name
+max_bytes	The largest payload
+max_depth	The deepest nesting
+max_string_length	The longest text
+max_array_items	The longest list
+at_least_one_of	At least one of these fields must be there
+only_one_of	Exactly one of these fields must be there
+all_or_none_of	Either all or none of these fields
+validate	The problems with a payload, empty when it's fine
+accepts	Whether a payload is fine
+as_field	The schema as a field rule, for nesting
+## std::networking::guard::EnqueueResult
+constructor	An empty result
+ok	Whether it was queued
+duplicate	Whether an identical job was already queued
+id	The job's id
+problems	What was wrong with it
+message	A summary
+## std::networking::guard::JobQueue
+constructor	A queue with one worker per core, or `workers`
+on	The handler for a job name; it returns whether the job succeeded
+on_checked	A handler whose payloads must meet a schema
+enqueue	Queues a job; throws on a bad one
+try_enqueue	Queues a job and says what happened
+check	Reports a job's problems without queueing it
+set_schema	The schema a job name's payloads must meet
+remove_schema	Removes a schema
+has_schema	Whether a job name has a schema
+limit_attempts	The most attempts any job gets
+limit_queue	The most jobs waiting
+limit_dead_letters	The most failed jobs kept
+limit_payload	The largest payload
+limit_delay	The longest delay
+require_handlers	Refuses jobs with no handler
+require_schemas	Refuses jobs with no schema
+attempt_limit	The most attempts any job gets
+set_retry_delay	The delay before retries, doubling up to `max_ms`
+start	Starts the workers
+stop	Stops the workers, optionally after finishing what's queued
+running	Whether the workers are running
+wait_idle	Waits until nothing is queued or running
+cancel	Cancels a queued job
+retry_dead	Queues a failed job again
+retry_all_dead	Queues every failed job again
+discard_dead	Forgets a failed job
+clear_dead	Forgets every failed job
+queued	How many jobs are waiting
+dead	How many jobs failed for good
+succeeded	How many jobs succeeded
+rejected	How many jobs were refused
+dead_dropped	How many failed jobs were dropped over the limit
+errors_of	The errors a job's attempts gave
+attempts_of	How many times a job has run
+dead_ids	The ids of failed jobs
+state_of	A job's state, such as `"queued"` or `"dead"`
+## std::networking::guard::BudgetMonitor
+constructor	No budgets
+set_budget	A limit for a metric over a period, with a warning ratio and a hard stop
+add	Adds to a metric and gives its level
+allows	Whether adding would stay under a hard stop
+consume	Adds if it stays under a hard stop, and says whether it did
+used	How much of a metric has been used
+level	Where a metric is against its budget
+reset	Sets a metric back to 0
+set_gauge_threshold	Warning and critical values for a gauge
+set_gauge	Sets a gauge and gives its level
+on_alert	Called when a metric crosses a level
+## std::networking::guard::Debouncer
+constructor	Nothing, or `callback` run once calls stop for `wait_ms`
+call	Notes a call
+cancel	Drops a pending run
+flush	Runs a pending call now
+pending	Whether a run is waiting
+## std::networking::guard::Throttler
+constructor	Nothing, or `callback` run at most once per `interval_ms`
+call	Notes a call
+cancel	Drops a pending run
+pending	Whether a run is waiting
+## std::networking::guard::KeyedLock
+constructor	No keys held
+with	Runs `body` while no other thread holds `key`
+locked	Whether a key is held
+## std::networking::guard::SqlStatement
+constructor	An empty statement, or SQL with `?` placeholders
+bind_int	Fills the next placeholder with a whole number
+bind_float	Fills the next placeholder with a number
+bind_text	Fills the next placeholder with text
+bind_bool	Fills the next placeholder with a `bool`
+bind_null	Fills the next placeholder with NULL
+append	Adds more SQL
+sql	The SQL with its placeholders
+placeholders	How many placeholders
+bound	How many are filled
+complete	Whether every placeholder is filled
+shape	The SQL with the values left out, for logging
+debug_string	The SQL with the values shown, for debugging
+identifier	A table or column name, quoted safely
+placeholders_for	`?, ?, ?` for that many values

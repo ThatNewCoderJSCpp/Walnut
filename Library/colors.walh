@@ -207,7 +207,7 @@ safe(compile) {
                             throw std::errors::color_error(static_cast<string>(`'${hex}' is not a hex color; '${c}' is not a hex digit`));
                         }
                         d[k] = v;
-                        k++;
+                        ++k;
                     }
                     if (n == 3 || n == 4) then {
                         const unsigned int: alpha = n == 4 ? d[3] * 17 : 255u;
@@ -694,7 +694,7 @@ safe(compile) {
 
                 hidden function index_of(string_view: name) -> unsigned long int {
                     const string: key = detail::squash(name);
-                    for (unsigned long int: i = 0; i < countof(all); i++) {
+                    for (unsigned long int: i = 0; i < countof(all); ++i) {
                         if (all[i].name == key) then {
                             return i;
                         }

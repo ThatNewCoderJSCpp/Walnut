@@ -275,3 +275,304 @@ These stop the program with a runtime error:
 - The inverse trigonometric functions are `arcsin` and so on; `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` work too.
 - Constants such as `pi` and `e` are in their own module, [constants](constants.md).
 - `round` rounds halves away from zero, like C++'s `std::round`; `ceiling` is also called `ceil`.
+
+## Reference
+
+Every public name in `math`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::math`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `sin<T>` | `(const T&: x)` | `float`<br>`T` | Sine |
+| `cos<T>` | `(const T&: x)` | `float`<br>`T` | Cosine |
+| `tan<T>` | `(const T&: x)` | `float`<br>`T` | Tangent |
+| `csc<T>` | `(const T&: x)` | `float`<br>`T` | Cosecant, 1 / sin |
+| `sec<T>` | `(const T&: x)` | `float`<br>`T` | Secant, 1 / cos |
+| `cot<T>` | `(const T&: x)` | `float`<br>`T` | Cotangent, 1 / tan |
+| `sinh<T>` | `(const T&: x)` | `float`<br>`T` | Hyperbolic sine |
+| `cosh<T>` | `(const T&: x)` | `float`<br>`T` | Hyperbolic cosine |
+| `tanh<T>` | `(const T&: x)` | `float`<br>`T` | Hyperbolic tangent |
+| `csch<T>` | `(const T&: x)` | `float`<br>`T` | Hyperbolic cosecant |
+| `sech<T>` | `(const T&: x)` | `float`<br>`T` | Hyperbolic secant |
+| `coth<T>` | `(const T&: x)` | `float`<br>`T` | Hyperbolic cotangent |
+| `arcsin<T>` | `(const T&: x)` | `float`<br>`T` | Inverse sine |
+| `arccos<T>` | `(const T&: x)` | `float`<br>`T` | Inverse cosine |
+| `arctan<T>` | `(const T&: x)` | `float`<br>`T` | Inverse tangent |
+| `arccot<T>` | `(const T&: x)` | `float`<br>`T` | Inverse cotangent |
+| `arcsec<T>` | `(const T&: x)` | `float`<br>`T` | Inverse secant |
+| `arccsc<T>` | `(const T&: x)` | `float`<br>`T` | Inverse cosecant |
+| `arcsinh<T>` | `(const T&: x)` | `float`<br>`T` | Inverse hyperbolic sine |
+| `arccosh<T>` | `(const T&: x)` | `float`<br>`T` | Inverse hyperbolic cosine |
+| `arctanh<T>` | `(const T&: x)` | `float`<br>`T` | Inverse hyperbolic tangent |
+| `arccoth<T>` | `(const T&: x)` | `float`<br>`T` | Inverse hyperbolic cotangent |
+| `arcsech<T>` | `(const T&: x)` | `float`<br>`T` | Inverse hyperbolic secant |
+| `arccsch<T>` | `(const T&: x)` | `float`<br>`T` | Inverse hyperbolic cosecant |
+| `exp<T>` | `(const T&: x)` | `float`<br>`T` | eˣ |
+| `ln<T>` | `(const T&: x)` | `float`<br>`T` | The natural log |
+| `log2<T>` | `(const T&: x)` | `float`<br>`T` | The base-2 log |
+| `log10<T>` | `(const T&: x)` | `float`<br>`T` | The base-10 log |
+| `sqrt<T>` | `(const T&: x)` | `float`<br>`T` | The square root |
+| `cbrt<T>` | `(const T&: x)` | `float`<br>`T` | The cube root |
+| `pow2<T>` | `(const T&: x)` | `float`<br>`T` | 2ˣ |
+| `pow10<T>` | `(const T&: x)` | `float`<br>`T` | 10ˣ |
+| `log1p<T>` | `(const T&: x)` | `float`<br>`T` | ln(1 + x), accurate for small `x` |
+| `expm1<T>` | `(const T&: x)` | `float`<br>`T` | eˣ − 1, accurate for small `x` |
+| `sinc<T>` | `(const T&: x)` | `float`<br>`T` | sin(x) / x |
+| `normalized_sinc<T>` | `(const T&: x)` | `float`<br>`T` | sin(πx) / (πx) |
+| `gudermannian<T>` | `(const T&: x)` | `float`<br>`T` | The Gudermannian function |
+| `inv_gudermannian<T>` | `(const T&: x)` | `float`<br>`T` | The inverse Gudermannian function |
+| `erf<T>` | `(const T&: x)` | `float`<br>`T` | The error function |
+| `erfc<T>` | `(const T&: x)` | `float`<br>`T` | 1 − erf(x) |
+| `erfi<T>` | `(const T&: x)` | `float`<br>`T` | The imaginary error function |
+| `inv_erf<T>` | `(const T&: x)` | `float`<br>`T` | The inverse of erf |
+| `inv_erfc<T>` | `(const T&: x)` | `float`<br>`T` | The inverse of erfc |
+| `inv_erfi<T>` | `(const T&: x)` | `float`<br>`T` | The inverse of erfi |
+| `gamma<T>` | `(const T&: x)` | `float`<br>`T` | The gamma function Γ(x) |
+| `log_gamma<T>` | `(const T&: x)` | `float`<br>`T` | ln Γ(x) |
+| `log_abs_gamma<T>` | `(const T&: x)` | `float`<br>`T` | ln \|Γ(x)\| |
+| `factorial<T>` | `(const T&: x)` | `float`<br>`T` | x! = Γ(x + 1) |
+| `digamma<T>` | `(const T&: x)` | `float`<br>`T` | ψ(x), the derivative of ln Γ |
+| `trigamma<T>` | `(const T&: x)` | `float`<br>`T` | ψ′(x) |
+| `harmonic<T>` | `(const T&: x)` | `float`<br>`T` | The harmonic number Hₓ |
+| `riemann_zeta<T>` | `(const T&: x)` | `float`<br>`T` | The Riemann zeta function ζ(s) |
+| `riemann_xi<T>` | `(const T&: x)` | `float`<br>`T` | The Riemann ξ function |
+| `riemann_chi<T>` | `(const T&: x)` | `float`<br>`T` | The factor χ(s) in the functional equation ζ(s) = χ(s) ζ(1 − s) |
+| `dirichlet_eta<T>` | `(const T&: x)` | `float`<br>`T` | The Dirichlet eta function η(s) |
+| `dirichlet_lambda<T>` | `(const T&: x)` | `float`<br>`T` | The Dirichlet lambda function λ(s) |
+| `dirichlet_beta<T>` | `(const T&: x)` | `float`<br>`T` | The Dirichlet beta function β(s) |
+| `dilogarithm<T>` | `(const T&: x)` | `float`<br>`T` | Li₂(x) |
+| `trilogarithm<T>` | `(const T&: x)` | `float`<br>`T` | Li₃(x) |
+| `rogers_l<T>` | `(const T&: x)` | `float`<br>`T` | Rogers' dilogarithm L(x) |
+| `rogers_l_normalized<T>` | `(const T&: x)` | `float`<br>`T` | Rogers' dilogarithm scaled so L(1) = 1 |
+| `spence_function<T>` | `(const T&: x)` | `float`<br>`T` | Spence's function |
+| `spence_integral<T>` | `(const T&: x)` | `float`<br>`T` | Spence's integral |
+| `airy_ai<T>` | `(const T&: x)` | `float`<br>`T` | The Airy function Ai |
+| `airy_bi<T>` | `(const T&: x)` | `float`<br>`T` | The Airy function Bi |
+| `scorer_gi<T>` | `(const T&: x)` | `float`<br>`T` | Scorer's function Gi |
+| `scorer_hi<T>` | `(const T&: x)` | `float`<br>`T` | Scorer's function Hi |
+| `elliptic_k<T>` | `(const T&: x)` | `float`<br>`T` | The complete elliptic integral of the first kind K(k) |
+| `elliptic_e<T>` | `(const T&: x)`<br>`(const T&: x, const T&: y)` | `float`<br>`T` | The complete elliptic integral of the second kind E(k) |
+| `lambert_w<T>` | `(const T&: x)`<br>`(const T&: x, long int: n)` | `float`<br>`T` | The Lambert W function |
+| `lambert_w0<T>` | `(const T&: x)` | `float`<br>`T` | The principal branch W₀ |
+| `lambert_wm1<T>` | `(const T&: x)` | `float`<br>`T` | The lower branch W₋₁ |
+| `fresnel_c<T>` | `(const T&: x)` | `float`<br>`T` | The Fresnel integral C |
+| `fresnel_s<T>` | `(const T&: x)` | `float`<br>`T` | The Fresnel integral S |
+| `sin_integral<T>` | `(const T&: x)` | `float`<br>`T` | The sine integral Si |
+| `cos_integral<T>` | `(const T&: x)` | `float`<br>`T` | The cosine integral Ci |
+| `sinh_integral<T>` | `(const T&: x)` | `float`<br>`T` | The hyperbolic sine integral Shi |
+| `cosh_integral<T>` | `(const T&: x)` | `float`<br>`T` | The hyperbolic cosine integral Chi |
+| `exp_integral<T>` | `(const T&: x)` | `float`<br>`T` | The exponential integral Ei |
+| `log_integral<T>` | `(const T&: x)` | `float`<br>`T` | The logarithmic integral li |
+| `clausen_integral<T>` | `(const T&: x)` | `float`<br>`T` | The Clausen function Cl₂ |
+| `floor<T>` | `(const T&: x)` | `float`<br>`T` | Rounded down |
+| `ceiling<T>` | `(const T&: x)` | `float`<br>`T` | Rounded up |
+| `round<T>` | `(const T&: x)` | `float`<br>`T` | Rounded to the nearest whole number |
+| `trunc<T>` | `(const T&: x)` | `float`<br>`T` | Rounded toward zero |
+| `fractional_part<T>` | `(const T&: x)` | `float`<br>`T` | x − floor(x) |
+| `log<T>` | `(const T&: x)`<br>`(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)` | `float`<br>`T`<br>`U` | The natural log, or the log in `base` |
+| `asin<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arcsin` |
+| `acos<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arccos` |
+| `atan<T>` | `(const T&: x)`<br>`(const T&: y, const T&: x)` | `float`<br>`T` | The same as `arctan`; with two arguments, the same as `atan2` |
+| `asinh<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arcsinh` |
+| `acosh<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arccosh` |
+| `atanh<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arctanh` |
+| `ceil<T>` | `(const T&: x)` | `float`<br>`T` | The same as `ceiling` |
+| `atan2<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)` | `float`<br>`T`<br>`U` | The angle of the point (x, y), from −π to π |
+| `pow<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)`<br>`(const T&: x, long int: n)` | `float`<br>`T`<br>`U` | `x` to the power `y` |
+| `nth_root<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)`<br>`(const T&: x, unsigned long int: n)` | `float`<br>`T`<br>`U` | The `n`th root |
+| `fmod<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)` | `float`<br>`T`<br>`U` | The remainder of x / y, with the sign of `x` |
+| `remainder<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)` | `float`<br>`T`<br>`U` | `x` minus the nearest multiple of `y` |
+| `mod_floor<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The remainder with the sign of `y` |
+| `mod_euclid<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The remainder that is never negative |
+| `generalized_erf<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | erf(x) − erf(base), accurate even when the two are close |
+| `generalized_erfc<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | erfc(x) − erfc(base), the same as −generalized_erf |
+| `beta<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The beta function B(a, b) |
+| `log_beta<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | ln B(a, b) |
+| `log_abs_beta<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | ln \|B(a, b)\| |
+| `legendre_chi<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | Legendre's chi function χₛ(x) |
+| `hurwitz_zeta<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The Hurwitz zeta function ζ(s, a) |
+| `polylog<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The polylogarithm Liₛ(x) |
+| `carlson_rc<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | Carlson's elliptic integral R_C(x, y) |
+| `elliptic_f<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The incomplete elliptic integral of the first kind F(φ, k) |
+| `elliptic_pi<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | The elliptic integral of the third kind Π |
+| `jacobi_am<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The Jacobi amplitude am(u, k) |
+| `jacobi_sn<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The Jacobi elliptic function sn |
+| `jacobi_cn<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The Jacobi elliptic function cn |
+| `jacobi_dn<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The Jacobi elliptic function dn |
+| `jacobi_ns<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | 1 / sn |
+| `jacobi_nc<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | 1 / cn |
+| `jacobi_nd<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | 1 / dn |
+| `jacobi_sc<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | sn / cn |
+| `jacobi_sd<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | sn / dn |
+| `jacobi_cs<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | cn / sn |
+| `jacobi_cd<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | cn / dn |
+| `jacobi_ds<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | dn / sn |
+| `jacobi_dc<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | dn / cn |
+| `generalized_gaussian_integral<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | ∫₀^∞ exp(−rate · tˢʰᵃᵖᵉ) dt, the zeroth moment |
+| `regularized_gamma_p<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The regularized lower incomplete gamma function P(a, x) |
+| `regularized_gamma_q<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The regularized upper incomplete gamma function Q(a, x) = 1 − P |
+| `lower_incomplete_gamma<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | γ(a, x) |
+| `upper_incomplete_gamma<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | Γ(a, x) |
+| `inverse_regularized_gamma_p<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The `x` with P(a, x) = p |
+| `inverse_regularized_gamma_q<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | The `x` with Q(a, x) = q |
+| `rising_pochhammer<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, unsigned long int: n)` | `float`<br>`T` | The rising factorial x(x + 1)…(x + n − 1) |
+| `falling_pochhammer<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, unsigned long int: n)` | `float`<br>`T` | The falling factorial x(x − 1)…(x − n + 1) |
+| `permutation<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, unsigned long int: n)` | `float`<br>`T` | The number of ordered picks of k from n |
+| `combination<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, unsigned long int: n)` | `float`<br>`T` | n choose k |
+| `polygamma<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The `n`th derivative of digamma |
+| `chebyshev_t<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Chebyshev polynomial of the first kind Tₙ(x) |
+| `chebyshev_u<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Chebyshev polynomial of the second kind Uₙ(x) |
+| `chebyshev_v<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Chebyshev polynomial of the third kind Vₙ(x) |
+| `chebyshev_w<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Chebyshev polynomial of the fourth kind Wₙ(x) |
+| `fibonacci<T>` | `(const T&: x)` | `float`<br>`T` | The Fibonacci number Fₓ, for real `x` too |
+| `lucas<T>` | `(const T&: x)` | `float`<br>`T` | The Lucas number Lₓ |
+| `fibonacci_polynomial<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Fibonacci polynomial Fₙ(x) |
+| `lucas_polynomial<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Lucas polynomial Lₙ(x) |
+| `legendre_p<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Legendre function of the first kind Pₙ(x) |
+| `legendre_q<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Legendre function of the second kind Qₙ(x) |
+| `exp_integral_generalized<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The generalized exponential integral Eₙ(x) |
+| `log_integral_generalized<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The generalized logarithmic integral |
+| `clausen<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Clausen function Clₙ(x) |
+| `debye<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The Debye function Dₙ(x) |
+| `debye_integral<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The integral in the Debye function, from 0 to x |
+| `debye_tail<T>` | `(const T&: x, unsigned long int: n)` | `float`<br>`T` | The integral in the Debye function, from x to ∞ |
+| `lerch_transcendent<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | The Lerch transcendent Φ(z, s, a) |
+| `carlson_rf<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | Carlson's elliptic integral R_F(x, y, z) |
+| `carlson_rd<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | Carlson's elliptic integral R_D(x, y, z) |
+| `carlson_rg<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | Carlson's elliptic integral R_G(x, y, z) |
+| `generalized_gaussian_moment<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | ∫₀^∞ tᵖᵒʷᵉʳ exp(−rate · tˢʰᵃᵖᵉ) dt |
+| `regularized_beta<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | The regularized incomplete beta function Iₓ(a, b) |
+| `regularized_beta_complement<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | 1 − Iₓ(a, b) |
+| `incomplete_beta<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | The incomplete beta function Bₓ(a, b) |
+| `inverse_regularized_beta<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | The `x` with Iₓ(a, b) = p |
+| `inverse_regularized_beta_complement<T>` | `(const T&: x, const T&: y, const T&: z)` | `float`<br>`T` | The `x` with 1 − Iₓ(a, b) = q |
+| `carlson_rj<T>` | `(const T&: x, const T&: y, const T&: z, const T&: w)` | `float`<br>`T` | Carlson's elliptic integral R_J(x, y, z, p) |
+| `abs<T>` | `(const T&: x)`<br>`(const Complex<T>&: z)`<br>`(const BigComplex&: z)` | `T`<br>`BigFloat` | The absolute value; for a complex number, its magnitude |
+| `arg<T>` | `(const Complex<T>&: z)`<br>`(const BigComplex&: z)` | `T`<br>`BigFloat` | A complex number's angle |
+| `conj<T>` | `(const Complex<T>&: z)`<br>`(const BigComplex&: z)` | `Complex<T>`<br>`BigComplex` | A complex number's conjugate |
+| `min<T>` | `(const T&: a, const T&: b)` | `T` | The smaller |
+| `max<T>` | `(const T&: a, const T&: b)` | `T` | The larger |
+| `clamp<T>` | `(const T&: x, const T&: lo, const T&: hi)` | `T` | `x` moved into the range `lo` to `hi` |
+| `gcd<T>` | `(const T&: a, const T&: b)` | `T` | The greatest common divisor |
+| `lcm<T>` | `(const T&: a, const T&: b)` | `T` | The least common multiple |
+| `sign<T>` | `(const T&: x)` | `T` | −1, 0 or 1 |
+| `hypot<T>` | `(const T&: x, const T&: y)` | `float`<br>`T` | √(x² + y²), without overflowing |
+| `lerp<T>` | `(const T&: a, const T&: b, const T&: t)` | `T` | `a + (b - a) * t` |
+| `radians<T>` | `(const T&: degrees)` | `T` | Degrees as radians |
+| `degrees<T>` | `(const T&: radians)` | `T` | Radians as degrees |
+| `set_precision` | `(unsigned long int: bits)` | `void` | Sets this thread's `BigFloat` precision in bits, at least 2 (53 to begin with) |
+| `precision` | `()` | `unsigned long int` | This thread's `BigFloat` precision in bits |
+| `set_digits` | `(unsigned long int: digits)` | `void` | Sets the precision to enough bits for that many decimal digits |
+| `digits` | `()` | `unsigned long int` | The precision in decimal digits |
+| `operator+` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)`<br>`(const T&: a, const BigComplex&: b)`<br>`(const BigComplex&: a, const T&: b)` | `BigFloat`<br>`BigComplex` | A number plus a `BigFloat` or `BigComplex`, either way round |
+| `operator-` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)`<br>`(const T&: a, const BigComplex&: b)`<br>`(const BigComplex&: a, const T&: b)` | `BigFloat`<br>`BigComplex` | A number minus a `BigFloat` or `BigComplex`, either way round |
+| `operator*` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)`<br>`(const T&: a, const BigComplex&: b)`<br>`(const BigComplex&: a, const T&: b)` | `BigFloat`<br>`BigComplex` | A number times a `BigFloat` or `BigComplex`, either way round |
+| `operator/` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)`<br>`(const T&: a, const BigComplex&: b)`<br>`(const BigComplex&: a, const T&: b)` | `BigFloat`<br>`BigComplex` | A number divided by a `BigFloat` or `BigComplex`, either way round |
+| `operator==` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)`<br>`(const T&: a, const BigComplex&: b)`<br>`(const BigComplex&: a, const T&: b)` | `bool` | True when the two are equal |
+| `operator!=` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)`<br>`(const T&: a, const BigComplex&: b)`<br>`(const BigComplex&: a, const T&: b)` | `bool` | True when the two differ |
+| `operator<` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)` | `bool` | True when this one comes before the other |
+| `operator>` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)` | `bool` | True when this one comes after the other |
+| `operator<=` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)` | `bool` | True when this one comes before the other or equals it |
+| `operator>=` | `(const T&: a, const BigFloat&: b)`<br>`(const BigFloat&: a, const T&: b)` | `bool` | True when this one comes after the other or equals it |
+
+### `std::math::BigFloat` (class)
+
+A float with as many bits as the current precision; every calculation is rounded to it.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `BigFloat(...)` | `()`<br>`(long int: value)`<br>`(float: value)`<br>`(long float: value)`<br>`(long long float: value)`<br>`(long double: value)`<br>`(long long double: value)`<br>`(const string&: digits)` | — | Zero, or a number of any type, or one read from text such as `"1e-45"` |
+| `to_string` | `()`<br>`(unsigned long int: digits)` | `string` | The digits as text, or `digits` of them |
+| `is_zero` | `()` | `bool` | Whether it's 0 |
+| `is_negative` | `()` | `bool` | Whether it's below 0 |
+| `is_positive` | `()` | `bool` | Whether it's above 0 |
+| `is_integer` | `()` | `bool` | Whether it's a whole number |
+| `is_finite` | `()` | `bool` | Whether it isn't infinite or NaN |
+| `is_infinite` | `()` | `bool` | Whether it's ±∞ |
+| `is_nan` | `()` | `bool` | Whether it's NaN |
+| `sign` | `()` | `int` | −1, 0 or 1 |
+| `abs` | `()` | `BigFloat` | The absolute value |
+| `operator-` | `()`<br>`(const BigFloat&: other)` | `BigFloat` | The negation, or the difference |
+| `operator+` | `(const BigFloat&: other)` | `BigFloat` | The sum |
+| `operator*` | `(const BigFloat&: other)` | `BigFloat` | The product |
+| `operator/` | `(const BigFloat&: other)` | `BigFloat` | The quotient |
+| `operator==` | `(const BigFloat&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const BigFloat&: other)` | `bool` | True when the two differ |
+| `operator<` | `(const BigFloat&: other)` | `bool` | True when this one comes before the other |
+| `operator>` | `(const BigFloat&: other)` | `bool` | True when this one comes after the other |
+| `operator<=` | `(const BigFloat&: other)` | `bool` | True when this one comes before the other or equals it |
+| `operator>=` | `(const BigFloat&: other)` | `bool` | True when this one comes after the other or equals it |
+| `operator+=` | `(const BigFloat&: other)` | `BigFloat&` | `a += b` is `a = a + b` |
+| `operator-=` | `(const BigFloat&: other)` | `BigFloat&` | `a -= b` is `a = a - b` |
+| `operator*=` | `(const BigFloat&: other)` | `BigFloat&` | `a *= b` is `a = a * b` |
+| `operator/=` | `(const BigFloat&: other)` | `BigFloat&` | `a /= b` is `a = a / b` |
+| `operator short short float` | `()` | `short short float` | Rounded to a `short short float` |
+| `operator short float` | `()` | `short float` | Rounded to a `short float` |
+| `operator float` | `()` | `float` | Rounded to a `float` |
+| `operator long float` | `()` | `long float` | Rounded to a `long float` |
+| `operator long long float` | `()` | `long long float` | Rounded to a `long long float` |
+| `operator long double` | `()` | `long double` | Rounded to a `long double` |
+| `operator long long double` | `()` | `long long double` | Rounded to a `long long double` |
+
+### `std::math::BigComplex` (class)
+
+A complex number with `BigFloat` parts.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `BigComplex(...)` | `()`<br>`(const BigFloat&: real)`<br>`(const BigFloat&: real, const BigFloat&: imaginary)`<br>`(long int: real)`<br>`(float: real)`<br>`(float: real, float: imaginary)` | — | 0, or a real part and an optional imaginary part |
+| `i` (static) | `()` | `BigComplex` | The imaginary unit |
+| `polar` (static) | `(const BigFloat&: magnitude, const BigFloat&: angle)` | `BigComplex` | The number with that magnitude and angle |
+| `real` | `()` | `BigFloat` | The real part |
+| `imaginary` | `()` | `BigFloat` | The imaginary part |
+| `magnitude` | `()` | `BigFloat` | The distance from 0 |
+| `argument` | `()` | `BigFloat` | The angle, from −π to π |
+| `conjugate` | `()` | `BigComplex` | The same number with the imaginary part negated |
+| `to_string` | `()`<br>`(unsigned long int: digits)` | `string` | Text such as `1 + 2i` |
+| `is_zero` | `()` | `bool` | Whether it's 0 |
+| `is_real` | `()` | `bool` | Whether the imaginary part is 0 |
+| `is_imaginary` | `()` | `bool` | Whether the real part is 0 |
+| `is_finite` | `()` | `bool` | Whether both parts are finite |
+| `operator-` | `()`<br>`(const BigComplex&: other)` | `BigComplex` | The negation, or the difference |
+| `operator+` | `(const BigComplex&: other)` | `BigComplex` | The sum |
+| `operator*` | `(const BigComplex&: other)` | `BigComplex` | The product |
+| `operator/` | `(const BigComplex&: other)` | `BigComplex` | The quotient |
+| `operator==` | `(const BigComplex&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const BigComplex&: other)` | `bool` | True when the two differ |
+| `operator+=` | `(const BigComplex&: other)` | `BigComplex&` | `a += b` is `a = a + b` |
+| `operator-=` | `(const BigComplex&: other)` | `BigComplex&` | `a -= b` is `a = a - b` |
+| `operator*=` | `(const BigComplex&: other)` | `BigComplex&` | `a *= b` is `a = a * b` |
+| `operator/=` | `(const BigComplex&: other)` | `BigComplex&` | `a /= b` is `a = a / b` |
+
+### `std::math::Complex<T>` (class)
+
+A complex number with parts of float type `T`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Complex(...)` | `()`<br>`(const T&: real)`<br>`(const T&: real, const T&: imaginary)` | — | 0, or a real part and an optional imaginary part |
+| `i` (static) | `()` | `Complex` | The imaginary unit |
+| `polar` (static) | `(const T&: magnitude, const T&: angle)` | `Complex` | The number with that magnitude and angle |
+| `real` | `()` | `T` | The real part |
+| `imaginary` | `()` | `T` | The imaginary part |
+| `magnitude` | `()` | `T` | The distance from 0 |
+| `magnitude_squared` | `()` | `T` | The magnitude squared, without a square root |
+| `argument` | `()` | `T` | The angle, from −π to π |
+| `conjugate` | `()` | `Complex` | The same number with the imaginary part negated |
+| `reciprocal` | `()` | `Complex` | 1 / z |
+| `to_string` | `()` | `string` | Text such as `1 + 2i` |
+| `is_zero` | `()` | `bool` | Whether it's 0 |
+| `is_real` | `()` | `bool` | Whether the imaginary part is 0 |
+| `is_imaginary` | `()` | `bool` | Whether the real part is 0 |
+| `is_finite` | `()` | `bool` | Whether both parts are finite |
+| `operator-` | `()`<br>`(const Complex&: other)`<br>`(const T&: other)` | `Complex` | The negation, or the difference |
+| `operator+` | `(const Complex&: other)`<br>`(const T&: other)` | `Complex` | The sum |
+| `operator*` | `(const Complex&: other)`<br>`(const T&: other)` | `Complex` | The product |
+| `operator/` | `(const Complex&: other)`<br>`(const T&: other)` | `Complex` | The quotient |
+| `operator==` | `(const Complex&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Complex&: other)` | `bool` | True when the two differ |
+| `operator+=` | `(const Complex&: other)` | `Complex&` | `a += b` is `a = a + b` |
+| `operator-=` | `(const Complex&: other)` | `Complex&` | `a -= b` is `a = a - b` |
+| `operator*=` | `(const Complex&: other)` | `Complex&` | `a *= b` is `a = a * b` |
+| `operator/=` | `(const Complex&: other)` | `Complex&` | `a /= b` is `a = a / b` |

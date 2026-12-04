@@ -1,0 +1,302 @@
+## std::errors
+format_error	Thrown by `printf` and `sprintf` when an argument doesn't fit its placeholder, or the placeholders and arguments don't match up
+input_error	Thrown by the `input_` functions when the input ends before a usable answer
+## std::io
+endl	Writes a line break and flushes
+ends	Writes a `\0`
+flush	Flushes the stream
+ws	Skips whitespace when reading
+emit_on_flush	Makes an `osyncstream` pass its output on at every flush
+noemit_on_flush	Makes an `osyncstream` keep its output until it's emitted or destroyed
+flush_emit	Flushes, and for an `osyncstream` passes its output on
+boolalpha	Writes and reads `bool` as `true` and `false`
+noboolalpha	Writes and reads `bool` as `1` and `0`
+base10	Writes integers in decimal
+hex	Writes integers in hexadecimal
+oct	Writes integers in octal
+bin	Writes integers in binary
+fixed	Writes floats with a fixed number of decimals
+scientific	Writes floats in scientific notation
+defaultfloat	Writes floats in the shortest form that reads back the same
+left	Pads on the right, so the value sits at the left
+right	Pads on the left, so the value sits at the right
+internal	Pads between the sign or base prefix and the digits
+showbase	Writes `0x`, `0` or `0b` before hex, octal or binary numbers
+noshowbase	Writes no base prefix
+showpoint	Always writes a decimal point
+noshowpoint	Writes a decimal point only when needed
+showpos	Writes `+` before positive numbers
+noshowpos	Writes no `+`
+skipws	Skips leading whitespace when reading (the default)
+noskipws	Reads whitespace too
+unitbuf	Flushes after every write
+nounitbuf	Buffers writes
+uppercase	Writes hex digits, `0X` and exponents in upper case
+nouppercase	Writes them in lower case
+setw	The width the next value is padded to
+setprecision	How many digits floats are written with
+setfill	The character used for padding
+setbase	The base integers are written in: 2, 8, 10 or 16
+setiosflags	Turns on format flags
+resetiosflags	Turns off format flags
+getline	Reads a line (up to `delim`) from `input` into `s`, without the delimiter
+sprintf	The values written into the `%` placeholders of `fmt`, as a `string` (or a `text`)
+printf	Writes the values into the `%` placeholders of `fmt`, to `cout` or to a stream given first
+print	Writes each value, to `cout` or to a stream given first
+println	Writes each value and a line break, to `cout` or to a stream given first
+set_unbuffered	Makes `cout` and `clog` flush after every write, or stops that
+is_unbuffered	Whether `cout` flushes after every write
+parse_int	A signed integer read from text in `base` (0 reads the base from a prefix); `undefined` when the text isn't one
+parse_uint	An unsigned integer read from text; `undefined` when the text isn't one
+parse_float	A float read from text; `undefined` when the text isn't one
+parse_bool	`true` for `true` or `1`, `false` for `false` or `0`, in any case; `undefined` otherwise
+parse_char	The single character in the text, or a quoted literal such as `'\n'`; `undefined` otherwise
+parse_string	The text, unquoting a quoted literal; `undefined` when it can't
+parse_text	The same as `parse_string`, giving a `text`
+input_integer	Shows `prompt` and reads a whole number, asking again until the answer is usable
+input_float	Shows `prompt` and reads a number, asking again until the answer is usable
+input_string	Shows `prompt` and reads the whole line
+input_text	Shows `prompt` and reads the whole line as `text`
+input_bool	Shows `prompt` and reads yes/no, `y`/`n`, `true`/`false` or `1`/`0`, asking again otherwise
+input_char	Shows `prompt` and reads a single character
+stdin_buf	The buffer behind `cin`
+stdout_buf	The buffer behind `cout`
+stderr_buf	The buffer behind `cerr` and `clog`
+cout	Standard output. It's flushed before `cin` reads and when the program ends
+cin	Standard input
+cerr	Standard error, unbuffered
+clog	Standard error, buffered
+streambuf	The base class of every stream buffer: where a stream's characters come from or go to
+ostream	An output stream, written to with `<<`
+ios_state	The state streams share: flags, error bits, width, precision, fill and buffer
+ios_base	The flags, error bits, open modes and seek directions shared by every stream
+ios	The base of `istream` and `ostream`: a buffer and the stream tied to it
+nativebuf	A stream buffer kept by the runtime
+filebuf	A stream buffer on a file
+stringbuf	A stream buffer on a `string`
+textbuf	A stream buffer on a `text`
+spanbuf	A stream buffer on a fixed block of characters
+syncbuf	A buffer that collects output and passes it on in one piece, so threads don't mix their lines
+manipulator	What `setw`, `hex` and the other manipulators are: a change to a stream's format
+istream	An input stream, read from with `>>`
+iostream	A stream that can be read and written
+ofstream	An output file stream
+ifstream	An input file stream
+fstream	A file stream for reading and writing
+*	String and text streams, which read from or write to a `string` or `text` in memory
+ostringstream	Writes into a `string`
+istringstream	Reads from a `string`
+stringstream	Reads and writes a `string`
+otextstream	Writes into a `text`
+itextstream	Reads from a `text`
+textstream	Reads and writes a `text`
+ospanstream	Writes into a fixed block of characters
+ispanstream	Reads from a fixed block of characters
+spanstream	Reads and writes a fixed block of characters
+osyncstream	An output stream whose writes reach the target in one piece when emitted, so threads don't mix their output
+## std::io::streambuf
+constructor	An empty buffer. It can't be copied
+sputn	Writes `s` and gives how many characters went
+sputc	Writes one character
+sgetc	Peeks at the next character without taking it
+sbumpc	Takes the next character
+snextc	Skips one character and peeks at the one after
+sungetc	Steps back one character
+sgetn	Takes up to `count` characters
+in_avail	How many characters can be read without waiting
+pubsync	Sends buffered output on; 0 when it worked
+pubseekoff	Moves the read or write position by `offset` from `dir`
+pubseekpos	Moves the read or write position to `pos`
+## std::io::ostream
+constructor	A stream on buffer `b`, optionally tied to another stream that's flushed first
+write	Writes `s` as is
+put	Writes one character
+flush	Sends buffered output on
+tellp	The write position
+seekp	Moves the write position
+operator<<	Writes a value with the stream's format
+## std::io::ios_state
+flags	The format flags
+state	The error bits
+width	The width for the next value
+precision	The float precision
+precision_set	Whether a precision was set
+fill	The padding character
+buf	The buffer
+tied	The stream flushed before this one reads
+## std::io::ios_base
+boolalpha	Flag: `bool` as words
+base10	Flag: decimal
+fixed	Flag: fixed decimals
+hex	Flag: hexadecimal
+internal	Flag: pad after the sign
+left	Flag: pad on the right
+oct	Flag: octal
+right	Flag: pad on the left
+scientific	Flag: scientific notation
+showbase	Flag: base prefixes
+showpoint	Flag: always a decimal point
+showpos	Flag: `+` before positives
+skipws	Flag: skip leading whitespace
+unitbuf	Flag: flush after every write
+uppercase	Flag: upper-case hex and exponents
+bin	Flag: binary
+basefield	The base flags together, for `setf`'s mask
+adjustfield	The padding flags together
+floatfield	The float flags together
+goodbit	No error
+badbit	The stream is broken
+eofbit	The input ended
+failbit	A read or write failed
+app	Open mode: write at the end
+binary	Open mode: no line-ending changes
+input	Open mode: for reading
+output	Open mode: for writing
+trunc	Open mode: empty the file first
+ate	Open mode: start at the end
+noreplace	Open mode: fail if the file exists
+seek_beg	Seek from the start
+seek_cur	Seek from the current position
+seek_end	Seek from the end
+constructor	No state. It can't be copied
+flags	The format flags, or sets them and gives the old ones
+setf	Turns on flags, optionally clearing `mask` first, and gives the old flags
+unsetf	Turns off flags
+width	The width for the next value, or sets it
+precision	The float precision, or sets it
+fill	The padding character, or sets it
+rdstate	The error bits
+good	Whether no error bit is set
+eof	Whether the input ended
+fail	Whether a read or write failed
+bad	Whether the stream is broken
+clear	Sets the error bits, clearing them by default
+setstate	Adds error bits
+share_state_with	Makes two streams share one state
+operator bool	The same as `!fail()`
+operator!	The same as `fail()`
+## std::io::ios
+constructor	A stream with no buffer
+rdbuf	The buffer, or sets it and gives the old one
+tie	The stream flushed before this one reads, or sets it
+copyfmt	Copies another stream's format
+## std::io::nativebuf
+constructor	An empty buffer
+native_handle	The runtime's handle for it
+sputn	Writes `s`
+sgetc	Peeks at the next character
+sbumpc	Takes the next character
+sungetc	Steps back one character
+in_avail	How many characters can be read without waiting
+pubsync	Sends buffered output on
+pubseekoff	Moves the position
+## std::io::filebuf
+constructor	A closed file buffer, or one on a standard handle (0, 1 or 2)
+open	Opens a file with a mode from `ios_base`; gives itself, or `nullptr` on failure
+is_open	Whether a file is open
+close	Closes the file; gives itself, or `nullptr` if none was open
+## std::io::stringbuf
+constructor	A buffer on an empty string or on `s`, with a mode
+contents	The string, or replaces it
+## std::io::textbuf
+constructor	A buffer on an empty text or on `s`, with a mode
+contents	The text, or replaces it
+## std::io::spanbuf
+constructor	A buffer on `size` characters at `data`
+span_data	The characters
+span_size	How many there are
+span	Switches to another block
+sputn	Writes `s`
+sgetc	Peeks at the next character
+sbumpc	Takes the next character
+sungetc	Steps back one character
+in_avail	How many characters can be read without waiting
+pubseekoff	Moves the position
+## std::io::syncbuf
+constructor	A buffer passing its output to `wrapped`
+emit	Passes the collected output on in one piece; gives whether it worked
+get_wrapped	The buffer it passes output to
+set_emit_on_sync	Sets whether a flush also emits
+sputn	Collects `s`
+pubsync	Flushes, emitting if set to
+## std::io::manipulator
+kind	What the manipulator does
+set	The flags it turns on
+mask	The flags it clears first
+number	The width, precision or base it sets
+fill_char	The fill character it sets
+## std::io::istream
+constructor	A stream on buffer `b`, optionally tied to a stream that's flushed before reading
+gcount	How many characters the last unformatted read took
+get	Reads one character
+peek	Looks at the next character without taking it
+unget	Steps back one character
+putback	Puts a character back
+ignore	Skips `n` characters, or up to and including `delim`
+getline	Reads a line into `s`, without the delimiter
+read	Reads `n` characters into `s`
+sync	Drops what's buffered
+tellg	The read position
+seekg	Moves the read position
+operator>>	Reads a value: a word, a character, a `bool` or a number
+## std::io::iostream
+constructor	A stream on buffer `b`, for reading and writing
+flags	The format flags, or sets them and gives the old ones
+setf	Turns on flags, optionally clearing `mask` first, and gives the old flags
+unsetf	Turns off flags
+width	The width for the next value, or sets it
+precision	The float precision, or sets it
+fill	The padding character, or sets it
+rdstate	The error bits
+good	Whether no error bit is set
+eof	Whether the input ended
+fail	Whether a read or write failed
+bad	Whether the stream is broken
+clear	Sets the error bits, clearing them by default
+setstate	Adds error bits
+share_state_with	Makes two streams share one state
+operator bool	The same as `!fail()`
+operator!	The same as `fail()`
+rdbuf	The buffer, or sets it
+tie	The tied stream, or sets it
+copyfmt	Copies another stream's format
+## std::io::ofstream
+constructor	A closed stream, or `path` opened for writing
+open	Opens `path` for writing; `fail()` says whether it worked
+is_open	Whether a file is open
+close	Closes the file
+## std::io::ifstream
+constructor	A closed stream, or `path` opened for reading
+open	Opens `path` for reading; `fail()` says whether it worked
+is_open	Whether a file is open
+close	Closes the file
+## std::io::fstream
+constructor	A closed stream, or `path` opened for reading and writing
+open	Opens `path` for reading and writing; `fail()` says whether it worked
+is_open	Whether a file is open
+close	Closes the file
+## std::io::*
+contents	What's in the string or text
+## std::io::ospanstream
+constructor	A stream on `size` characters at `data`
+span_data	The characters
+span_size	How many there are
+## std::io::ispanstream
+constructor	A stream on `size` characters at `data`
+span_data	The characters
+span_size	How many there are
+## std::io::spanstream
+constructor	A stream on `size` characters at `data`
+span_data	The characters
+span_size	How many there are
+## std::io::osyncstream
+constructor	Collects output for `target` (a stream or a buffer)
+emit	Passes the collected output on in one piece
+get_wrapped	The buffer it passes output to
+## std::traits
+has_ostream_operator	Whether `T` can be written with `<<`
+has_istream_operator	Whether `T` can be read with `>>`
+is_printable	Whether `print` and `println` can write `T`
+## std::concepts
+printable	True for types `print` and `println` can write
+readable	True for types `>>` can read

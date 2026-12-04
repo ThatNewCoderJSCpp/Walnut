@@ -123,13 +123,13 @@ The methods for `solve` are `"auto"` (a direct banded solve when the matrix is n
 
 ```walnut
 std::numerics::SparseMatrix<double>: m = std::numerics::SparseMatrix<double>(100);
-for (long int: i = 0; i < 100; i += 1) {
+for (long int: i = 0; i < 100; ++i) {
     m.add(i, i, 2.0);
     if (i > 0) then { m.add(i, i - 1, -1.0); }
     if (i < 99) then { m.add(i, i + 1, -1.0); }
 }
 Vec: b;
-for (long int: i = 0; i < 100; i += 1) {
+for (long int: i = 0; i < 100; ++i) {
     b.push_back(1.0);
 }
 const Vec: x = m.solve(b, "cg");
@@ -146,3 +146,58 @@ These throw a runtime error with a message saying what went wrong:
 - an index out of range in `time`, `state`, `rate`, `component` or `event_time`, or in `SparseMatrix::add`
 
 A solver that cannot keep its step size above the smallest allowed does not throw: it gives a solution with `ok()` false and the points up to where it stopped.
+
+## Reference
+
+Every public name in `numerics`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::numerics`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Float<T>` (concept) | | `bool` | True for the built-in float types, which every solver takes |
+| `solve<T>` | `(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1, const T&: relative_tolerance, const T&: absolute_tolerance)`<br>`(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1)` | `OdeSolution<T>` | Solves y′ = f(t, y) from `t0` to `t1` with adaptive Dormand–Prince 5(4), the one to use for most problems. The tolerances default to 1e-8 relative and 1e-10 absolute |
+| `solve_stiff<T>` | `(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1, const T&: relative_tolerance, const T&: absolute_tolerance)`<br>`(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1)` | `OdeSolution<T>` | Solves a stiff system with an adaptive implicit method, where `solve` would need tiny steps. The tolerances default to 1e-6 and 1e-9 |
+| `solve_fixed<T>` | `(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1, unsigned long int: steps, const string&: method)`<br>`(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1, unsigned long int: steps)` | `OdeSolution<T>` | Solves with `steps` equal steps of a named method: `"euler"`, `"midpoint"`, `"heun"`, `"rk4"` (the default), `"backward euler"`, `"trapezoid"`, `"bdf2"` or `"implicit midpoint"` |
+| `solve_until<T>` | `(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1, function(T, std::collections::Vector<T>) -> T: event, long int: direction)`<br>`(function(T, std::collections::Vector<T>) -> std::collections::Vector<T>: f, const T&: t0, const std::collections::Vector<T>&: y0, const T&: t1, function(T, std::collections::Vector<T>) -> T: event)` | `OdeSolution<T>` | Solves until `event(t, y)` first crosses zero, or `t1`. `direction` is `-1` for falling crossings, `1` for rising and `0` for both |
+| `solve_symplectic<T>` | `(function(T, std::collections::Vector<T>, std::collections::Vector<T>) -> std::collections::Vector<T>: acceleration, const T&: t0, const std::collections::Vector<T>&: q0, const std::collections::Vector<T>&: v0, const T&: t1, unsigned long int: steps, const string&: method)`<br>`(function(T, std::collections::Vector<T>, std::collections::Vector<T>) -> std::collections::Vector<T>: acceleration, const T&: t0, const std::collections::Vector<T>&: q0, const std::collections::Vector<T>&: v0, const T&: t1, unsigned long int: steps)` | `OdeSolution<T>` | Solves q″ = acceleration(t, q, v) with a method that keeps a conservative system's energy from drifting: `"verlet"` (the default), `"yoshida"` or `"euler"`. States are the positions followed by the velocities |
+| `newton<T>` | `(function(std::collections::Vector<T>) -> std::collections::Vector<T>: f, const std::collections::Vector<T>&: x0, const T&: tolerance, unsigned long int: max_iterations)`<br>`(function(std::collections::Vector<T>) -> std::collections::Vector<T>: f, const std::collections::Vector<T>&: x0)` | `std::collections::Vector<T>` | A root of f(x) = 0 near `x0`, with the Jacobian worked out numerically. `tolerance` defaults to 1e-12 and `max_iterations` to 50 |
+| `solve_linear<T>` | `(const std::collections::Vector<std::collections::Vector<T>>&: a, const std::collections::Vector<T>&: b)` | `std::collections::Vector<T>` | x with a·x = b, by LU with partial pivoting. `a` is a `Vector` of rows |
+
+### `std::numerics::OdeSolution<T>` (class)
+
+What every ODE solver gives: the stored points, their rates, and statistics about the run. `at(t)` interpolates between points.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `size` | `()` | `unsigned long int` | The number of stored points, including the start |
+| `ok` | `()` | `bool` | Whether the solver reached the end (or the event) |
+| `message` | `()` | `string` | Why it stopped early, when `ok()` is false |
+| `steps` | `()` | `unsigned long int` | How many steps were accepted |
+| `rejected` | `()` | `unsigned long int` | How many steps were rejected and retried smaller |
+| `evaluations` | `()` | `unsigned long int` | How many times `f` was called |
+| `stopped_by_event` | `()` | `bool` | Whether an event stopped the solver before `t1` |
+| `time` | `(unsigned long int: i)` | `T` | The time of point `i` |
+| `state` | `(unsigned long int: i)` | `std::collections::Vector<T>` | The state at point `i` |
+| `rate` | `(unsigned long int: i)` | `std::collections::Vector<T>` | The rate of change at point `i` |
+| `final_time` | `()` | `T` | The time of the last point |
+| `final_state` | `()` | `std::collections::Vector<T>` | The state at the last point |
+| `at` | `(const T&: time)` | `std::collections::Vector<T>` | The state at any time between the start and the end, interpolated with cubic Hermite curves |
+| `times` | `()` | `std::collections::Vector<T>` | Every stored time |
+| `component` | `(unsigned long int: k)` | `std::collections::Vector<T>` | Component `k` of the state at every stored time, ready to plot against `times()` |
+| `event_count` | `()` | `unsigned long int` | How many events were found |
+| `event_time` | `(unsigned long int: i)` | `T` | The time of event `i` |
+| `event_state` | `(unsigned long int: i)` | `std::collections::Vector<T>` | The state at event `i` |
+
+### `std::numerics::SparseMatrix<T>` (class)
+
+An n × n sparse matrix built entry by entry, for large linear systems.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `SparseMatrix(...)` | `(unsigned long int: size)` | — | An empty `size` × `size` matrix |
+| `add` | `(unsigned long int: row, unsigned long int: column, const T&: value)` | `void` | Adds `value` to an entry; adding to the same entry twice sums them |
+| `size` | `()` | `unsigned long int` | n, the number of rows and columns |
+| `entries` | `()` | `unsigned long int` | How many entries have been added |
+| `multiply` | `(const std::collections::Vector<T>&: x)` | `std::collections::Vector<T>` | m·x |
+| `solve` | `(const std::collections::Vector<T>&: b, const string&: method)` | `std::collections::Vector<T>` | x with m·x = b. `method` is `"auto"`, `"banded"`, `"gmres"`, `"cg"` (for symmetric positive definite matrices) or `"bicgstab"` |

@@ -1,0 +1,20 @@
+## std::random
+random_int	An integer from `lo` to `hi`, both included and in either order, every value equally likely; with no bounds, any value of `T`
+random_float	A float between `lo` and `hi`; with `decimals`, one with at most that many digits after the point, from `lo` to `hi` including both; with no bounds, from 0 up to but not including 1
+random_bool	`true` half the time, or with the given probability from 0 (never) to 1 (always)
+random_char	A letter or digit; a character from `lo` to `hi` (skipping the surrogates); or one of the characters of `alphabet`
+random_string	`length` random letters and digits, or `length` characters picked from `alphabet`
+random_text	The same as `random_string`, giving a `text`
+shuffle	Puts the elements of anything with `size()` and `[]` in a random order, every order equally likely
+Generator	A seeded random number generator (a 64-bit Mersenne Twister) with every function above as a method. The same seed gives the same sequence
+## std::random::Generator
+constructor	A generator starting from a random seed, or from `seed`
+seed	Starts the sequence again from `value`
+reseed	Starts again from a fresh random seed
+random_int	Like `std::random::random_int`, from this generator
+random_float	Like `std::random::random_float`, from this generator
+random_bool	Like `std::random::random_bool`, from this generator
+random_char	Like `std::random::random_char`, from this generator
+random_string	Like `std::random::random_string`, from this generator
+random_text	Like `std::random::random_text`, from this generator
+shuffle	Like `std::random::shuffle`, from this generator

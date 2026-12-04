@@ -1,0 +1,68 @@
+## std::errors
+optional_error	Thrown when a value is asked for and there is none, or a `Result` holds an error where a value was expected
+## std::optional
+none	Nothing. It converts to an empty `Optional` of any type, so it can be returned or assigned
+some	An `Optional` holding `value`, with `T` worked out from it
+make_optional	The same as `some`
+nothing	An empty `Optional<T>`
+ok	A value that converts to any `Result` whose value type is the type of `value`
+error	An error that converts to any `Result` whose error type is the type of `error`
+None	The type of `std::optional::none`
+Optional	A value of type `T` that may or may not be there, like C++'s `std::optional`
+Result	Either a value of type `T` or an error of type `E`, for functions that can fail
+Ok	What `std::optional::ok` gives: a value waiting to become a `Result`
+Err	What `std::optional::error` gives: an error waiting to become a `Result`
+## std::optional::None
+operator Optional<T>	Converts to an empty `Optional<T>`
+## std::optional::Optional
+constructor	Empty, or holding `value`
+has_value	True when there is a value
+reset	Empties it
+empty	True when there is no value
+is_some	True when there is a value
+is_none	True when there is no value
+operator bool	The same as `has_value()`. It's `explicit`, so an `Optional<bool>` is never mistaken for its value
+value	The value. Throws an `optional_error` when there is none
+expect	The value, or throws an `optional_error` with your `message`
+operator*	The same as `value()`
+get	A pointer to the value, or `nullptr`
+value_or	The value, or `fallback` when there is none
+value_or_else	The value, or `make()` when there is none
+set	Stores `value`, replacing any old one
+emplace	Stores `value` and gives back a reference to it
+take	Moves the value out and leaves it empty. Throws an `optional_error` when there is none
+take_or	Moves the value out, or gives `fallback` when there is none
+replace	Stores `value` and gives back the old `Optional`
+contains	Whether it holds a value equal to `value`
+map	An `Optional` of `func(value)`, or an empty one
+and_then	`func(value)`, where `func` itself returns an `Optional`, or an empty one
+or_else	Itself when it has a value, otherwise `func()`
+filter	Itself when it has a value that passes `pred`, otherwise an empty one
+if_present	Calls `func(value)` when there is a value
+or_value	Itself when it has a value, otherwise `other`
+swap	Exchanges with another `Optional`
+to_string	The value as a string, or `"none"`
+operator==	Equal when both are empty, or both hold equal values
+## std::optional::Result
+value_type	`T`
+error_type	`E`
+constructor	Neither a value nor an error until one is assigned
+ok	A `Result` holding `value`
+err	A `Result` holding `error`
+is_ok	True when it holds a value
+is_err	True when it holds an error
+operator bool	The same as `is_ok()`
+value	The value. Throws an `optional_error` when it holds an error
+error	The error. Throws an `optional_error` when it holds a value
+value_or	The value, or `fallback` when it holds an error
+ok_value	The value as an `Optional`, empty when it holds an error
+err_value	The error as an `Optional`, empty when it holds a value
+map	A `Result` with `func` applied to the value, keeping an error as it is
+map_error	A `Result` with `func` applied to the error, keeping a value as it is
+to_string	`ok(value)` or `error(e)` as text
+## std::optional::Ok
+value	The value
+operator Result<T, E>	Converts to a `Result` holding the value
+## std::optional::Err
+error	The error
+operator Result<T, E>	Converts to a `Result` holding the error

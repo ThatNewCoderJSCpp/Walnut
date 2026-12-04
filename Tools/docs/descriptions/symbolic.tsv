@@ -1,0 +1,128 @@
+## std::errors
+symbolic_error	Thrown for text that isn't a number, an expression that can't be evaluated, or a symbol left without a value
+## std::symbolic
+Real	True for the built-in float types and `BigFloat`, which `evaluate` can give
+Scalar	True for the number types that mix with expressions in arithmetic
+symbol	The symbol `name`, such as `symbol("x")`
+number	A number from any integer or float type or a `BigFloat`, or an exact number from text such as `"0.1"` or `"1/3"`
+rational	The exact fraction `numerator / denominator`
+pi	π, kept as a symbol rather than rounded
+e	e, kept as a symbol rather than rounded
+positive_infinity	∞
+operator+	An expression plus a number, either way round
+operator-	An expression minus a number, either way round
+operator*	An expression times a number, either way round
+operator/	An expression divided by a number, either way round
+operator**	An expression to a number's power, or a number to an expression's power
+Values	A value for each symbol, for `evaluate`
+Expression	A symbolic math expression that can be simplified, differentiated, substituted into and evaluated
+sqrt	√x
+cbrt	The cube root
+exp	eˣ
+ln	The natural log
+sin	Sine
+cos	Cosine
+tan	Tangent
+csc	Cosecant
+sec	Secant
+cot	Cotangent
+arcsin	Inverse sine
+arccos	Inverse cosine
+arctan	Inverse tangent
+arccsc	Inverse cosecant
+arcsec	Inverse secant
+arccot	Inverse cotangent
+sinh	Hyperbolic sine
+cosh	Hyperbolic cosine
+tanh	Hyperbolic tangent
+csch	Hyperbolic cosecant
+sech	Hyperbolic secant
+coth	Hyperbolic cotangent
+arcsinh	Inverse hyperbolic sine
+arccosh	Inverse hyperbolic cosine
+arctanh	Inverse hyperbolic tangent
+arccsch	Inverse hyperbolic cosecant
+arcsech	Inverse hyperbolic secant
+arccoth	Inverse hyperbolic cotangent
+sinc	sin(x) / x
+normalized_sinc	sin(πx) / (πx)
+erf	The error function
+erfc	The complementary error function, 1 − erf
+erfi	The imaginary error function
+inv_erf	The inverse error function
+inv_erfc	The inverse of erfc
+inv_erfi	The inverse of erfi
+gamma	The gamma function Γ
+factorial	x!, which is Γ(x + 1)
+digamma	ψ, the derivative of ln Γ
+trigamma	ψ′, the derivative of digamma
+riemann_zeta	The Riemann zeta function ζ
+dilogarithm	Li₂
+trilogarithm	Li₃
+exp_integral	The exponential integral Ei
+log_integral	The logarithmic integral li
+sin_integral	The sine integral Si
+cos_integral	The cosine integral Ci
+sinh_integral	The hyperbolic sine integral Shi
+cosh_integral	The hyperbolic cosine integral Chi
+fresnel_s	The Fresnel integral S
+fresnel_c	The Fresnel integral C
+gudermannian	The Gudermannian function
+inv_gudermannian	The inverse Gudermannian function
+abs	The absolute value
+floor	Rounded down
+ceiling	Rounded up
+round	Rounded to the nearest whole number
+trunc	Rounded toward zero
+fractional_part	x minus its floor
+sign	−1, 0 or 1
+unit_step	The Heaviside step: 0 below zero, 1 from zero on
+pow	`base` to the power `exponent`
+root	The `n`th root
+log	The log of `x` in base `base`
+log2	The base-2 log
+log10	The base-10 log
+beta	The beta function B(a, b)
+polygamma	The `n`th derivative of digamma
+lambert_w	The Lambert W function, on the principal branch or `branch`
+polylog	The polylogarithm Liₛ(x)
+combination	n choose k
+permutation	The number of ordered picks of k from n
+## std::symbolic::Values
+constructor	No values
+set	Gives the symbol `name` a value
+has	Whether `name` has a value
+clear	Forgets every value
+size	How many symbols have values
+## std::symbolic::Expression
+constructor	An empty, invalid expression
+node	The expression's internal tree, for the library's own use
+is_valid	False only for an empty `Expression()`
+is_number	Whether it's an exact number
+is_integer	Whether it's an exact whole number
+is_variable	Whether it's a single symbol
+is_constant	Whether it has no symbols, such as `pi() / 2`
+is_zero	Whether it simplifies to 0
+identical	Whether two expressions are written the same way (`==` checks whether they're equal after simplifying)
+depends_on	Whether the symbol `name` appears in it
+variable_count	How many different symbols it uses
+variable_name	The name of symbol `index`
+numerator	An exact number's numerator, as digits
+denominator	An exact number's denominator, as digits
+to_string	A readable form such as `x^2 * sin(x) + 3 * x - 5/2`
+to_text	The same as `to_string()`, as a `text`
+to_mathtext	The expression in MathText's brace form, for typesetting
+to_mathtext_infix	The expression in MathText's infix form
+simplify	Numbers folded and like terms combined
+full_simplify	A stronger, slower simplification that also uses identities
+derivative	The derivative with respect to `name`, or the `order`th one
+substitute	The symbol `name` replaced by another expression or a number
+evaluate	The value in `T`: of an expression with no symbols, with one symbol set, or with symbols from a `Values<T>`
+operator-	The negation, or the difference
+operator+	The sum
+operator*	The product
+operator/	The quotient
+operator**	This to the power `o`
+operator%	The remainder after dividing by `o`
+operator==	True when the difference simplifies to 0
+operator!=	True when the difference doesn't simplify to 0

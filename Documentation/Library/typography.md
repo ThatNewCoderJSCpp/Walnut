@@ -63,3 +63,100 @@ This prints `Georgia 32 rgb(0, 0, 128) 1 1` and `1 0`.
 ## Errors
 
 `set_font` throws a `std::errors::typography_error` for an unknown font. Its `what()` (or its `message` field) says which name it was.
+
+## Reference
+
+Every public name in `typography`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::typography_error` (class)
+
+Thrown for a font name Fizmo doesn't know.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `typography_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::typography`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `font_names` | `()` | `std::collections::Vector<string>` | Every font name `set_font` accepts |
+
+#### `FontWeight` (enum)
+
+How heavy the letters are, from thin to black Values: `thin`, `extra_light`, `light`, `normal`, `medium`, `semi_bold`, `bold`, `extra_bold`, `black`.
+
+#### `TextAlign` (enum)
+
+How lines sit in their box: left, right, center or justified Values: `left`, `center`, `right`, `justify`.
+
+#### `TextOverflow` (enum)
+
+What happens to text too big for its box: `visible`, `clip`, `ellipsis` or `word_wrap` Values: `visible`, `clip`, `ellipsis`, `word_wrap`.
+
+#### `TextTransform` (enum)
+
+Case changes applied when drawing: `none`, `uppercase`, `lowercase` or `capitalize` Values: `none`, `uppercase`, `lowercase`, `capitalize`.
+
+### `std::typography::TextMetrics` (struct)
+
+The measured size of some text, as the renderer's `measure_text` gives it.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `width` (field) | | `unsigned long int` | The width in pixels |
+| `height` (field) | | `unsigned long int` | The height in pixels |
+| `ascent` (field) | | `unsigned long int` | How far the text reaches above the baseline |
+| `descent` (field) | | `long int` | How far the text reaches below the baseline |
+| `TextMetrics(...)` | `()`<br>`(unsigned long int: w, unsigned long int: h, unsigned long int: a, long int: d)` | — | Empty metrics, or the given width, height, ascent and descent |
+| `is_empty` | `()` | `bool` | True when the text takes no space |
+| `to_string` | `()` | `string` | The metrics as text |
+
+### `std::typography::TextStyle` (class)
+
+How text looks: font, size, color, weight, decorations, spacing and layout in a box.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `TextStyle(...)` | `()`<br>`(float: size, unsigned long int: rgba)` | — | The default style, or a size in pixels and a packed RGBA color |
+| `make` (static) | `(float: size, const Color&: color = Color(0, 0, 0))` | `TextStyle` | A style with a size in pixels and a color, black by default |
+| `is_font` (static) | `(const string&: name)` | `bool` | Whether a font name is known |
+| `set_font` | `(const string&: name)` | `void` | Sets the font by name, such as `"Arial"`. Case, spaces, `-` and `_` don't matter. Throws a `typography_error` for an unknown name |
+| `font` | `()` | `string` | The font's name, or empty for the default font |
+| `clear_font` | `()` | `void` | Goes back to the default font |
+| `set_size` | `(float: px)` | `void` | Sets the size in pixels |
+| `size` | `()` | `float` | The size in pixels |
+| `set_bold` | `(bool: on = true)` | `void` | Turns bold on or off |
+| `bold` | `()` | `bool` | Whether it's bold |
+| `set_italic` | `(bool: on = true)` | `void` | Turns italic on or off |
+| `italic` | `()` | `bool` | Whether it's italic |
+| `set_underline` | `(bool: on = true)` | `void` | Turns underlining on or off |
+| `underline` | `()` | `bool` | Whether it's underlined |
+| `set_strikethrough` | `(bool: on = true)` | `void` | Turns the line through the text on or off |
+| `strikethrough` | `()` | `bool` | Whether it's struck through |
+| `set_overline` | `(bool: on = true)` | `void` | Turns the line above the text on or off |
+| `overline` | `()` | `bool` | Whether it has a line above |
+| `set_letter_spacing` | `(float: px)` | `void` | Extra space between letters, in pixels |
+| `letter_spacing` | `()` | `float` | The extra space between letters |
+| `set_word_spacing` | `(float: px)` | `void` | Extra space between words, in pixels |
+| `set_line_height` | `(float: multiple)` | `void` | The line height as a multiple of the font size |
+| `line_height` | `()` | `float` | The line height multiple |
+| `set_opacity` | `(float: opacity)` | `void` | How opaque the text is, 0 to 1 |
+| `clear_background` | `()` | `void` | Removes the background color |
+| `clear_outline` | `()` | `void` | Removes the outline |
+| `clear_shadow` | `()` | `void` | Removes the shadow |
+| `set_max_lines` | `(unsigned long int: count)` | `void` | The most lines shown in a box |
+| `set_indent` | `(float: px)` | `void` | Indents the first line of a box, in pixels |
+| `set_color` | `(const Color&: c)` | `void` | Sets the text color |
+| `color` | `()` | `Color` | The text color |
+| `set_background` | `(const Color&: c)` | `void` | Sets a color behind the text |
+| `set_weight` | `(FontWeight: weight)` | `void` | Sets the weight |
+| `weight` | `()` | `FontWeight` | The weight |
+| `set_align` | `(TextAlign: a)` | `void` | Sets how lines sit in their box |
+| `align` | `()` | `TextAlign` | How lines sit in their box |
+| `set_overflow` | `(TextOverflow: o)` | `void` | Sets what happens to text too big for its box |
+| `set_transform` | `(TextTransform: t)` | `void` | Sets the case change applied when drawing |
+| `set_outline` | `(const Color&: c, float: width = 1.0)` | `void` | Draws an outline of `width` pixels in color `c` around the letters |
+| `set_shadow` | `(float: dx, float: dy, float: blur = 0.0, const Color&: c = Color(0, 0, 0, 128))` | `void` | Draws a shadow offset by `dx`, `dy`, blurred by `blur`, in color `c` |

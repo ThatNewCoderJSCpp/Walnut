@@ -105,7 +105,7 @@ import module.threading
 using namespace std::io;
 
 function main() -> int {
-    for (int: i = 1; i <= 3; i++) {
+    for (int: i = 1; i <= 3; ++i) {
         print("working ", i, "... ", flush);
         std::threading::this_thread::sleep_for(200);
     }
@@ -621,3 +621,452 @@ Importing io adds three [traits](core.md#checking-what-a-type-can-do) for checki
 - There are no wide-character streams (`wcout` and so on); `char`, `string` and `text` are already Unicode.
 - `print`, `println`, `printf` and `sprintf` are added. `printf` and `sprintf` follow C's `%` placeholders, but check every argument's type and throw `std::errors::format_error` on a mismatch.
 - Locales (`imbue`) aren't supported.
+
+## Reference
+
+Every public name in `io`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::format_error` (class)
+
+Thrown by `printf` and `sprintf` when an argument doesn't fit its placeholder, or the placeholders and arguments don't match up.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `format_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::errors::input_error` (class)
+
+Thrown by the `input_` functions when the input ends before a usable answer.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `input_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::io`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `endl` (constant) | `= manipulator{1, 0, 0, 0, ' '}` | `const manipulator` | Writes a line break and flushes |
+| `ends` (constant) | `= manipulator{2, 0, 0, 0, ' '}` | `const manipulator` | Writes a `\0` |
+| `flush` (constant) | `= manipulator{3, 0, 0, 0, ' '}` | `const manipulator` | Flushes the stream |
+| `ws` (constant) | `= manipulator{4, 0, 0, 0, ' '}` | `const manipulator` | Skips whitespace when reading |
+| `emit_on_flush` (constant) | `= manipulator{8, 0, 0, 1, ' '}` | `const manipulator` | Makes an `osyncstream` pass its output on at every flush |
+| `noemit_on_flush` (constant) | `= manipulator{8, 0, 0, 0, ' '}` | `const manipulator` | Makes an `osyncstream` keep its output until it's emitted or destroyed |
+| `flush_emit` (constant) | `= manipulator{9, 0, 0, 0, ' '}` | `const manipulator` | Flushes, and for an `osyncstream` passes its output on |
+| `boolalpha` (constant) | `= manipulator{0, 1, 1, 0, ' '}` | `const manipulator` | Writes and reads `bool` as `true` and `false` |
+| `noboolalpha` (constant) | `= manipulator{0, 0, 1, 0, ' '}` | `const manipulator` | Writes and reads `bool` as `1` and `0` |
+| `base10` (constant) | `= manipulator{0, 2, 32842, 0, ' '}` | `const manipulator` | Writes integers in decimal |
+| `hex` (constant) | `= manipulator{0, 8, 32842, 0, ' '}` | `const manipulator` | Writes integers in hexadecimal |
+| `oct` (constant) | `= manipulator{0, 64, 32842, 0, ' '}` | `const manipulator` | Writes integers in octal |
+| `bin` (constant) | `= manipulator{0, 32768, 32842, 0, ' '}` | `const manipulator` | Writes integers in binary |
+| `fixed` (constant) | `= manipulator{0, 4, 260, 0, ' '}` | `const manipulator` | Writes floats with a fixed number of decimals |
+| `scientific` (constant) | `= manipulator{0, 256, 260, 0, ' '}` | `const manipulator` | Writes floats in scientific notation |
+| `defaultfloat` (constant) | `= manipulator{0, 0, 260, 0, ' '}` | `const manipulator` | Writes floats in the shortest form that reads back the same |
+| `left` (constant) | `= manipulator{0, 32, 176, 0, ' '}` | `const manipulator` | Pads on the right, so the value sits at the left |
+| `right` (constant) | `= manipulator{0, 128, 176, 0, ' '}` | `const manipulator` | Pads on the left, so the value sits at the right |
+| `internal` (constant) | `= manipulator{0, 16, 176, 0, ' '}` | `const manipulator` | Pads between the sign or base prefix and the digits |
+| `showbase` (constant) | `= manipulator{0, 512, 512, 0, ' '}` | `const manipulator` | Writes `0x`, `0` or `0b` before hex, octal or binary numbers |
+| `noshowbase` (constant) | `= manipulator{0, 0, 512, 0, ' '}` | `const manipulator` | Writes no base prefix |
+| `showpoint` (constant) | `= manipulator{0, 1024, 1024, 0, ' '}` | `const manipulator` | Always writes a decimal point |
+| `noshowpoint` (constant) | `= manipulator{0, 0, 1024, 0, ' '}` | `const manipulator` | Writes a decimal point only when needed |
+| `showpos` (constant) | `= manipulator{0, 2048, 2048, 0, ' '}` | `const manipulator` | Writes `+` before positive numbers |
+| `noshowpos` (constant) | `= manipulator{0, 0, 2048, 0, ' '}` | `const manipulator` | Writes no `+` |
+| `skipws` (constant) | `= manipulator{0, 4096, 4096, 0, ' '}` | `const manipulator` | Skips leading whitespace when reading (the default) |
+| `noskipws` (constant) | `= manipulator{0, 0, 4096, 0, ' '}` | `const manipulator` | Reads whitespace too |
+| `unitbuf` (constant) | `= manipulator{0, 8192, 8192, 0, ' '}` | `const manipulator` | Flushes after every write |
+| `nounitbuf` (constant) | `= manipulator{0, 0, 8192, 0, ' '}` | `const manipulator` | Buffers writes |
+| `uppercase` (constant) | `= manipulator{0, 16384, 16384, 0, ' '}` | `const manipulator` | Writes hex digits, `0X` and exponents in upper case |
+| `nouppercase` (constant) | `= manipulator{0, 0, 16384, 0, ' '}` | `const manipulator` | Writes them in lower case |
+| `setw` | `(unsigned long int: n)` | `manipulator` | The width the next value is padded to |
+| `setprecision` | `(unsigned long int: n)` | `manipulator` | How many digits floats are written with |
+| `setfill` | `(char: c)` | `manipulator` | The character used for padding |
+| `setbase` | `(unsigned int: base)` | `manipulator` | The base integers are written in: 2, 8, 10 or 16 |
+| `setiosflags` | `(unsigned int: f)` | `manipulator` | Turns on format flags |
+| `resetiosflags` | `(unsigned int: f)` | `manipulator` | Turns off format flags |
+| `getline` | `(istream&: input, string&: s, char: delim = '\n')`<br>`(istream&: input, text&: t, char: delim = '\n')` | `istream&` | Reads a line (up to `delim`) from `input` into `s`, without the delimiter |
+| `stdin_buf` (variable) | `= filebuf(0)` | `filebuf` | The buffer behind `cin` |
+| `stdout_buf` (variable) | `= filebuf(1)` | `filebuf` | The buffer behind `cout` |
+| `stderr_buf` (variable) | `= filebuf(2)` | `filebuf` | The buffer behind `cerr` and `clog` |
+| `cout` (variable) |  | `ostream` | Standard output. It's flushed before `cin` reads and when the program ends |
+| `cin` (variable) | `= istream(&stdin_buf, &cout)` | `istream` | Standard input |
+| `cerr` (variable) |  | `ostream` | Standard error, unbuffered |
+| `clog` (variable) |  | `ostream` | Standard error, buffered |
+| `sprintf<Ts>` | `(const string&: fmt, const Ts&...: args)`<br>`(const text&: fmt, const Ts&...: args)` | `string`<br>`text` | The values written into the `%` placeholders of `fmt`, as a `string` (or a `text`) |
+| `printf<Ts>` | `(const string&: fmt, const Ts&...: args)`<br>`(const text&: fmt, const Ts&...: args)`<br>`(ostream&: out, const string&: fmt, const Ts&...: args)`<br>`(ostream&: out, const text&: fmt, const Ts&...: args)` | `void` | Writes the values into the `%` placeholders of `fmt`, to `cout` or to a stream given first |
+| `print` | `()`<br>`(const T&: first, const Ts&...: rest)` | `void` | Writes each value, to `cout` or to a stream given first |
+| `println` | `()`<br>`(const T&: first, const Ts&...: rest)` | `void` | Writes each value and a line break, to `cout` or to a stream given first |
+| `set_unbuffered` | `(bool: on = true)` | `void` | Makes `cout` and `clog` flush after every write, or stops that |
+| `is_unbuffered` | `()` | `bool` | Whether `cout` flushes after every write |
+| `parse_int<T>` | `(const string&: s, unsigned int: base = 10)`<br>`(const text&: s, unsigned int: base = 10)` | `T` | A signed integer read from text in `base` (0 reads the base from a prefix); `undefined` when the text isn't one |
+| `parse_uint<T>` | `(const string&: s, unsigned int: base = 10)`<br>`(const text&: s, unsigned int: base = 10)` | `T` | An unsigned integer read from text; `undefined` when the text isn't one |
+| `parse_float<T>` | `(const string&: s)`<br>`(const text&: s)` | `T` | A float read from text; `undefined` when the text isn't one |
+| `parse_bool` | `(const string&: s)`<br>`(const text&: s)` | `special(bool)` | `true` for `true` or `1`, `false` for `false` or `0`, in any case; `undefined` otherwise |
+| `parse_char` | `(const string&: s)`<br>`(const text&: s)` | `special(char)` | The single character in the text, or a quoted literal such as `'\n'`; `undefined` otherwise |
+| `parse_string` | `(const string&: s)`<br>`(const text&: s)` | `special(string)` | The text, unquoting a quoted literal; `undefined` when it can't |
+| `input_integer<T>` | `(istream&: input, const string&: prompt = "")`<br>`(const string&: prompt = "")` | `T` | Shows `prompt` and reads a whole number, asking again until the answer is usable |
+| `input_float<T>` | `(istream&: input, const string&: prompt = "")`<br>`(const string&: prompt = "")` | `T` | Shows `prompt` and reads a number, asking again until the answer is usable |
+| `input_string` | `(istream&: input, const string&: prompt = "")`<br>`(const string&: prompt = "")` | `string` | Shows `prompt` and reads the whole line |
+| `input_text` | `(istream&: input, const string&: prompt = "")`<br>`(const string&: prompt = "")` | `text` | Shows `prompt` and reads the whole line as `text` |
+| `input_bool` | `(istream&: input, const string&: prompt = "")`<br>`(const string&: prompt = "")` | `bool` | Shows `prompt` and reads yes/no, `y`/`n`, `true`/`false` or `1`/`0`, asking again otherwise |
+| `input_char` | `(istream&: input, const string&: prompt = "")`<br>`(const string&: prompt = "")` | `char` | Shows `prompt` and reads a single character |
+| `parse_text` | `(const string&: s)`<br>`(const text&: s)` | `special(text)` | The same as `parse_string`, giving a `text` |
+
+### `std::io::streambuf` (class)
+
+The base class of every stream buffer: where a stream's characters come from or go to.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `streambuf(...)` | `()` | — | An empty buffer. It can't be copied |
+| `sputn` | `(const string&: s)` | `unsigned long int` | Writes `s` and gives how many characters went |
+| `sputc` | `(char: c)` | `bool` | Writes one character |
+| `sgetc` | `(char&: out)` | `bool` | Peeks at the next character without taking it |
+| `sbumpc` | `(char&: out)` | `bool` | Takes the next character |
+| `snextc` | `(char&: out)` | `bool` | Skips one character and peeks at the one after |
+| `sungetc` | `()` | `bool` | Steps back one character |
+| `sgetn` | `(unsigned long int: count)` | `string` | Takes up to `count` characters |
+| `in_avail` | `()` | `unsigned long int` | How many characters can be read without waiting |
+| `pubsync` | `()` | `int` | Sends buffered output on; 0 when it worked |
+| `pubseekoff` | `(long int: offset, unsigned int: dir, unsigned int: which = 12)` | `unsigned long int` | Moves the read or write position by `offset` from `dir` |
+| `pubseekpos` | `(unsigned long int: pos, unsigned int: which = 12)` | `unsigned long int` | Moves the read or write position to `pos` |
+
+### `std::io::ostream` (class)
+
+An output stream, written to with `<<`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ostream(...)` | `(streambuf*: b, ostream*: tied = nullptr, unsigned int: extra_flags = 0)` | — | A stream on buffer `b`, optionally tied to another stream that's flushed first |
+| `write` | `(const string&: s)` | `ostream&` | Writes `s` as is |
+| `put` | `(char: c)` | `ostream&` | Writes one character |
+| `flush` | `()` | `ostream&` | Sends buffered output on |
+| `tellp` | `()` | `unsigned long int` | The write position |
+| `seekp` | `(unsigned long int: pos)`<br>`(long int: offset, unsigned int: dir)` | `ostream&` | Moves the write position |
+| `operator<<` | `(const string&: s)`<br>`(const text&: t)`<br>`(const var&: v)`<br>`(char: c)`<br>`(bool: b)`<br>`(T: v)`<br>`(streambuf*: source)`<br>`(const manipulator&: m)`<br>`(const T&: value)` | `ostream&` | Writes a value with the stream's format |
+
+### `std::io::ios_state` (struct)
+
+The state streams share: flags, error bits, width, precision, fill and buffer.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `flags` (field) | | `unsigned int` | The format flags |
+| `state` (field) | | `unsigned int` | The error bits |
+| `width` (field) | | `unsigned long int` | The width for the next value |
+| `precision` (field) | | `unsigned long int` | The float precision |
+| `precision_set` (field) | | `bool` | Whether a precision was set |
+| `fill` (field) | | `char` | The padding character |
+| `buf` (field) | | `streambuf*` | The buffer |
+| `tied` (field) | | `ostream*` | The stream flushed before this one reads |
+
+### `std::io::ios_base` (class)
+
+The flags, error bits, open modes and seek directions shared by every stream.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `boolalpha` (field) | | `static constexpr unsigned int` | Flag: `bool` as words |
+| `base10` (field) | | `static constexpr unsigned int` | Flag: decimal |
+| `fixed` (field) | | `static constexpr unsigned int` | Flag: fixed decimals |
+| `hex` (field) | | `static constexpr unsigned int` | Flag: hexadecimal |
+| `internal` (field) | | `static constexpr unsigned int` | Flag: pad after the sign |
+| `left` (field) | | `static constexpr unsigned int` | Flag: pad on the right |
+| `oct` (field) | | `static constexpr unsigned int` | Flag: octal |
+| `right` (field) | | `static constexpr unsigned int` | Flag: pad on the left |
+| `scientific` (field) | | `static constexpr unsigned int` | Flag: scientific notation |
+| `showbase` (field) | | `static constexpr unsigned int` | Flag: base prefixes |
+| `showpoint` (field) | | `static constexpr unsigned int` | Flag: always a decimal point |
+| `showpos` (field) | | `static constexpr unsigned int` | Flag: `+` before positives |
+| `skipws` (field) | | `static constexpr unsigned int` | Flag: skip leading whitespace |
+| `unitbuf` (field) | | `static constexpr unsigned int` | Flag: flush after every write |
+| `uppercase` (field) | | `static constexpr unsigned int` | Flag: upper-case hex and exponents |
+| `bin` (field) | | `static constexpr unsigned int` | Flag: binary |
+| `basefield` (field) | | `static constexpr unsigned int` | The base flags together, for `setf`'s mask |
+| `adjustfield` (field) | | `static constexpr unsigned int` | The padding flags together |
+| `floatfield` (field) | | `static constexpr unsigned int` | The float flags together |
+| `goodbit` (field) | | `static constexpr unsigned int` | No error |
+| `badbit` (field) | | `static constexpr unsigned int` | The stream is broken |
+| `eofbit` (field) | | `static constexpr unsigned int` | The input ended |
+| `failbit` (field) | | `static constexpr unsigned int` | A read or write failed |
+| `app` (field) | | `static constexpr unsigned int` | Open mode: write at the end |
+| `binary` (field) | | `static constexpr unsigned int` | Open mode: no line-ending changes |
+| `input` (field) | | `static constexpr unsigned int` | Open mode: for reading |
+| `output` (field) | | `static constexpr unsigned int` | Open mode: for writing |
+| `trunc` (field) | | `static constexpr unsigned int` | Open mode: empty the file first |
+| `ate` (field) | | `static constexpr unsigned int` | Open mode: start at the end |
+| `noreplace` (field) | | `static constexpr unsigned int` | Open mode: fail if the file exists |
+| `seek_beg` (field) | | `static constexpr unsigned int` | Seek from the start |
+| `seek_cur` (field) | | `static constexpr unsigned int` | Seek from the current position |
+| `seek_end` (field) | | `static constexpr unsigned int` | Seek from the end |
+| `ios_base(...)` | `()` | — | No state. It can't be copied |
+| `flags` | `()`<br>`(unsigned int: f)` | `unsigned int` | The format flags, or sets them and gives the old ones |
+| `setf` | `(unsigned int: f)`<br>`(unsigned int: f, unsigned int: mask)` | `unsigned int` | Turns on flags, optionally clearing `mask` first, and gives the old flags |
+| `unsetf` | `(unsigned int: mask)` | `void` | Turns off flags |
+| `width` | `()`<br>`(unsigned long int: w)` | `unsigned long int` | The width for the next value, or sets it |
+| `precision` | `()`<br>`(unsigned long int: p)` | `unsigned long int` | The float precision, or sets it |
+| `fill` | `()`<br>`(char: c)` | `char` | The padding character, or sets it |
+| `rdstate` | `()` | `unsigned int` | The error bits |
+| `good` | `()` | `bool` | Whether no error bit is set |
+| `eof` | `()` | `bool` | Whether the input ended |
+| `fail` | `()` | `bool` | Whether a read or write failed |
+| `bad` | `()` | `bool` | Whether the stream is broken |
+| `clear` | `(unsigned int: s = 0)` | `void` | Sets the error bits, clearing them by default |
+| `setstate` | `(unsigned int: s)` | `void` | Adds error bits |
+| `share_state_with` | `(ios_base&: other)` | `void` | Makes two streams share one state |
+| `operator bool` | `()` | `bool` | The same as `!fail()` |
+| `operator!` | `()` | `bool` | The same as `fail()` |
+
+### `std::io::ios` (class)
+
+The base of `istream` and `ostream`: a buffer and the stream tied to it.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ios(...)` | `()` | — | A stream with no buffer |
+| `rdbuf` | `()`<br>`(streambuf*: b)` | `streambuf*` | The buffer, or sets it and gives the old one |
+| `tie` | `()`<br>`(ostream*: t)` | `ostream*` | The stream flushed before this one reads, or sets it |
+| `copyfmt` | `(const ios&: other)` | `ios&` | Copies another stream's format |
+
+### `std::io::nativebuf` (class)
+
+A stream buffer kept by the runtime.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `nativebuf(...)` | `()` | — | An empty buffer |
+| `sputn` | `(const string&: s)` | `unsigned long int` | Writes `s` |
+| `sgetc` | `(char&: out)` | `bool` | Peeks at the next character |
+| `sbumpc` | `(char&: out)` | `bool` | Takes the next character |
+| `sungetc` | `()` | `bool` | Steps back one character |
+| `in_avail` | `()` | `unsigned long int` | How many characters can be read without waiting |
+| `pubsync` | `()` | `int` | Sends buffered output on |
+| `pubseekoff` | `(long int: offset, unsigned int: dir, unsigned int: which = 12)` | `unsigned long int` | Moves the position |
+
+### `std::io::filebuf` (class)
+
+A stream buffer on a file.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `filebuf(...)` | `()`<br>`(unsigned long int: standard_handle)` | — | A closed file buffer, or one on a standard handle (0, 1 or 2) |
+| `open` | `(const string&: path, unsigned int: mode)` | `filebuf*` | Opens a file with a mode from `ios_base`; gives itself, or `nullptr` on failure |
+| `is_open` | `()` | `bool` | Whether a file is open |
+| `close` | `()` | `filebuf*` | Closes the file; gives itself, or `nullptr` if none was open |
+
+### `std::io::stringbuf` (class)
+
+A stream buffer on a `string`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `stringbuf(...)` | `(unsigned int: mode = 12)`<br>`(const string&: s, unsigned int: mode = 12)` | — | A buffer on an empty string or on `s`, with a mode |
+| `contents` | `()`<br>`(const string&: s)` | `string`<br>`void` | The string, or replaces it |
+
+### `std::io::textbuf` (class)
+
+A stream buffer on a `text`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `textbuf(...)` | `(unsigned int: mode = 12)`<br>`(const text&: s, unsigned int: mode = 12)` | — | A buffer on an empty text or on `s`, with a mode |
+| `contents` | `()`<br>`(const text&: s)` | `text`<br>`void` | The text, or replaces it |
+
+### `std::io::spanbuf` (class)
+
+A stream buffer on a fixed block of characters.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `spanbuf(...)` | `(char*: data, unsigned long int: size, unsigned int: mode = 12)` | — | A buffer on `size` characters at `data` |
+| `span_data` | `()` | `char*` | The characters |
+| `span_size` | `()` | `unsigned long int` | How many there are |
+| `span` | `(char*: data, unsigned long int: size)` | `void` | Switches to another block |
+| `sputn` | `(const string&: s)` | `unsigned long int` | Writes `s` |
+| `sgetc` | `(char&: out)` | `bool` | Peeks at the next character |
+| `sbumpc` | `(char&: out)` | `bool` | Takes the next character |
+| `sungetc` | `()` | `bool` | Steps back one character |
+| `in_avail` | `()` | `unsigned long int` | How many characters can be read without waiting |
+| `pubseekoff` | `(long int: offset, unsigned int: dir, unsigned int: which = 12)` | `unsigned long int` | Moves the position |
+
+### `std::io::syncbuf` (class)
+
+A buffer that collects output and passes it on in one piece, so threads don't mix their lines.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `syncbuf(...)` | `(streambuf*: wrapped = nullptr)` | — | A buffer passing its output to `wrapped` |
+| `emit` | `()` | `bool` | Passes the collected output on in one piece; gives whether it worked |
+| `get_wrapped` | `()` | `streambuf*` | The buffer it passes output to |
+| `set_emit_on_sync` | `(bool: on)` | `void` | Sets whether a flush also emits |
+| `sputn` | `(const string&: s)` | `unsigned long int` | Collects `s` |
+| `pubsync` | `()` | `int` | Flushes, emitting if set to |
+
+### `std::io::manipulator` (struct)
+
+What `setw`, `hex` and the other manipulators are: a change to a stream's format.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `kind` (field) | | `unsigned int` | What the manipulator does |
+| `set` (field) | | `unsigned int` | The flags it turns on |
+| `mask` (field) | | `unsigned int` | The flags it clears first |
+| `number` (field) | | `unsigned long int` | The width, precision or base it sets |
+| `fill_char` (field) | | `char` | The fill character it sets |
+
+### `std::io::istream` (class)
+
+An input stream, read from with `>>`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `istream(...)` | `(streambuf*: b, ostream*: tied = nullptr)` | — | A stream on buffer `b`, optionally tied to a stream that's flushed before reading |
+| `gcount` | `()` | `unsigned long int` | How many characters the last unformatted read took |
+| `get` | `(char&: c)` | `istream&` | Reads one character |
+| `peek` | `(char&: c)` | `bool` | Looks at the next character without taking it |
+| `unget` | `()` | `istream&` | Steps back one character |
+| `putback` | `(char: c)` | `istream&` | Puts a character back |
+| `ignore` | `(unsigned long int: n = 1)`<br>`(unsigned long int: n, char: delim)` | `istream&` | Skips `n` characters, or up to and including `delim` |
+| `getline` | `(string&: s, char: delim = '\n')`<br>`(text&: t, char: delim = '\n')` | `istream&` | Reads a line into `s`, without the delimiter |
+| `read` | `(string&: s, unsigned long int: n)` | `istream&` | Reads `n` characters into `s` |
+| `sync` | `()` | `int` | Drops what's buffered |
+| `tellg` | `()` | `unsigned long int` | The read position |
+| `seekg` | `(unsigned long int: pos)`<br>`(long int: offset, unsigned int: dir)` | `istream&` | Moves the read position |
+| `operator>>` | `(string&: s)`<br>`(text&: t)`<br>`(char&: c)`<br>`(bool&: b)`<br>`(T&: v)`<br>`(const manipulator&: m)` | `istream&` | Reads a value: a word, a character, a `bool` or a number |
+
+### `std::io::iostream` (class)
+
+A stream that can be read and written.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `iostream(...)` | `(streambuf*: b)` | — | A stream on buffer `b`, for reading and writing |
+| `flags` | `()`<br>`(unsigned int: f)` | `unsigned int` | The format flags, or sets them and gives the old ones |
+| `setf` | `(unsigned int: f)`<br>`(unsigned int: f, unsigned int: mask)` | `unsigned int` | Turns on flags, optionally clearing `mask` first, and gives the old flags |
+| `unsetf` | `(unsigned int: mask)` | `void` | Turns off flags |
+| `width` | `()`<br>`(unsigned long int: w)` | `unsigned long int` | The width for the next value, or sets it |
+| `precision` | `()`<br>`(unsigned long int: p)` | `unsigned long int` | The float precision, or sets it |
+| `fill` | `()`<br>`(char: c)` | `char` | The padding character, or sets it |
+| `rdstate` | `()` | `unsigned int` | The error bits |
+| `good` | `()` | `bool` | Whether no error bit is set |
+| `eof` | `()` | `bool` | Whether the input ended |
+| `fail` | `()` | `bool` | Whether a read or write failed |
+| `bad` | `()` | `bool` | Whether the stream is broken |
+| `clear` | `(unsigned int: s = 0)` | `void` | Sets the error bits, clearing them by default |
+| `setstate` | `(unsigned int: s)` | `void` | Adds error bits |
+| `rdbuf` | `()`<br>`(streambuf*: b)` | `streambuf*` | The buffer, or sets it |
+| `tie` | `()`<br>`(ostream*: t)` | `ostream*` | The tied stream, or sets it |
+| `copyfmt` | `(const ios&: other)` | `ios&` | Copies another stream's format |
+| `share_state_with` | `(ios_base&: other)` | `void` | Makes two streams share one state |
+| `operator bool` | `()` | `bool` | The same as `!fail()` |
+| `operator!` | `()` | `bool` | The same as `fail()` |
+
+### `std::io::ofstream` (class)
+
+An output file stream.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ofstream(...)` | `()`<br>`(const string&: path, unsigned int: mode = 8)` | — | A closed stream, or `path` opened for writing |
+| `open` | `(const string&: path, unsigned int: mode = 8)` | `void` | Opens `path` for writing; `fail()` says whether it worked |
+| `is_open` | `()` | `bool` | Whether a file is open |
+| `close` | `()` | `void` | Closes the file |
+
+### `std::io::ifstream` (class)
+
+An input file stream.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ifstream(...)` | `()`<br>`(const string&: path, unsigned int: mode = 4)` | — | A closed stream, or `path` opened for reading |
+| `open` | `(const string&: path, unsigned int: mode = 4)` | `void` | Opens `path` for reading; `fail()` says whether it worked |
+| `is_open` | `()` | `bool` | Whether a file is open |
+| `close` | `()` | `void` | Closes the file |
+
+### `std::io::fstream` (class)
+
+A file stream for reading and writing.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `fstream(...)` | `()`<br>`(const string&: path, unsigned int: mode = 12)` | — | A closed stream, or `path` opened for reading and writing |
+| `open` | `(const string&: path, unsigned int: mode = 12)` | `void` | Opens `path` for reading and writing; `fail()` says whether it worked |
+| `is_open` | `()` | `bool` | Whether a file is open |
+| `close` | `()` | `void` | Closes the file |
+
+### `std::io`: 6 types with the same members
+
+String and text streams, which read from or write to a `string` or `text` in memory.
+
+| Type | Made with | What it is |
+|---|---|---|
+| `ostringstream` | `(unsigned int: mode = 8)`<br>`(const string&: s, unsigned int: mode = 8)` | Writes into a `string` |
+| `istringstream` | `(unsigned int: mode = 4)`<br>`(const string&: s, unsigned int: mode = 4)` | Reads from a `string` |
+| `stringstream` | `(unsigned int: mode = 12)`<br>`(const string&: s, unsigned int: mode = 12)` | Reads and writes a `string` |
+| `otextstream` | `(unsigned int: mode = 8)`<br>`(const text&: t, unsigned int: mode = 8)` | Writes into a `text` |
+| `itextstream` | `(unsigned int: mode = 4)`<br>`(const text&: t, unsigned int: mode = 4)` | Reads from a `text` |
+| `textstream` | `(unsigned int: mode = 12)`<br>`(const text&: t, unsigned int: mode = 12)` | Reads and writes a `text` |
+
+Each of them has:
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `contents` | `()`<br>`(const string&: s)` | `string`<br>`void` | What's in the string or text |
+
+### `std::io::ospanstream` (class)
+
+Writes into a fixed block of characters.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ospanstream(...)` | `(char*: data, unsigned long int: size)` | — | A stream on `size` characters at `data` |
+| `span_data` | `()` | `char*` | The characters |
+| `span_size` | `()` | `unsigned long int` | How many there are |
+
+### `std::io::ispanstream` (class)
+
+Reads from a fixed block of characters.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ispanstream(...)` | `(char*: data, unsigned long int: size)` | — | A stream on `size` characters at `data` |
+| `span_data` | `()` | `char*` | The characters |
+| `span_size` | `()` | `unsigned long int` | How many there are |
+
+### `std::io::spanstream` (class)
+
+Reads and writes a fixed block of characters.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `spanstream(...)` | `(char*: data, unsigned long int: size)` | — | A stream on `size` characters at `data` |
+| `span_data` | `()` | `char*` | The characters |
+| `span_size` | `()` | `unsigned long int` | How many there are |
+
+### `std::io::osyncstream` (class)
+
+An output stream whose writes reach the target in one piece when emitted, so threads don't mix their output.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `osyncstream(...)` | `(ostream&: target)`<br>`(streambuf*: target)` | — | Collects output for `target` (a stream or a buffer) |
+| `emit` | `()` | `void` | Passes the collected output on in one piece |
+| `get_wrapped` | `()` | `streambuf*` | The buffer it passes output to |
+
+### `std::traits`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `has_ostream_operator` (constant) |  | `constexpr bool` | Whether `T` can be written with `<<` |
+| `has_istream_operator` (constant) |  | `constexpr bool` | Whether `T` can be read with `>>` |
+| `is_printable` (constant) |  | `constexpr bool` | Whether `print` and `println` can write `T` |
+
+### `std::concepts`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `printable<T>` (concept) | | `bool` | True for types `print` and `println` can write |
+| `readable<T>` (concept) | | `bool` | True for types `>>` can read |

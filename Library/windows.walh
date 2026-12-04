@@ -261,7 +261,7 @@ safe(compile) {
                     e.gamepad_button = n.gamepad_button();
                     e.gamepad_axis = n.gamepad_axis();
                     e.axis_value = n.axis_value();
-                    for (unsigned long int: k = 0; k < n.path_count(); k++) {
+                    for (unsigned long int: k = 0; k < n.path_count(); ++k) {
                         e.paths.push_back(n.path(k));
                     }
                     return e;
@@ -608,7 +608,7 @@ safe(compile) {
 
                     function gamepads(const self&) -> std::collections::Vector<Gamepad> {
                         std::collections::Vector<Gamepad>: out;
-                        for (unsigned long int: k = 0; k < self.native_gamepad_slots(); k++) {
+                        for (unsigned long int: k = 0; k < self.native_gamepad_slots(); ++k) {
                             Gamepad: g = self.native_gamepad(k);
                             if (g.connected()) then {
                                 out.push_back(g);
@@ -643,7 +643,7 @@ safe(compile) {
             function monitors() -> std::collections::Vector<Monitor> {
                 std::collections::Vector<Monitor>: out;
                 const unsigned long int: n = detail::Native::monitor_count();
-                for (unsigned long int: k = 0; k < n; k++) {
+                for (unsigned long int: k = 0; k < n; ++k) {
                     out.push_back(detail::monitor_of(detail::Native::monitor_at(k)));
                 }
                 return out;

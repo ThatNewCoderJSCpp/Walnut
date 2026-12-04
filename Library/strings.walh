@@ -674,7 +674,7 @@ safe(compile) {
                 unsigned long int: n = 0;
                 for (char: c in s) {
                     if (pred(c)) then {
-                        n += 1;
+                        ++n;
                     }
                 }
                 return n;
@@ -716,7 +716,7 @@ safe(compile) {
                     if (pred(c)) then {
                         return i;
                     }
-                    i += 1;
+                    ++i;
                 }
                 return std::npos;
             } end function find_if

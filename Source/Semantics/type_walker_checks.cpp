@@ -4,6 +4,8 @@
 #include "Common/arena_allocator.hpp"
 #include "Parser/Nodes/node_children.hpp"
 #include <unordered_set>
+#include <cctype>
+#include <sstream>
 #include <algorithm>
 #include <deque>
 #include "Lexer/numeric_literal.hpp"
@@ -427,6 +429,149 @@ bool TypeWalker::requires_satisfied(nodes::RequiresExpression* r) {
     m_current = saved;
     const bool had_errors = trap.discard();
     return ok && !had_errors && !unbound_pack;
+}
+
+std::string TypeWalker::rename_words(const std::string& text, const ConstraintNames& names) {
+    std::string out;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        if (std::isalpha(c) || c == '_') {
+            std::size_t j = i;
+            while (j < text.size() && (std::isalnum(static_cast<unsigned char>(text[j])) || text[j] == '_')) ++j;
+            const std::string word = text.substr(i, j - i);
+            const auto it = names.find(word);
+            out += it == names.end() ? word : it->second;
+            i = j;
+        } else {
+            out += text[i++];
+        }
+    }
+    return out;
+}
+
+std::string TypeWalker::constraint_text(const nodes::ASTNode* e, const ConstraintNames& names) {
+    std::ostringstream os;
+    nodes::print_node(e, os, 0);
+    return rename_words(os.str(), names);
+}
+
+void TypeWalker::concept_atoms(Symbol* cept, const std::vector<std::string>& args, std::vector<std::string>& out, int depth) {
+    nodes::TemplateDeclaration* tmpl = cept ? cept->template_decl : nullptr;
+    if (!tmpl || !cept->decl || cept->decl->kind != K::ConceptDeclaration || depth > 16) {
+        std::string key = "concept:" + std::to_string(reinterpret_cast<std::uintptr_t>(cept)) + "<";
+        for (const std::string& a : args) key += a + ",";
+        out.push_back(key + ">");
+        return;
+    }
+    const auto& ps = tmpl->params();
+    ConstraintNames names;
+    for (std::size_t i = 0; i < ps.size(); ++i) {
+        if (ps[i]->is_pack()) return out.push_back("pack-concept:" + std::to_string(reinterpret_cast<std::uintptr_t>(cept)));
+        std::string value;
+        if (i < args.size()) value = args[i];
+        else if (ps[i]->m_has_default_type) { std::ostringstream os; ps[i]->m_default_type.write_to(os); value = rename_words(os.str(), names); }
+        else return out.push_back("short-concept:" + std::to_string(reinterpret_cast<std::uintptr_t>(cept)));
+        names[std::string(ps[i]->get_name())] = value;
+    }
+    constraint_atoms(static_cast<nodes::ConceptDeclaration*>(cept->decl)->constraint, names, out, depth + 1);
+}
+
+void TypeWalker::constraint_atoms(const nodes::ASTNode* e, const ConstraintNames& names, std::vector<std::string>& out, int depth) {
+    if (!e) return;
+    using TK = tokenizing::Token::Kind;
+    if (e->kind == K::BinaryExpression) {
+        auto* b = static_cast<const nodes::BinaryExpression*>(e);
+        if (b->op == TK::LogicAnd && !b->resolved) {
+            constraint_atoms(b->left, names, out, depth);
+            constraint_atoms(b->right, names, out, depth);
+            return;
+        }
+    }
+    if (e->kind == K::TemplateInstantiation) {
+        auto* t = static_cast<const nodes::TemplateInstantiation*>(e);
+        Symbol* cs = callee_symbol(t->m_template);
+        if (cs && cs->kind == SymbolKind::Import && cs->import_target) cs = cs->import_target;
+        if (cs && cs->kind == SymbolKind::Concept) {
+            std::vector<std::string> args;
+            bool plain = true;
+            for (const parser_types::TemplateArgument* a : t->get_args()) {
+                if (!a || a->is_pack) { plain = false; break; }
+                std::ostringstream os;
+                a->write_to(os);
+                args.push_back(rename_words(os.str(), names));
+            }
+            if (plain) {
+                concept_atoms(cs, args, out, depth);
+                return;
+            }
+        }
+    }
+    out.push_back(constraint_text(e, names));
+}
+
+std::vector<std::string> TypeWalker::candidate_constraints(Symbol* origin) {
+    std::vector<std::string> atoms;
+    if (!origin) return atoms;
+    ConstraintNames names;
+    if (nodes::TemplateDeclaration* tmpl = origin->template_decl) {
+        const auto& ps = tmpl->params();
+        for (std::size_t i = 0; i < ps.size(); ++i) names[std::string(ps[i]->get_name())] = "$" + std::to_string(i);
+        for (std::size_t i = 0; i < ps.size(); ++i) {
+            nodes::TemplateParameter* p = ps[i];
+            if (!p->is_constrained() || p->is_pack()) continue;
+            Symbol* cs = p->get_constraint().resolved;
+            if (cs && cs->kind == SymbolKind::Import && cs->import_target) cs = cs->import_target;
+            if (!cs || cs->kind != SymbolKind::Concept) {
+                atoms.push_back("constraint:" + std::to_string(i) + ":" + std::string(p->get_name()));
+                continue;
+            }
+            std::vector<std::string> args{ "$" + std::to_string(i) };
+            for (const parser_types::TemplateArgument* a : p->get_constraint().template_args) {
+                std::ostringstream os;
+                if (a) a->write_to(os);
+                args.push_back(rename_words(os.str(), names));
+            }
+            concept_atoms(cs, args, atoms, 0);
+        }
+        if (tmpl->m_requires_clause) constraint_atoms(tmpl->m_requires_clause, names, atoms, 0);
+    }
+    if (origin->decl) {
+        nodes::ASTNode* clause = nullptr;
+        if (origin->decl->kind == K::FunctionDeclaration) clause = static_cast<nodes::FunctionDeclaration*>(origin->decl)->member_requires;
+        else if (origin->decl->kind == K::OperatorFunctionDeclaration) clause = static_cast<nodes::OperatorFunctionDeclaration*>(origin->decl)->member_requires;
+        if (clause) constraint_atoms(clause, names, atoms, 0);
+    }
+    std::sort(atoms.begin(), atoms.end());
+    atoms.erase(std::unique(atoms.begin(), atoms.end()), atoms.end());
+    return atoms;
+}
+
+bool TypeWalker::prefer_more_constrained(std::vector<CandidateMatch>& matches, const std::vector<Symbol*>& origins) {
+    std::vector<std::vector<std::string>> atoms(matches.size());
+    std::vector<bool> done(matches.size(), false);
+    auto atoms_of = [&](std::size_t k) -> const std::vector<std::string>& {
+        if (!done[k]) { atoms[k] = k < origins.size() ? candidate_constraints(origins[k]) : std::vector<std::string>{}; done[k] = true; }
+        return atoms[k];
+    };
+    auto covers = [](const std::vector<std::string>& a, const std::vector<std::string>& b) {
+        return std::includes(a.begin(), a.end(), b.begin(), b.end());
+    };
+    std::vector<bool> drop(matches.size(), false);
+    for (std::size_t t = 0; t < matches.size(); ++t) {
+        if (!matches[t].viable) continue;
+        for (std::size_t n = 0; n < matches.size(); ++n) {
+            if (n == t || !matches[n].viable || matches[n].ranks != matches[t].ranks) continue;
+            const std::vector<std::string>& an = atoms_of(n);
+            const std::vector<std::string>& at = atoms_of(t);
+            if (covers(an, at) && !covers(at, an)) { drop[t] = true; break; }
+        }
+    }
+    bool any = false;
+    for (std::size_t k = 0; k < matches.size(); ++k) {
+        if (drop[k]) { matches[k].viable = false; any = true; }
+    }
+    return any;
 }
 
 bool TypeWalker::constraint_holds(nodes::ASTNode* e, std::string& failed) {
@@ -1035,7 +1180,7 @@ Type* TypeWalker::synthesize_comparison(nodes::BinaryExpression* b, Type* l, Typ
     std::vector<Alt> alts;
 
     switch (b->op) {
-        case TK::LogicEqual:   alts = { { TK::LogicEqual, true, false } }; break;
+        case TK::LogicEqual:   alts = { { TK::LogicEqual, true, false }, { TK::NotEqual, false, true }, { TK::NotEqual, true, true } }; break;
         case TK::NotEqual:     alts = { { TK::LogicEqual, false, true }, { TK::LogicEqual, true, true } }; break;
         case TK::LessThan:     alts = { { TK::GreaterThan, true, false }, { TK::GreaterEqual, false, true }, { TK::LessEqual, true, true } }; break;
         case TK::GreaterThan:  alts = { { TK::LessThan, true, false }, { TK::LessEqual, false, true }, { TK::GreaterEqual, true, true } }; break;
@@ -1456,6 +1601,15 @@ auto TypeWalker::resolve_operator(nodes::OverloadableOperator want, const std::v
     for (Symbol* s : cands) from_template.push_back(is_template_instance(s));
     Selection sel = select_overload(matches, from_template);
     if (sel.status == SelectStatus::Ambiguous && prefer_rvalue_ref_for_temporaries(matches, cands, member, operands)) sel = select_overload(matches, from_template);
+    if (sel.status == SelectStatus::Ambiguous) {
+        std::vector<Symbol*> origins;
+        for (Symbol* c : cands) origins.push_back(overload_origin(c));
+        std::vector<CandidateMatch> narrowed = matches;
+        if (prefer_more_constrained(narrowed, origins)) {
+            const Selection again = select_overload(narrowed, from_template);
+            if (again.status == SelectStatus::Ok) sel = again;
+        }
+    }
     res.status = sel.status;
     if (sel.status != SelectStatus::Ok) return res;
     Symbol* pick   = cands[sel.index];

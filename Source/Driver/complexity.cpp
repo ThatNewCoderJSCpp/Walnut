@@ -359,7 +359,7 @@ private:
         Cost out;
         if (!c->m_callee || c->m_callee->kind != K::MemberAccessExpression) {
             std::string_view name = c->resolved ? c->resolved->name : std::string_view();
-            if (name == "sort" || name == "stable_sort") out.take_time(n_log_n(), { { c->line, "sorting takes about n log n steps" } });
+            if (name == "sort" || name == "stable_sort" || name == "sort_unstable" || name == "unstable_sort" || name == "auto_sort") out.take_time(n_log_n(), { { c->line, "sorting takes about n log n steps" } });
             else if (name == "find" || name == "find_if" || name == "count" || name == "count_if" || name == "reverse" || name == "copy" || name == "fill" || name == "accumulate" || name == "sum" || name == "min_element" || name == "max_element" || name == "contains" || name == "all_of" || name == "any_of" || name == "none_of" || name == "remove_if")
                 out.take_time(linear(), { { c->line, "'" + std::string(name) + "' looks at every item" } });
             return out;
@@ -370,7 +370,7 @@ private:
         const std::string type = t ? S::type_str_of(t) : std::string();
         const bool keyed = contains_any(type, { "Map", "Set", "Dictionary", "map", "set" });
         const bool hashed = contains_any(type, { "Hash", "Unordered", "unordered", "hash" });
-        if (name == "sort" || name == "stable_sort") out.take_time(n_log_n(), { { c->line, "sorting takes about n log n steps" } });
+        if (name == "sort" || name == "stable_sort" || name == "sort_unstable" || name == "unstable_sort" || name == "auto_sort") out.take_time(n_log_n(), { { c->line, "sorting takes about n log n steps" } });
         else if (keyed && (name == "find" || name == "contains" || name == "get" || name == "insert" || name == "erase" || name == "remove" || name == "count" || name == "at" || name == "set" || name == "put")) {
             if (!hashed) out.take_time(logarithmic(), { { c->line, "looking up a key in a sorted map or set takes about log n steps" } });
         } else if (!keyed && (name == "find" || name == "contains" || name == "index_of" || name == "count" || name == "remove" || name == "erase" || name == "reverse" || name == "replace" || name == "split" || name == "join" || name == "copy" || name == "fill" || name == "substr" || name == "to_string" || name == "includes" || name == "starts_with" || name == "ends_with"))

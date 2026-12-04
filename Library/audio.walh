@@ -134,10 +134,11 @@ safe(compile) {
                     function native_type(const self&) -> unsigned long int as "type";
                     function ok(const self&) noexcept -> bool;
 
-                public:
-                    constructor();
                     static function native_read(const string&: path) -> AudioFileInfo as "walnut_rt::audio::file_info::read";
                     static function native_error() -> string as "walnut_rt::audio::last_error";
+
+                public:
+                    constructor();
 
                     static function read(const string&: path) -> AudioFileInfo {
                         AudioFileInfo: info = native_read(path);
@@ -1386,7 +1387,7 @@ safe(compile) {
             function devices() -> Vector<Device> {
                 DeviceList: list = DeviceList::list(std::npos);
                 Vector<Device>: out;
-                for (unsigned long int: i = 0; i < list.size(); i++) {
+                for (unsigned long int: i = 0; i < list.size(); ++i) {
                     out.push_back(list.at(i));
                 }
                 return out;
@@ -1395,7 +1396,7 @@ safe(compile) {
             function devices(DeviceKind: kind) -> Vector<Device> {
                 DeviceList: list = DeviceList::list(static_cast<unsigned long int>(kind));
                 Vector<Device>: out;
-                for (unsigned long int: i = 0; i < list.size(); i++) {
+                for (unsigned long int: i = 0; i < list.size(); ++i) {
                     out.push_back(list.at(i));
                 }
                 return out;

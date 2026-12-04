@@ -43,7 +43,7 @@ import module.io
 function main() -> int {
     string: line = "  apples, pears ,figs  ";
     auto: parts = line.split(",");
-    for (unsigned long int: i = 0; i < parts.size(); i++) {
+    for (unsigned long int: i = 0; i < parts.size(); ++i) {
         parts[i] = parts[i].trim().capitalize();
     }
     string: joined = std::strings::join(parts, " | ");
@@ -208,3 +208,118 @@ These take one `char`, and also work as methods on a `char`, as in `c.is_digit()
 | `is_upper(c)`, `is_lower(c)` | Whether `c` is an upper or lower case letter |
 | `is_ascii(c)` | Whether `c` is ASCII |
 | `to_upper(c)`, `to_lower(c)` | `c` in upper or lower case |
+
+## Reference
+
+Every public name in `strings`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::strings`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `find<S, N>` | `(const S&: s, const N&: needle)` | `unsigned long int` | Where `needle` first appears, or `std::npos` |
+| `find_from<S, N>` | `(const S&: s, const N&: needle, unsigned long int: start)` | `unsigned long int` | Where `needle` first appears at or after `start`, or `std::npos` |
+| `rfind<S, N>` | `(const S&: s, const N&: needle)` | `unsigned long int` | Where `needle` last appears, or `std::npos` |
+| `find_last<S, N>` | `(const S&: s, const N&: needle)` | `unsigned long int` | The same as `rfind` |
+| `find_nth<S, N>` | `(const S&: s, const N&: needle, unsigned long int: nth)` | `unsigned long int` | Where the `nth` appearance of `needle` starts (counting from 0), or `std::npos` |
+| `find_all<S, N>` | `(const S&: s, const N&: needle)` | `std::collections::Vector<unsigned long int>` | Where every appearance of `needle` starts |
+| `count<S, N>` | `(const S&: s, const N&: needle)` | `unsigned long int` | How many times `needle` appears, not overlapping |
+| `contains<S, N>` | `(const S&: s, const N&: needle)` | `bool` | Whether `needle` appears |
+| `find_first_of<S>` | `(const S&: s, const S&: chars)` | `unsigned long int` | Where the first character from `chars` is, or `std::npos` |
+| `find_last_of<S>` | `(const S&: s, const S&: chars)` | `unsigned long int` | Where the last character from `chars` is, or `std::npos` |
+| `find_first_not_of<S>` | `(const S&: s, const S&: chars)` | `unsigned long int` | Where the first character not in `chars` is, or `std::npos` |
+| `find_last_not_of<S>` | `(const S&: s, const S&: chars)` | `unsigned long int` | Where the last character not in `chars` is, or `std::npos` |
+| `contains_any<S>` | `(const S&: s, const S&: chars)` | `bool` | Whether any character from `chars` appears |
+| `starts_with<S, N>` | `(const S&: s, const N&: prefix)` | `bool` | Whether it begins with `prefix` |
+| `ends_with<S, N>` | `(const S&: s, const N&: suffix)` | `bool` | Whether it ends with `suffix` |
+| `split<S, N>` | `(const S&: s, const N&: separator)` | `std::collections::Vector<S>` | The pieces between each `separator` |
+| `split_n<S, N>` | `(const S&: s, const N&: separator, unsigned long int: limit)` | `std::collections::Vector<S>` | At most `limit` pieces; the last one holds the rest |
+| `split_whitespace<S>` | `(const S&: s)` | `std::collections::Vector<S>` | The pieces between runs of whitespace, with no empty ones |
+| `split_any<S>` | `(const S&: s, const S&: chars)` | `std::collections::Vector<S>` | The pieces between any of the characters in `chars` |
+| `lines<S>` | `(const S&: s)` | `std::collections::Vector<S>` | The lines, without their `\n` or `\r\n` |
+| `words<S>` | `(const S&: s)` | `std::collections::Vector<S>` | The words: runs of letters, digits, `_` and `'` |
+| `chunks<S>` | `(const S&: s, unsigned long int: size)` | `std::collections::Vector<S>` | Pieces of `size` characters (the last may be shorter) |
+| `chars<S>` | `(const S&: s)` | `std::collections::Vector<char>` | Each character |
+| `join<S, N>` | `(const std::collections::Vector<S>&: parts, const N&: separator)`<br>`(const S&: separator, const std::collections::Vector<S>&: parts)` | `S` | The parts with `separator` between them |
+| `concat<S>` | `(const std::collections::Vector<S>&: parts)` | `S` | The parts joined with nothing between them |
+| `replace<S, N>` | `(const S&: s, const N&: old_text, const N&: new_text)` | `S` | Every `old_text` replaced with `new_text` |
+| `replace_first<S, N>` | `(const S&: s, const N&: old_text, const N&: new_text)` | `S` | The first `old_text` replaced |
+| `replace_last<S, N>` | `(const S&: s, const N&: old_text, const N&: new_text)` | `S` | The last `old_text` replaced |
+| `replace_n<S, N>` | `(const S&: s, const N&: old_text, const N&: new_text, unsigned long int: limit)` | `S` | At most `limit` of them replaced, from the start |
+| `remove<S, N>` | `(const S&: s, const N&: needle)` | `S` | Every `needle` taken out |
+| `remove_prefix<S, N>` | `(const S&: s, const N&: prefix)` | `S` | `prefix` taken off the start, if it's there |
+| `remove_suffix<S, N>` | `(const S&: s, const N&: suffix)` | `S` | `suffix` taken off the end, if it's there |
+| `trim<S>` | `(const S&: s)` | `S` | Whitespace taken off both ends |
+| `trim_left<S>` | `(const S&: s)` | `S` | Whitespace taken off the start |
+| `trim_right<S>` | `(const S&: s)` | `S` | Whitespace taken off the end |
+| `ltrim<S>` | `(const S&: s)` | `S` | The same as `trim_left` |
+| `rtrim<S>` | `(const S&: s)` | `S` | The same as `trim_right` |
+| `to_upper<S>` | `(const S&: s)`<br>`(char: c)` | `S`<br>`char` | In upper case |
+| `to_lower<S>` | `(const S&: s)`<br>`(char: c)` | `S`<br>`char` | In lower case |
+| `capitalize<S>` | `(const S&: s)` | `S` | The first letter in title case and the rest lower case |
+| `title_case<S>` | `(const S&: s)` | `S` | Each word capitalized |
+| `swap_case<S>` | `(const S&: s)` | `S` | Upper case made lower and lower made upper |
+| `reverse<S>` | `(const S&: s)` | `S` | The characters in reverse order |
+| `reversed<S>` | `(const S&: s)` | `S` | The same as `reverse` |
+| `normalize_whitespace<S>` | `(const S&: s)` | `S` | Trimmed, with every run of whitespace made one space |
+| `camel_to_snake<S>` | `(const S&: s)` | `S` | `camelCase` as `camel_case` |
+| `snake_to_camel<S>` | `(const S&: s)` | `S` | `snake_case` as `snakeCase` |
+| `url_encode<S>` | `(const S&: s)` | `S` | Percent-encoded for a URL |
+| `url_decode<S>` | `(const S&: s)` | `S` | Percent-encoding undone |
+| `escape<S>` | `(const S&: s)` | `S` | Special characters written as `\n`, `\t`, `\"` and so on |
+| `unescape<S>` | `(const S&: s)` | `S` | `\n`, `\t`, `\"` and the rest turned back into characters |
+| `trim_chars<S>` | `(const S&: s, const S&: chars)` | `S` | The characters in `chars` taken off both ends |
+| `repeated<S>` | `(const S&: s, unsigned long int: times)` | `S` | The text `times` times over |
+| `pad_left<S>` | `(const S&: s, unsigned long int: width, char: fill = ' ')` | `S` | Padded on the left with `fill` to `width` characters |
+| `pad_right<S>` | `(const S&: s, unsigned long int: width, char: fill = ' ')` | `S` | Padded on the right with `fill` to `width` characters |
+| `center<S>` | `(const S&: s, unsigned long int: width, char: fill = ' ')` | `S` | Padded on both sides with `fill` to `width` characters |
+| `zfill<S>` | `(const S&: s, unsigned long int: width)` | `S` | Padded with zeros on the left, after any sign: `"-7"` becomes `"-007"` at width 4 |
+| `insert<S>` | `(const S&: s, unsigned long int: index, const S&: piece)` | `S` | `piece` put in at `index` |
+| `erase<S>` | `(const S&: s, unsigned long int: index, unsigned long int: count = 1)` | `S` | `count` characters taken out at `index` |
+| `slice<S>` | `(const S&: s, unsigned long int: start, unsigned long int: stop)` | `S` | The characters from `start` up to `stop`; negative positions count from the end |
+| `substring<S>` | `(const S&: s, unsigned long int: start, unsigned long int: stop)` | `S` | The same as `slice` |
+| `left<S>` | `(const S&: s, unsigned long int: count)` | `S` | The first `count` characters |
+| `right<S>` | `(const S&: s, unsigned long int: count)` | `S` | The last `count` characters |
+| `truncate<S>` | `(const S&: s, unsigned long int: width)`<br>`(const S&: s, unsigned long int: width, const S&: ellipsis)` | `S` | At most `width` characters, ending in `"..."` (or `ellipsis`) when cut |
+| `indent<S>` | `(const S&: s, unsigned long int: count)` | `S` | Every line indented by `count` spaces |
+| `wrap<S>` | `(const S&: s, unsigned long int: width)` | `S` | Line breaks added between words so no line is longer than `width` |
+| `is_blank<S>` | `(const S&: s)` | `bool` | True when empty or only whitespace |
+| `is_digits<S>` | `(const S&: s)` | `bool` | True when every character is a digit and there is at least one |
+| `is_alpha<S>` | `(const S&: s)`<br>`(char: c)` | `bool` | True when every character is a letter |
+| `is_alnum<S>` | `(const S&: s)`<br>`(char: c)` | `bool` | True when every character is a letter or digit |
+| `is_hex<S>` | `(const S&: s)` | `bool` | True when every character is a hex digit |
+| `is_ascii<S>` | `(const S&: s)`<br>`(char: c)` | `bool` | True when every character is ASCII |
+| `is_upper<S>` | `(const S&: s)`<br>`(char: c)` | `bool` | True when every letter is upper case |
+| `is_lower<S>` | `(const S&: s)`<br>`(char: c)` | `bool` | True when every letter is lower case |
+| `is_integer<S>` | `(const S&: s)` | `bool` | Whether it's a whole number, with an optional sign |
+| `is_number<S>` | `(const S&: s)` | `bool` | Whether it's any number, such as `-2.5e3` |
+| `is_palindrome<S>` | `(const S&: s)` | `bool` | Whether it reads the same backwards |
+| `matches_glob<S>` | `(const S&: s, const S&: pattern)` | `bool` | Whether it matches a pattern with `*` (any run) and `?` (any one character) |
+| `levenshtein<S>` | `(const S&: a, const S&: b)` | `unsigned long int` | How many single-character changes turn one into the other |
+| `distance<S>` | `(const S&: a, const S&: b)` | `unsigned long int` | The same as `levenshtein` |
+| `common_prefix<S>` | `(const S&: a, const S&: b)` | `S` | The longest start the two share |
+| `common_suffix<S>` | `(const S&: a, const S&: b)` | `S` | The longest end the two share |
+| `word_count<S>` | `(const S&: s)` | `unsigned long int` | How many words |
+| `line_count<S>` | `(const S&: s)` | `unsigned long int` | How many lines |
+| `equals_ignore_case<S>` | `(const S&: a, const S&: b)` | `bool` | Whether the two are equal apart from case |
+| `starts_with_ignore_case<S>` | `(const S&: a, const S&: b)` | `bool` | `starts_with`, ignoring case |
+| `ends_with_ignore_case<S>` | `(const S&: a, const S&: b)` | `bool` | `ends_with`, ignoring case |
+| `contains_ignore_case<S>` | `(const S&: a, const S&: b)` | `bool` | `contains`, ignoring case |
+| `compare_ignore_case<S>` | `(const S&: a, const S&: b)` | `long int` | Negative, zero or positive as `a` sorts before, with or after `b`, ignoring case |
+| `count_if<S>` | `(const S&: s, std::Predicate<char>: pred)` | `unsigned long int` | How many characters pass `pred` |
+| `all_of<S>` | `(const S&: s, std::Predicate<char>: pred)` | `bool` | Whether every character passes `pred` |
+| `any_of<S>` | `(const S&: s, std::Predicate<char>: pred)` | `bool` | Whether any character passes `pred` |
+| `none_of<S>` | `(const S&: s, std::Predicate<char>: pred)` | `bool` | Whether no character passes `pred` |
+| `find_if<S>` | `(const S&: s, std::Predicate<char>: pred)` | `unsigned long int` | Where the first character that passes `pred` is, or `std::npos` |
+| `filter<S>` | `(const S&: s, std::Predicate<char>: pred)` | `S` | Only the characters that pass `pred` |
+| `remove_if<S>` | `(const S&: s, std::Predicate<char>: pred)` | `S` | The characters that pass `pred` taken out |
+| `map_chars<S>` | `(const S&: s, std::Transform<char, char>: func)` | `S` | Each character replaced by `func(c)` |
+| `for_each<S>` | `(const S&: s, function(char) -> void: func)` | `void` | Calls `func` on each character |
+| `where<S>` | `(S&: s, std::Predicate<char>: pred)`<br>`(S&: s, char: c)` | `std::collections::WhereQuery<S, char>` | A `WhereQuery` over the characters that pass `pred` or equal `c`, to count, read or change them in place |
+| `char_at<S>` | `(const S&: s, unsigned long int: index)` | `char` | The character at `index` |
+| `sorted<S>` | `(const S&: s)` | `S` | The characters in sorted order |
+| `is_digit` | `(char: c)` | `bool` | Whether `c` is a digit |
+| `is_space` | `(char: c)` | `bool` | Whether `c` is whitespace |
+| `is_punct` | `(char: c)` | `bool` | Whether `c` is punctuation |
+| `is_letter` | `(char: c)` | `bool` | Whether `c` is a letter |
+| `is_hex_digit` | `(char: c)` | `bool` | Whether `c` is a hex digit |

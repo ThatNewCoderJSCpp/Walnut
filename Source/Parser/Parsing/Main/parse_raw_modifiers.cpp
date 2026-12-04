@@ -161,6 +161,12 @@ modifiers::RawModifiers Parser::parse_raw_modifiers() {
                 advance();
                 break;
 
+            case tokenizing::Token::Kind::FinalKeyword:
+                if (raw.is_final()) throw ParserError::duplicate_type_modifiers(reporter, current_token());
+                raw.set_final(true);
+                advance();
+                break;
+
             case tokenizing::Token::Kind::PublicKeyword:
                 if (lookahead().kind() != tokenizing::Token::Kind::LazyKeyword) return raw;
                 if (raw.lazy_public()) throw ParserError::duplicate_type_modifiers(reporter, current_token());

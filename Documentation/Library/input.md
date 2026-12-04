@@ -80,3 +80,83 @@ Keys are numbers, so comparing them never compares strings. `key_name` reads Fiz
 ## Modifiers
 
 `Modifiers` is a set of the modifier keys that were held. Its methods are `shift()`, `control()`, `alt()`, `meta()`, `caps_lock()`, `num_lock()`, `alt_gr()`, `none()` and `has(flag)`, and its `bits` field holds the raw flags. The flags are the constants in `std::input::modifier`: `shift`, `control`, `alt`, `meta`, `caps_lock`, `num_lock` and `alt_gr`. Add them together to make a set, as in the example above. `to_string()` gives text such as `"Ctrl+Shift"`, or `"none"`.
+
+## Reference
+
+Every public name in `input`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::input`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `key_name` | `(Key: key)` | `string` | The key's name, such as `"Space"` or `"LeftArrow"` |
+| `key_from_index` | `(unsigned long int: index)` | `Key` | The key with that number, or `Key::unknown` |
+| `key_from_name` | `(const string&: name)` | `Key` | The key with that name, ignoring case, or `Key::unknown`. Common other spellings such as `"Esc"` work too |
+| `is_letter` | `(Key: key)` | `bool` | Whether the key is `a` to `z` |
+| `is_digit` | `(Key: key)` | `bool` | Whether the key is on the number row or the number pad |
+| `is_function_key` | `(Key: key)` | `bool` | Whether the key is `f1` to `f24` |
+| `is_arrow` | `(Key: key)` | `bool` | Whether the key is an arrow key |
+| `is_modifier` | `(Key: key)` | `bool` | Whether the key is Shift, Control, Alt or Meta, on either side |
+| `key_string` | `(Key: key)` | `string` | The same as `key_name` |
+| `key_from_string` | `(const string&: name)` | `Key` | The same as `key_from_name` |
+| `key_kind_name` | `(KeyKind: kind)` | `string` | `"Physical"`, `"Logical"` or `"Either"` |
+| `is_numpad` | `(Key: key)` | `bool` | Whether the key is on the number pad |
+| `is_punctuation` | `(Key: key)` | `bool` | Whether the key is a punctuation key |
+| `is_layout_dependent` | `(Key: key)` | `bool` | Whether a keyboard layout can move the key: letters, the number row and punctuation |
+| `modifier_of` | `(Key: key)` | `unsigned long int` | The `modifier` flag a modifier key sets (`modifier::shift` for both Shift keys), or `modifier::none` |
+
+#### `Key` (enum)
+
+A key, named by where it sits on a US keyboard. `end`, `delete` and `down` are keywords, so those keys are `end_key`, `delete_key` and `down_arrow` Values: `unknown`, `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, `k`, `l`, `m`, `n`, `o`, `p`, `q`, `r`, `s`, `t`, `u`, `v`, `w`, `x`, `y`, `z`, `num0`, `num1`, `num2`, `num3`, `num4`, `num5`, `num6`, `num7`, `num8`, `num9`, `f1`, `f2`, `f3`, `f4`, `f5`, `f6`, `f7`, `f8`, `f9`, `f10`, `f11`, `f12`, `f13`, `f14`, `f15`, `f16`, `f17`, `f18`, `f19`, `f20`, `f21`, `f22`, `f23`, `f24`, `escape`, `enter`, `tab`, `backspace`, `space`, `minus`, `equals`, `left_bracket`, `right_bracket`, `backslash`, `semicolon`, `quote`, `grave`, `comma`, `period`, `slash`, `non_us_backslash`, `caps_lock`, `scroll_lock`, `num_lock`, `print_screen`, `pause`, `insert`, `delete_key`, `home`, `end_key`, `page_up`, `page_down`, `left_arrow`, `right_arrow`, `up_arrow`, `down_arrow`, `numpad0`, `numpad1`, `numpad2`, `numpad3`, `numpad4`, `numpad5`, `numpad6`, `numpad7`, `numpad8`, `numpad9`, `numpad_divide`, `numpad_multiply`, `numpad_subtract`, `numpad_add`, `numpad_enter`, `numpad_decimal`, `numpad_equals`, `left_shift`, `right_shift`, `left_control`, `right_control`, `left_alt`, `right_alt`, `left_meta`, `right_meta`, `menu`, `volume_mute`, `volume_down`, `volume_up`, `media_play_pause`, `media_stop`, `media_next`, `media_previous`, `browser_back`, `browser_forward`.
+
+#### `KeyKind` (enum)
+
+Whether a check means the physical key in that spot, the logical key the layout makes it, or either Values: `either`, `logical`, `physical`.
+
+#### `MouseButton` (enum)
+
+A mouse button Values: `no_button`, `left`, `right`, `middle`, `back`, `forward`.
+
+#### `PointerType` (enum)
+
+What a pointer event came from: `mouse`, `touch` or `pen` Values: `mouse`, `touch`, `pen`.
+
+#### `GamepadButton` (enum)
+
+A gamepad button named by position, so the same name works on every brand of controller Values: `south`, `east`, `west`, `north`, `back`, `guide`, `start`, `left_stick`, `right_stick`, `left_shoulder`, `right_shoulder`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `misc1`, `paddle1`, `paddle2`, `paddle3`, `paddle4`, `touchpad`.
+
+#### `GamepadAxis` (enum)
+
+A gamepad stick axis or trigger Values: `left_x`, `left_y`, `right_x`, `right_y`, `left_trigger`, `right_trigger`.
+
+### `std::input::modifier`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `none` (constant) | `= 0` | `constexpr unsigned long int` | No modifier |
+| `shift` (constant) | `= 1` | `constexpr unsigned long int` | Either Shift key |
+| `control` (constant) | `= 2` | `constexpr unsigned long int` | Either Control key |
+| `alt` (constant) | `= 4` | `constexpr unsigned long int` | Either Alt key |
+| `meta` (constant) | `= 8` | `constexpr unsigned long int` | Either Meta key (Windows or Command) |
+| `caps_lock` (constant) | `= 16` | `constexpr unsigned long int` | Caps Lock is on |
+| `num_lock` (constant) | `= 32` | `constexpr unsigned long int` | Num Lock is on |
+| `alt_gr` (constant) | `= 64` | `constexpr unsigned long int` | AltGr, the right Alt on many layouts |
+
+### `std::input::Modifiers` (struct)
+
+The set of modifier keys that were held.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `bits` (field) | | `unsigned long int` | The raw flags, added together from `std::input::modifier` |
+| `Modifiers(...)` | `()`<br>`(unsigned long int: raw)` | — | No modifiers, or the given flags |
+| `shift` | `()` | `bool` | Whether Shift was held |
+| `control` | `()` | `bool` | Whether Control was held |
+| `alt` | `()` | `bool` | Whether Alt was held |
+| `meta` | `()` | `bool` | Whether Meta was held |
+| `caps_lock` | `()` | `bool` | Whether Caps Lock was on |
+| `num_lock` | `()` | `bool` | Whether Num Lock was on |
+| `alt_gr` | `()` | `bool` | Whether AltGr was held |
+| `has` | `(unsigned long int: flag)` | `bool` | Whether a flag from `std::input::modifier` is in the set |
+| `none` | `()` | `bool` | True when no modifier was held |
+| `to_string` | `()` | `string` | Text such as `"Ctrl+Shift"`, or `"none"` |

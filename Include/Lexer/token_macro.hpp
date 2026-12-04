@@ -105,6 +105,7 @@ namespace tokenizing {
     X(IsKeyword, true, "is") \
     X(LocalKeyword, true, "local") \
     X(MutableKeyword, true, "mutable") \
+    X(FinalKeyword, true, "final") \
     X(LazyKeyword, true, "lazy") \
     X(MemoKeyword, true, "memo", "memoize") \
     X(ModuleKeyword, true, "module") \

@@ -81,9 +81,9 @@ This prints something like `$argon2id$v=19$m=65536,t=2,p=1$c2FsdHNhbHRzYWx0c2Fsd
 |---|---|
 | `hash_password(password, strength = Strength::interactive)` | Hashes with a new random salt, at one of the strength levels below |
 | `hash_password(password, settings)` | The same with your own `PasswordSettings` |
-| `verify_password(password, stored)` | Whether the password matches; compares in constant time. `false` for anything that isn't a password hash |
-| `password_needs_rehash(stored, strength = Strength::interactive)` (or `settings`) | Whether the hash was made with weaker settings than these; after a successful login, hash the password again and store the new one |
-| `is_password_hash(text)` | Whether `text` is a well-formed Argon2 hash string |
+| `verify_password(password, stored)` | Whether the password matches; compares in constant time. It also checks [bcrypt and scrypt hashes](#bcrypt-and-scrypt), so hashes brought over from another system keep working. `false` for anything that isn't a password hash |
+| `password_needs_rehash(stored, strength = Strength::interactive)` (or `settings`) | Whether the hash was made with weaker settings than these, or isn't Argon2 at all (bcrypt and scrypt hashes always need it); after a successful login, hash the password again and store the new one |
+| `is_password_hash(text)` | Whether `text` is a well-formed Argon2, bcrypt or scrypt hash string |
 | `hash_password_with_pepper(password, pepper, strength = Strength::interactive)` (or `settings`) | Like `hash_password`, with a secret pepper mixed in as Argon2's secret key |
 | `verify_password_with_pepper(password, stored, pepper)` | Checks a hash made with that pepper |
 | `generate_salt(length = 16)` | `length` random bytes (8 to 1024) from the operating system, for `argon2id`, `derive_key` and `pbkdf2` |
@@ -119,6 +119,42 @@ string: stored = hash_password(password, settings);
 All of the fields are `unsigned long int`.
 
 More memory is the better way to slow down an attacker; raise `iterations` once the memory is as high as you can afford. Settings outside those ranges are a runtime error that says which one.
+
+### bcrypt and scrypt
+
+Use `hash_password` (Argon2id) for new passwords. bcrypt and scrypt are here for hashes made somewhere else, such as a database of users from a PHP, Node, Rails or Django site, and for systems that ask for one of them by name. `verify_password` already checks both, and `password_needs_rehash` always says yes for them, so the usual login code moves users over to Argon2id one login at a time:
+
+```walnut
+if (verify_password(password, stored)) then {
+    if (password_needs_rehash(stored)) then {
+        stored = hash_password(password);
+    }
+}
+```
+
+| Function | Does |
+|---|---|
+| `bcrypt_hash(password, cost = 12)` | A `$2b$` bcrypt hash with a new random salt. `cost` is from 4 to 31; each step doubles the time (12 is about 0.25 s) |
+| `bcrypt_verify(password, stored)` | Checks a `$2a$`, `$2b$` or `$2y$` hash in constant time. `false` for anything else, and for costs above 20, so a planted hash can't tie up the server |
+| `is_bcrypt_hash(text)` | Whether `text` is a well-formed bcrypt hash |
+| `bcrypt_needs_rehash(stored, cost = 12)` | Whether the hash isn't bcrypt or has a lower cost |
+| `scrypt_hash(password)`, `scrypt_hash(password, settings)` | An scrypt hash as `$scrypt$ln=17,r=8,p=1$salt$hash`, with a new random salt |
+| `scrypt_verify(password, stored)` | Checks one of those in constant time. `false` for anything else, and for settings above 1 GiB of memory or 16 lanes |
+| `is_scrypt_hash(text)` | Whether `text` is a well-formed scrypt hash |
+| `scrypt_needs_rehash(stored)` (or `settings`) | Whether the hash isn't scrypt or was made with weaker settings |
+| `scrypt(password, salt, settings, length = 32)` | `length` raw bytes of scrypt (RFC 7914), for keys made from passwords; the salt has to be at least 8 bytes |
+
+**bcrypt only reads the first 72 bytes of a password.** Many libraries cut a longer password off without saying so, so two long passwords that start the same have the same hash. `bcrypt_hash` refuses a password over 72 bytes (or one with a zero byte, where bcrypt stops reading) with a runtime error instead. `bcrypt_verify` does cut them off the way other libraries do, so hashes they made from long passwords still match. bcrypt also uses only 4 KiB of memory, which is why graphics cards can guess bcrypt passwords far faster than Argon2id ones.
+
+| `ScryptSettings` field | Means |
+|---|---|
+| `log_n` | The cost N as a power of two: N = 2^`log_n` (default 17, as OWASP recommends) |
+| `block_size` | r, the block size (default 8) |
+| `parallelism` | p, how many times the memory-hard part runs (default 1) |
+| `hash_length` | Bytes of hash to store (16 to 1024; default 32) |
+| `salt_length` | Bytes of random salt (8 to 1024; default 16) |
+
+Each hash uses 128 × `block_size` × 2^`log_n` bytes of memory: 128 MiB with the defaults. All of the fields are `unsigned long int`.
 
 ## Encryption
 
@@ -164,7 +200,7 @@ The data is laid out as `FZE1`, the 24-byte nonce, the ciphertext and a 16-byte 
 
 ## Key derivation
 
-For keys made from passwords, prefer `derive_key` or `argon2id` (see [Encryption](#encryption)): PBKDF2 can be computed cheaply on graphics cards. `pbkdf2(algorithm, password, salt, iterations, length)` derives `length` bytes from a password, with SHA-1, SHA-256 or SHA-512; `pbkdf2_sha256(password, salt, iterations, length = 32)` is the common case. The salt has to be at least 8 bytes; `generate_salt()` makes one. `hkdf(algorithm, salt, key, info, length)` and `hkdf_sha256(salt, key, info, length = 32)` are HKDF (RFC 5869), with SHA-256 or SHA-512. Asking for another algorithm throws a `std::errors::crypto_error`.
+For keys made from passwords, prefer `derive_key` or `argon2id` (see [Encryption](#encryption)), or `scrypt` (see [bcrypt and scrypt](#bcrypt-and-scrypt)): PBKDF2 can be computed cheaply on graphics cards. `pbkdf2(algorithm, password, salt, iterations, length)` derives `length` bytes from a password, with SHA-1, SHA-256 or SHA-512; `pbkdf2_sha256(password, salt, iterations, length = 32)` is the common case. The salt has to be at least 8 bytes; `generate_salt()` makes one. `hkdf(algorithm, salt, key, info, length)` and `hkdf_sha256(salt, key, info, length = 32)` are HKDF (RFC 5869), with SHA-256 or SHA-512. Asking for another algorithm throws a `std::errors::crypto_error`.
 
 ## Encodings
 
@@ -202,3 +238,153 @@ Here `same` is `true`, and `wrong` and `shorter` are `false`.
 ## Checksums
 
 `crc32(data)`, `adler32(data)` and `fnv1a64(data)` give fast non-cryptographic checksums as an `unsigned long int`. They catch accidental changes, not deliberate ones.
+
+## Reference
+
+Every public name in `crypto`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::crypto_error` (class)
+
+Thrown for bad input: text that isn't valid hex or base64, a salt or key of the wrong length, an unsupported algorithm, or sealed data that fails its check.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `crypto_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::crypto`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `to_hex` | `(const string&: data, bool: upper = false)` | `string` | The bytes as hex, lowercase unless `upper` |
+| `from_hex` | `(const string&: input)` | `string` | The bytes that hex text stands for. Throws a `crypto_error` for anything that isn't hex |
+| `is_hex` | `(const string&: input)` | `bool` | Whether the text is valid hex |
+| `hash` | `(Algorithm: algorithm, const string&: data)` | `string` | The raw digest of `data` with the chosen algorithm |
+| `hash_hex` | `(Algorithm: algorithm, const string&: data)` | `string` | The digest of `data` as hex |
+| `sha1` | `(const string&: data)` | `string` | The SHA-1 digest as hex. SHA-1 is broken for security; use it only for compatibility |
+| `sha224` | `(const string&: data)` | `string` | The SHA-224 digest as hex |
+| `sha256` | `(const string&: data)` | `string` | The SHA-256 digest as hex |
+| `sha384` | `(const string&: data)` | `string` | The SHA-384 digest as hex |
+| `sha512` | `(const string&: data)` | `string` | The SHA-512 digest as hex |
+| `sha1_bytes` | `(const string&: data)` | `string` | The raw SHA-1 digest |
+| `sha224_bytes` | `(const string&: data)` | `string` | The raw SHA-224 digest |
+| `sha256_bytes` | `(const string&: data)` | `string` | The raw SHA-256 digest |
+| `sha384_bytes` | `(const string&: data)` | `string` | The raw SHA-384 digest |
+| `sha512_bytes` | `(const string&: data)` | `string` | The raw SHA-512 digest |
+| `hmac` | `(Algorithm: algorithm, const string&: key, const string&: data)` | `string` | The raw HMAC of `data` with `key` |
+| `hmac_hex` | `(Algorithm: algorithm, const string&: key, const string&: data)` | `string` | The HMAC as hex |
+| `hmac_sha256` | `(const string&: key, const string&: data)` | `string` | The HMAC-SHA-256 as hex |
+| `hmac_sha512` | `(const string&: key, const string&: data)` | `string` | The HMAC-SHA-512 as hex |
+| `hmac_sha1` | `(const string&: key, const string&: data)` | `string` | The HMAC-SHA-1 as hex |
+| `verify_hmac` | `(Algorithm: algorithm, const string&: key, const string&: data, const string&: expected_hex)` | `bool` | Checks an HMAC given as hex, in constant time |
+| `pbkdf2` | `(Algorithm: algorithm, const string&: password, const string&: salt, unsigned long int: iterations, unsigned long int: length)` | `string` | `length` bytes derived from a password with PBKDF2 and SHA-1, SHA-256 or SHA-512. The salt has to be at least 8 bytes |
+| `pbkdf2_sha256` | `(const string&: password, const string&: salt, unsigned long int: iterations, unsigned long int: length = 32)` | `string` | PBKDF2 with SHA-256 |
+| `hkdf` | `(Algorithm: algorithm, const string&: salt, const string&: key, const string&: info, unsigned long int: length)` | `string` | `length` bytes from HKDF (RFC 5869) with SHA-256 or SHA-512 |
+| `hkdf_sha256` | `(const string&: salt, const string&: key, const string&: info, unsigned long int: length = 32)` | `string` | HKDF with SHA-256 |
+| `base64_encode` | `(const string&: data, bool: pad = true)` | `string` | The bytes as base64, padded with `=` unless `pad` is false |
+| `base64_decode` | `(const string&: input)` | `string` | The bytes that base64 text stands for. Throws a `crypto_error` for invalid text |
+| `base64url_encode` | `(const string&: data, bool: pad = false)` | `string` | The bytes as URL-safe base64, unpadded unless `pad` |
+| `base64url_decode` | `(const string&: input)` | `string` | The bytes that URL-safe base64 text stands for |
+| `base32_encode` | `(const string&: data, bool: pad = true)` | `string` | The bytes as base32, padded unless `pad` is false |
+| `base32_decode` | `(const string&: input)` | `string` | The bytes that base32 text stands for |
+| `url_encode` | `(const string&: input, bool: space_as_plus = false)` | `string` | Percent-encodes everything but letters, digits and `-._~`, with spaces as `+` if asked |
+| `url_decode` | `(const string&: input, bool: plus_as_space = false)` | `string` | Undoes percent-encoding, with `+` as a space if asked |
+| `random_bytes` | `(unsigned long int: count)` | `string` | `count` bytes from the operating system's secure random source |
+| `random_token` | `(unsigned long int: bytes = 32)` | `string` | That many random bytes as hex |
+| `random_token_base64url` | `(unsigned long int: bytes = 32)` | `string` | That many random bytes as base64url |
+| `uuid_v4` | `()` | `string` | A random UUID such as `0f8fad5b-d9cb-469f-a165-70867728950e` |
+| `secure_equals` | `(const string&: a, const string&: b)` | `bool` | Compares two strings in time that doesn't depend on where they differ. Answers at once when the lengths differ |
+| `strequal` | `(const string&: a, const string&: b)` | `bool` | Compares two strings in time that depends only on the longer length, never stopping early. Use it for a typed password or token |
+| `crc32` | `(const string&: data)` | `unsigned long int` | The CRC-32 checksum. Not for security |
+| `fnv1a64` | `(const string&: data)` | `unsigned long int` | The 64-bit FNV-1a hash. Not for security |
+| `adler32` | `(const string&: data)` | `unsigned long int` | The Adler-32 checksum. Not for security |
+| `generate_salt` | `(unsigned long int: length = 16)` | `string` | `length` random bytes (8 to 1024) for `argon2id`, `derive_key` and `pbkdf2` |
+| `hash_password` | `(const string&: password, const PasswordSettings&: settings)`<br>`(const string&: password, Strength: strength = Strength::interactive)` | `string` | Hashes a password with Argon2id and a new random salt, at a `Strength` or with `PasswordSettings`. The result holds everything needed to check it |
+| `hash_password_with_pepper` | `(const string&: password, const string&: pepper, const PasswordSettings&: settings)`<br>`(const string&: password, const string&: pepper, Strength: strength = Strength::interactive)` | `string` | Like `hash_password`, with a secret pepper of at least 16 bytes mixed in |
+| `verify_password_with_pepper` | `(const string&: password, const string&: password_hash, const string&: pepper)` | `bool` | Checks a password against a hash made with that pepper |
+| `verify_password` | `(const string&: password, const string&: password_hash)` | `bool` | Checks a password against an Argon2id, bcrypt or scrypt hash, in constant time |
+| `is_password_hash` | `(const string&: candidate)` | `bool` | Whether the text is an Argon2id, bcrypt or scrypt hash |
+| `password_needs_rehash` | `(const string&: password_hash, const PasswordSettings&: settings)`<br>`(const string&: password_hash, Strength: strength = Strength::interactive)` | `bool` | Whether the hash was made with weaker settings than these, or isn't Argon2 at all |
+| `bcrypt_hash` | `(const string&: password, unsigned long int: cost = 12)` | `string` | Hashes a password with bcrypt at `cost` (4 to 31). Throws a `crypto_error` for a password over 72 bytes |
+| `bcrypt_verify` | `(const string&: password, const string&: password_hash)` | `bool` | Checks a password against a bcrypt hash (`$2a$`, `$2b$` or `$2y$`) |
+| `is_bcrypt_hash` | `(const string&: candidate)` | `bool` | Whether the text is a bcrypt hash |
+| `bcrypt_needs_rehash` | `(const string&: password_hash, unsigned long int: cost = 12)` | `bool` | Whether the bcrypt hash's cost is below `cost` |
+| `scrypt` | `(const string&: password, const string&: salt, const ScryptSettings&: settings, unsigned long int: length = 32)` | `string` | Raw scrypt output of `length` bytes |
+| `scrypt_hash` | `(const string&: password, const ScryptSettings&: settings)`<br>`(const string&: password)` | `string` | Hashes a password with scrypt and a new random salt, as `$scrypt$ln=…,r=…,p=…$salt$hash` |
+| `scrypt_verify` | `(const string&: password, const string&: password_hash)` | `bool` | Checks a password against an scrypt hash |
+| `is_scrypt_hash` | `(const string&: candidate)` | `bool` | Whether the text is an scrypt hash |
+| `scrypt_needs_rehash` | `(const string&: password_hash, const ScryptSettings&: settings)`<br>`(const string&: password_hash)` | `bool` | Whether the scrypt hash used weaker settings than these |
+| `argon2id` | `(const string&: password, const string&: salt, const PasswordSettings&: settings, unsigned long int: length = 32)`<br>`(const string&: password, const string&: salt, const string&: secret, const PasswordSettings&: settings, unsigned long int: length = 32)` | `string` | Raw Argon2id output of `length` bytes, optionally with a secret key mixed in |
+| `blake2b_bytes` | `(const string&: data, unsigned long int: length = 64, const string&: key = "")` | `string` | The raw BLAKE2b digest of `length` bytes (1 to 64), keyed when `key` is given |
+| `blake2b` | `(const string&: data, unsigned long int: length = 64, const string&: key = "")` | `string` | The BLAKE2b digest as hex. With a key it works as a fast MAC |
+| `generate_key` | `()` | `string` | A new random 32-byte key for `encrypt` |
+| `derive_key` | `(const string&: password, const string&: salt, const PasswordSettings&: settings)`<br>`(const string&: password, const string&: salt, Strength: strength = Strength::interactive)` | `string` | A 32-byte key from a password and a salt of at least 8 bytes, with Argon2id. The same inputs always give the same key |
+| `encrypt` | `(const string&: key, const string&: plaintext, const string&: associated = "")` | `string` | Encrypts with a 32-byte key using XChaCha20-Poly1305 and a new random nonce. The result is 44 bytes longer than the plaintext |
+| `try_decrypt` | `(const string&: key, const string&: sealed, string&: plaintext, const string&: associated = "")` | `bool` | Decrypts into `plaintext` and gives `true`, or gives `false` if the key is wrong or the data was changed |
+| `decrypt` | `(const string&: key, const string&: sealed, const string&: associated = "")` | `string` | Decrypts. Throws a `crypto_error` if the key is wrong or the data was changed |
+| `encrypt_with_password` | `(const string&: password, const string&: plaintext, const PasswordSettings&: settings, const string&: associated = "")`<br>`(const string&: password, const string&: plaintext, Strength: strength = Strength::interactive, const string&: associated = "")` | `string` | Derives a key from the password with Argon2id and encrypts. The salt and settings are stored in the result |
+| `try_decrypt_with_password` | `(const string&: password, const string&: sealed, string&: plaintext, const string&: associated = "")` | `bool` | Decrypts password-encrypted data into `plaintext`, or gives `false` |
+| `decrypt_with_password` | `(const string&: password, const string&: sealed, const string&: associated = "")` | `string` | Decrypts password-encrypted data. Throws a `crypto_error` on failure |
+
+#### `Algorithm` (enum)
+
+A SHA hash: `sha1`, `sha224`, `sha256`, `sha384` or `sha512` Values: `sha1`, `sha224`, `sha256`, `sha384`, `sha512`.
+
+#### `Strength` (enum)
+
+How much memory and time a password hash takes: `minimum` (19 MiB), `interactive` (64 MiB, the default), `moderate` (256 MiB) or `sensitive` (1 GiB) Values: `minimum`, `interactive`, `moderate`, `sensitive`.
+
+### `std::crypto::Hasher` (class)
+
+Hashes data that arrives in pieces.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Hasher(...)` | `()` | — | A SHA-256 hasher |
+| `make` (static) | `(unsigned int: algorithm)` | `Hasher` | A hasher for an algorithm given as a number. `of` is the usual way |
+| `update` | `(const string&: data)` | `void` | Adds more data |
+| `finish` | `()` | `string` | The raw digest of everything added, then starts over |
+| `reset` | `()` | `void` | Starts over |
+| `bytes_hashed` | `()` | `unsigned long int` | How many bytes have been added |
+| `of` (static) | `(Algorithm: algorithm)` | `Hasher` | A hasher for `algorithm` |
+| `finish_hex` | `()` | `string` | The digest as hex, then starts over |
+
+### `std::crypto::Mac` (class)
+
+Computes an HMAC over data that arrives in pieces.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Mac(...)` | `()` | — | An HMAC-SHA-256 with an empty key |
+| `make` (static) | `(unsigned int: algorithm, const string&: key)` | `Mac` | A MAC for an algorithm given as a number. `of` is the usual way |
+| `update` | `(const string&: data)` | `void` | Adds more data |
+| `finish` | `()` | `string` | The raw HMAC of everything added, then starts over |
+| `reset` | `()` | `void` | Starts over |
+| `of` (static) | `(Algorithm: algorithm, const string&: key)` | `Mac` | A MAC for `algorithm` with `key` |
+| `finish_hex` | `()` | `string` | The HMAC as hex, then starts over |
+
+### `std::crypto::PasswordSettings` (struct)
+
+Argon2id settings: memory, passes, lanes and lengths.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `memory_kib` (field) | | `unsigned long int` | Memory per hash in KiB |
+| `iterations` (field) | | `unsigned long int` | How many passes over the memory |
+| `parallelism` (field) | | `unsigned long int` | How many lanes |
+| `hash_length` (field) | | `unsigned long int` | The length of the hash in bytes |
+| `salt_length` (field) | | `unsigned long int` | The length of the random salt in bytes |
+| `of` (static) | `(Strength: strength)` | `PasswordSettings` | The settings for a `Strength` |
+
+### `std::crypto::ScryptSettings` (struct)
+
+scrypt settings: N as a power of two, block size, parallelism and lengths.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `log_n` (field) | | `unsigned long int` | N as a power of two; 17 means N = 131072 |
+| `block_size` (field) | | `unsigned long int` | r, the block size |
+| `parallelism` (field) | | `unsigned long int` | p, how many independent lanes |
+| `hash_length` (field) | | `unsigned long int` | The length of the hash in bytes |
+| `salt_length` (field) | | `unsigned long int` | The length of the random salt in bytes |

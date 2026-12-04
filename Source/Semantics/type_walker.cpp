@@ -307,6 +307,13 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
         case K::VariableDeclaration: {
             auto* v = static_cast<nodes::VariableDeclaration*>(node);
+            if (v->m_type_info.modifiers.is_final() && !v->receiver_copy) {
+                if (v->symbol && v->symbol->owner && v->symbol->owner->kind == Scope::Kind::Record) {
+                    SemanticError::emit(m_reporter, file_of(v), v->line, "Final", "'final' is for variables and parameters, not fields; use 'const' for a field that never changes");
+                } else {
+                    check_final_modifiers(v->m_type_info.modifiers, v, "'" + std::string(v->get_name()) + "'");
+                }
+            }
             walk_expr(v->m_initializer);
             if (!type_of(v->m_initializer)) reject_type_as_value(v->m_initializer);
             Type* init = type_of(v->m_initializer);
@@ -758,6 +765,9 @@ void TypeWalker::build(nodes::ASTNode* node) {
             auto* s = static_cast<nodes::ForStatement*>(node);
             Scope* saved = m_current;
             if (s->scope) m_current = s->scope;
+            if (s->var_init && s->var_init->kind == K::VariableDeclaration && static_cast<nodes::VariableDeclaration*>(s->var_init)->m_type_info.modifiers.is_final()) {
+                SemanticWarning::emit(m_warnings, file_of(s->var_init), s->var_init->line, "Final", "the loop counter '" + std::string(static_cast<nodes::VariableDeclaration*>(s->var_init)->get_name()) + "' is final, so the loop can't step it with '++' or '+='");
+            }
             build(s->var_init);
             build(s->initializer);
             if (s->condition) { walk_expr(s->condition); check_condition(s->condition); }
@@ -1928,6 +1938,13 @@ void TypeWalker::collect_member_ops(
             EnvGuard g(m_types, env_of_symbol(o));
             CandidateMatch m = op_args ? match_with_constants(op_args, shapes_of(o), explicit_args) : match_arguments(shapes_of(o), explicit_args, m_types);
             if (!m.viable) continue;
+            {
+                std::string failed;
+                if (!member_constraint_holds(o, env_of_symbol(o), failed)) {
+                    m_last_constraint_failure = failed;
+                    continue;
+                }
+            }
             m.ranks.insert(m.ranks.begin(), is_const_method(o) == recv_const ? ConversionRank::Exact : ConversionRank::Promotion);
             matches.push_back(std::move(m)); cands.push_back(o); member.push_back(true);
         }

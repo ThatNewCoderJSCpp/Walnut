@@ -1,0 +1,90 @@
+## std::errors
+color_error	Thrown for hex text or a color name that can't be read
+## std::colors
+named	A CSS color by name. Case, spaces, `_` and `-` don't matter. Throws a `color_error` for an unknown name
+is_named	Whether `name` is a CSS color name
+parse	A hex color or a CSS color name
+lerp	Part way from `x` to `y`, `t` from 0 to 1
+HSL	A color as hue (degrees), saturation, lightness and alpha, the last three from 0 to 1
+HSV	A color as hue (degrees), saturation, value and alpha, the last three from 0 to 1
+Color	An RGBA color with 8-bit channels
+## std::colors::HSL
+hue	The hue in degrees
+saturation	The saturation, 0 to 1
+lightness	The lightness, 0 to 1
+alpha	The alpha, 0 to 1
+constructor	All zero, or the given parts
+to_string	Text such as `hsl(30, 1, 0.5, 1)`
+## std::colors::HSV
+hue	The hue in degrees
+saturation	The saturation, 0 to 1
+value	The value (brightness), 0 to 1
+alpha	The alpha, 0 to 1
+constructor	All zero, or the given parts
+to_string	Text such as `hsv(30, 1, 1, 1)`
+## std::colors::Color
+r	The red channel, 0 to 255
+g	The green channel, 0 to 255
+b	The blue channel, 0 to 255
+a	The alpha channel, 0 (transparent) to 255 (opaque)
+constructor	Opaque black, or channels from 0 to 255, clamped
+rgb	An opaque color from channels 0 to 255
+rgba	A color from channels 0 to 255
+from_unit	A color from channels 0 to 1
+gray	A gray with all three channels at `level`
+from_packed	A color from the 32-bit number `0xRRGGBBAA`
+from_hex	A color from `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, the `#` optional. Throws a `color_error` for anything else
+from_hsl	A color from hue (degrees), saturation, lightness and alpha, or from an `HSL`
+from_hsv	A color from hue (degrees), saturation, value and alpha, or from an `HSV`
+random	A random opaque color, or one with a random alpha too
+red	The red channel
+green	The green channel
+blue	The blue channel
+alpha	The alpha channel
+red_unit	The red channel from 0 to 1
+green_unit	The green channel from 0 to 1
+blue_unit	The blue channel from 0 to 1
+alpha_unit	The alpha channel from 0 to 1
+packed	The color as one number, `0xRRGGBBAA`
+to_hex	`"#rrggbb"`, or `"#rrggbbaa"` with the alpha
+to_string	`"rgb(r, g, b)"`, or `"rgba(r, g, b, a)"` when it isn't opaque
+to_hsl	The color as an `HSL`
+to_hsv	The color as an `HSV`
+hue	The hue in degrees
+saturation	The HSL saturation, 0 to 1
+lightness	The HSL lightness, 0 to 1
+brightness	The HSV value, 0 to 1
+luminance	Relative luminance from 0 to 1, as the WCAG contrast rules define it
+contrast_ratio	The WCAG contrast ratio with `other`, from 1 to 21
+is_dark	Whether white text would read better on it than black
+is_light	Whether black text would read better on it than white
+is_opaque	True when the alpha is 255
+is_transparent	True when the alpha is 0
+with_red	A copy with the red channel changed
+with_green	A copy with the green channel changed
+with_blue	A copy with the blue channel changed
+with_alpha	A copy with the alpha changed
+with_opacity	A copy with the alpha set from 0 to 1
+lerp	Part way to `other`, `t` from 0 to 1
+mix	Part way to `other`, half way by default
+lighten	A copy with the lightness raised by `amount` (0 to 1)
+darken	A copy with the lightness lowered by `amount` (0 to 1)
+saturate	A copy with the saturation raised by `amount`
+desaturate	A copy with the saturation lowered by `amount`
+rotate_hue	A copy with the hue turned by `degrees`
+complement	A copy with the hue turned by 180 degrees
+grayscale	A gray of the same perceived brightness
+inverted	A copy with each channel flipped
+blend_over	This color painted over `background`, using both alphas
+premultiplied	A copy with each channel multiplied by the alpha
+distance	How far apart two colors are in RGB
+operator+	Channel by channel sum, clamped; the alpha is kept
+operator-	Channel by channel difference, clamped; the alpha is kept
+operator*	Each channel scaled by `k`; the alpha is kept
+operator==	True when all four channels are equal
+## std::colors::predefined
+all	Every predefined color as a `NamedColor`, in alphabetical order with `transparent` first. Each CSS color is also a constant here, such as `std::colors::predefined::alice_blue`
+NamedColor	A CSS color name with its color
+## std::colors::predefined::NamedColor
+name	The CSS name, such as `"aliceblue"`
+color	The color

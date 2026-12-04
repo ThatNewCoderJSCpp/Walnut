@@ -176,11 +176,11 @@ safe(compile) {
                     static_assert(!Q::is_affine || P == 1, "std::units: a temperature point (celsius, fahrenheit...) can't be raised to a power; use a temperature interval unit or kelvin");
                     float: s = 1.0;
                     if (P >= 0) then {
-                        for (int: i = 0; i < P; i++) {
+                        for (int: i = 0; i < P; ++i) {
                             s = s * self.scale;
                         }
                     } else then {
-                        for (unsigned int: i = 0; i < -P; i++) {
+                        for (unsigned int: i = 0; i < -P; ++i) {
                             s = s / self.scale;
                         }
                     }

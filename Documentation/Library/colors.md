@@ -115,3 +115,134 @@ function main() -> int {
 ```
 
 This prints `problem: 'blurple' is not a color name`.
+
+## Reference
+
+Every public name in `colors`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::color_error` (class)
+
+Thrown for hex text or a color name that can't be read.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `color_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::colors`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `named` | `(string_view: name)` | `Color` | A CSS color by name. Case, spaces, `_` and `-` don't matter. Throws a `color_error` for an unknown name |
+| `is_named` | `(string_view: name)` | `bool` | Whether `name` is a CSS color name |
+| `parse` | `(string_view: text_value)` | `Color` | A hex color or a CSS color name |
+| `lerp` | `(const Color&: x, const Color&: y, float: t)` | `Color` | Part way from `x` to `y`, `t` from 0 to 1 |
+
+### `std::colors::HSL` (struct)
+
+A color as hue (degrees), saturation, lightness and alpha, the last three from 0 to 1.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `hue` (field) | | `float` | The hue in degrees |
+| `saturation` (field) | | `float` | The saturation, 0 to 1 |
+| `lightness` (field) | | `float` | The lightness, 0 to 1 |
+| `alpha` (field) | | `float` | The alpha, 0 to 1 |
+| `HSL(...)` | `()`<br>`(float: h, float: s, float: l, float: a = 1.0)` | — | All zero, or the given parts |
+| `to_string` | `()` | `string` | Text such as `hsl(30, 1, 0.5, 1)` |
+
+### `std::colors::HSV` (struct)
+
+A color as hue (degrees), saturation, value and alpha, the last three from 0 to 1.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `hue` (field) | | `float` | The hue in degrees |
+| `saturation` (field) | | `float` | The saturation, 0 to 1 |
+| `value` (field) | | `float` | The value (brightness), 0 to 1 |
+| `alpha` (field) | | `float` | The alpha, 0 to 1 |
+| `HSV(...)` | `()`<br>`(float: h, float: s, float: v, float: a = 1.0)` | — | All zero, or the given parts |
+| `to_string` | `()` | `string` | Text such as `hsv(30, 1, 1, 1)` |
+
+### `std::colors::Color` (struct)
+
+An RGBA color with 8-bit channels.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `r` (field) | | `unsigned int` | The red channel, 0 to 255 |
+| `g` (field) | | `unsigned int` | The green channel, 0 to 255 |
+| `b` (field) | | `unsigned int` | The blue channel, 0 to 255 |
+| `a` (field) | | `unsigned int` | The alpha channel, 0 (transparent) to 255 (opaque) |
+| `Color(...)` | `()`<br>`(unsigned long int: red, unsigned long int: green, unsigned long int: blue, unsigned long int: alpha = 255)` | — | Opaque black, or channels from 0 to 255, clamped |
+| `rgb` (static) | `(unsigned long int: red, unsigned long int: green, unsigned long int: blue)` | `Color` | An opaque color from channels 0 to 255 |
+| `rgba` (static) | `(unsigned long int: red, unsigned long int: green, unsigned long int: blue, unsigned long int: alpha)` | `Color` | A color from channels 0 to 255 |
+| `from_unit` (static) | `(float: red, float: green, float: blue, float: alpha = 1.0)` | `Color` | A color from channels 0 to 1 |
+| `gray` (static) | `(unsigned long int: level, unsigned long int: alpha = 255)` | `Color` | A gray with all three channels at `level` |
+| `from_packed` (static) | `(unsigned long int: rgba)` | `Color` | A color from the 32-bit number `0xRRGGBBAA` |
+| `from_hex` (static) | `(const string&: hex)` | `Color` | A color from `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, the `#` optional. Throws a `color_error` for anything else |
+| `from_hsl` (static) | `(float: hue, float: saturation, float: lightness, float: alpha = 1.0)`<br>`(const HSL&: c)` | `Color` | A color from hue (degrees), saturation, lightness and alpha, or from an `HSL` |
+| `from_hsv` (static) | `(float: hue, float: saturation, float: value, float: alpha = 1.0)`<br>`(const HSV&: c)` | `Color` | A color from hue (degrees), saturation, value and alpha, or from an `HSV` |
+| `random` (static) | `(bool: random_alpha = false)` | `Color` | A random opaque color, or one with a random alpha too |
+| `red` | `()` | `unsigned int` | The red channel |
+| `green` | `()` | `unsigned int` | The green channel |
+| `blue` | `()` | `unsigned int` | The blue channel |
+| `alpha` | `()` | `unsigned int` | The alpha channel |
+| `red_unit` | `()` | `float` | The red channel from 0 to 1 |
+| `green_unit` | `()` | `float` | The green channel from 0 to 1 |
+| `blue_unit` | `()` | `float` | The blue channel from 0 to 1 |
+| `alpha_unit` | `()` | `float` | The alpha channel from 0 to 1 |
+| `packed` | `()` | `unsigned long int` | The color as one number, `0xRRGGBBAA` |
+| `to_hex` | `(bool: include_alpha = false)` | `string` | `"#rrggbb"`, or `"#rrggbbaa"` with the alpha |
+| `to_string` | `()` | `string` | `"rgb(r, g, b)"`, or `"rgba(r, g, b, a)"` when it isn't opaque |
+| `to_hsl` | `()` | `HSL` | The color as an `HSL` |
+| `to_hsv` | `()` | `HSV` | The color as an `HSV` |
+| `hue` | `()` | `float` | The hue in degrees |
+| `saturation` | `()` | `float` | The HSL saturation, 0 to 1 |
+| `lightness` | `()` | `float` | The HSL lightness, 0 to 1 |
+| `brightness` | `()` | `float` | The HSV value, 0 to 1 |
+| `luminance` | `()` | `float` | Relative luminance from 0 to 1, as the WCAG contrast rules define it |
+| `contrast_ratio` | `(const Color&: other)` | `float` | The WCAG contrast ratio with `other`, from 1 to 21 |
+| `is_dark` | `()` | `bool` | Whether white text would read better on it than black |
+| `is_light` | `()` | `bool` | Whether black text would read better on it than white |
+| `is_opaque` | `()` | `bool` | True when the alpha is 255 |
+| `is_transparent` | `()` | `bool` | True when the alpha is 0 |
+| `with_red` | `(unsigned long int: v)` | `Color` | A copy with the red channel changed |
+| `with_green` | `(unsigned long int: v)` | `Color` | A copy with the green channel changed |
+| `with_blue` | `(unsigned long int: v)` | `Color` | A copy with the blue channel changed |
+| `with_alpha` | `(unsigned long int: v)` | `Color` | A copy with the alpha changed |
+| `with_opacity` | `(float: unit)` | `Color` | A copy with the alpha set from 0 to 1 |
+| `lerp` | `(const Color&: other, float: t)` | `Color` | Part way to `other`, `t` from 0 to 1 |
+| `mix` | `(const Color&: other, float: t = 0.5)` | `Color` | Part way to `other`, half way by default |
+| `lighten` | `(float: amount)` | `Color` | A copy with the lightness raised by `amount` (0 to 1) |
+| `darken` | `(float: amount)` | `Color` | A copy with the lightness lowered by `amount` (0 to 1) |
+| `saturate` | `(float: amount)` | `Color` | A copy with the saturation raised by `amount` |
+| `desaturate` | `(float: amount)` | `Color` | A copy with the saturation lowered by `amount` |
+| `rotate_hue` | `(float: degrees)` | `Color` | A copy with the hue turned by `degrees` |
+| `complement` | `()` | `Color` | A copy with the hue turned by 180 degrees |
+| `grayscale` | `()` | `Color` | A gray of the same perceived brightness |
+| `inverted` | `()` | `Color` | A copy with each channel flipped |
+| `blend_over` | `(const Color&: background)` | `Color` | This color painted over `background`, using both alphas |
+| `premultiplied` | `()` | `Color` | A copy with each channel multiplied by the alpha |
+| `distance` | `(const Color&: other)` | `float` | How far apart two colors are in RGB |
+| `operator==` | `(const Color&: o)` | `bool` | True when all four channels are equal |
+| `operator!=` | `(const Color&: o)` | `bool` | True when the two differ |
+| `operator+` | `(const Color&: o)` | `Color` | Channel by channel sum, clamped; the alpha is kept |
+| `operator-` | `(const Color&: o)` | `Color` | Channel by channel difference, clamped; the alpha is kept |
+| `operator*` | `(float: k)` | `Color` | Each channel scaled by `k`; the alpha is kept |
+
+### `std::colors::predefined`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `all` (constant) |  | `const array[] NamedColor` | Every predefined color as a `NamedColor`, in alphabetical order with `transparent` first. Each CSS color is also a constant here, such as `std::colors::predefined::alice_blue` |
+
+### `std::colors::predefined::NamedColor` (struct)
+
+A CSS color name with its color.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `name` (field) | | `string` | The CSS name, such as `"aliceblue"` |
+| `color` (field) | | `Color` | The color |

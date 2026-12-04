@@ -1,0 +1,111 @@
+## std::threading::this_thread
+sleep_for	Pauses the calling thread for at least that many milliseconds
+sleep_for_micros	Pauses for at least that many microseconds
+yield	Lets other threads run first
+id	The calling thread's number, the same one `Thread::id()` gives
+## std::threading
+hardware_threads	How many threads the processor can run at once
+Lockable	True for the mutex types `LockGuard` and `UniqueLock` take
+SharedLockable	True for `SharedMutex`, which `SharedLock` takes
+MemoryOrder	How strictly an atomic operation is ordered against other memory accesses, from `relaxed` to `seq_cst` (the default)
+Thread	A thread of its own running a function. It can be moved, not copied
+Mutex	A lock that one thread holds at a time
+RecursiveMutex	A `Mutex` the same thread can lock again, as long as it unlocks it as many times
+TimedMutex	A `Mutex` that can give up waiting after a time
+RecursiveTimedMutex	A recursive mutex that can give up waiting after a time
+SharedMutex	Many readers or one writer
+LockGuard	Locks a mutex for the rest of the scope
+UniqueLock	Locks a mutex and can unlock and lock it again; what `ConditionVariable` waits with
+SharedLock	Like `UniqueLock`, holding a `SharedMutex`'s shared (reading) lock
+ConditionVariable	Lets threads sleep until another thread tells them something changed
+Atomic	A value that threads can read and change at the same time without a lock
+AtomicFlag	An atomic `bool` that is always lock-free
+## std::threading::Thread
+constructor	No thread, or a new thread running `body`
+operator=	Takes over another thread
+join	Waits for the thread to finish
+detach	Lets the thread run on its own; it can't be joined afterwards
+joinable	Whether the thread can still be joined
+id	A number for the thread, 0 once joined or detached
+## std::threading::Mutex
+constructor	An unlocked mutex. It can't be copied
+lock	Waits until it can lock
+unlock	Unlocks
+try_lock	Locks if it can without waiting, and says whether it did
+## std::threading::RecursiveMutex
+constructor	An unlocked mutex. It can't be copied
+lock	Waits until it can lock
+unlock	Unlocks
+try_lock	Locks if it can without waiting, and says whether it did
+## std::threading::TimedMutex
+constructor	An unlocked mutex. It can't be copied
+lock	Waits until it can lock
+unlock	Unlocks
+try_lock	Locks if it can without waiting, and says whether it did
+try_lock_for	Waits at most that many milliseconds to lock, and says whether it did
+## std::threading::RecursiveTimedMutex
+constructor	An unlocked mutex. It can't be copied
+lock	Waits until it can lock
+unlock	Unlocks
+try_lock	Locks if it can without waiting, and says whether it did
+try_lock_for	Waits at most that many milliseconds to lock, and says whether it did
+## std::threading::SharedMutex
+constructor	An unlocked mutex. It can't be copied
+lock	Waits until it can lock for writing
+unlock	Unlocks
+try_lock	Locks if it can without waiting, and says whether it did
+lock_shared	Waits until it can lock for reading
+unlock_shared	Gives up a reading lock
+try_lock_shared	Locks for reading if it can without waiting
+## std::threading::LockGuard
+constructor	Locks `mutex` until the guard goes away
+## std::threading::UniqueLock
+constructor	No mutex, or locks `mutex` until the lock goes away
+lock	Locks the mutex again
+unlock	Unlocks the mutex early
+try_lock	Locks the mutex if it can without waiting
+owns_lock	Whether it holds the mutex
+## std::threading::SharedLock
+constructor	No mutex, or takes `mutex`'s shared lock until it goes away
+lock	Takes the shared lock again
+unlock	Gives up the shared lock early
+try_lock	Takes the shared lock if it can without waiting
+owns_lock	Whether it holds the shared lock
+## std::threading::ConditionVariable
+constructor	A condition variable. It can't be copied
+wait	Unlocks `lock`, sleeps until notified, then locks again. With `ready`, keeps waiting until `ready()` is true, which guards against waking for no reason
+wait_for	Waits at most that many milliseconds. Gives whether it was notified (or `ready()` became true) in time
+notify_one	Wakes one waiting thread
+notify_all	Wakes every waiting thread
+## std::threading::Atomic
+constructor	`T()`, or `value`. It can't be copied
+load	Reads the value
+store	Writes the value
+exchange	Writes `value` and gives back the old one
+compare_exchange	If the value equals `expected`, replaces it with `desired` and gives `true`; otherwise copies the value into `expected` and gives `false`
+compare_exchange_weak	The same, but may fail even when the value matches, which can be faster in a retry loop
+fetch_add	Adds and gives back the old value. A pointer moves by whole elements
+fetch_sub	Subtracts and gives back the old value
+fetch_and	Ands the bits and gives back the old value
+fetch_or	Ors the bits and gives back the old value
+fetch_xor	Xors the bits and gives back the old value
+fetch_min	Keeps the smaller of the value and `value`, giving back the old one
+fetch_max	Keeps the larger of the value and `value`, giving back the old one
+wait	Sleeps until the value is no longer `old` and another thread notifies
+notify_one	Wakes one thread waiting in `wait`
+notify_all	Wakes every thread waiting in `wait`
+is_lock_free	Whether it uses atomic instructions rather than a lock
+operator T	The same as `load()`
+operator=	The same as `store(value)`, giving back the value
+operator++	`++a` gives the new value, `a++` the old one
+operator--	`--a` gives the new value, `a--` the old one
+operator+=	Adds and gives back the new value
+operator-=	Subtracts and gives back the new value
+## std::threading::AtomicFlag
+constructor	A clear flag. It can't be copied
+test_and_set	Sets the flag and gives back what it was
+clear	Sets it back to `false`
+test	Reads it
+wait	Sleeps until the flag is no longer `old` and another thread notifies
+notify_one	Wakes one waiting thread
+notify_all	Wakes every waiting thread

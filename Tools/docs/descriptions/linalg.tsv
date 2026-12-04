@@ -1,0 +1,653 @@
+## std::errors
+linalg_error	Thrown for mismatched sizes, a singular matrix, an index out of range, or a decomposition that doesn't exist
+## std::linalg
+operator*	A number times a vector, matrix, k-vector or quaternion
+Bivector	`KVector<T, 2, N>`
+Trivector	`KVector<T, 3, N>`
+Pseudoscalar	`KVector<T, N, N>`
+wedge	The exterior (wedge) product of two vectors or k-vectors
+hodge	The Hodge dual of a k-vector
+SquareMatrix	`Matrix<T, N, N>`
+Matrix2	`Matrix<T, 2, 2>`
+Matrix3	`Matrix<T, 3, 3>`
+Matrix4	`Matrix<T, 4, 4>`
+Matrix2x3	`Matrix<T, 2, 3>`
+Matrix3x2	`Matrix<T, 3, 2>`
+Matrix3x4	`Matrix<T, 3, 4>`
+Matrix4x3	`Matrix<T, 4, 3>`
+transform_point	A point moved by a 3×3 or 4×4 transform, translation included
+transform_direction	A direction turned by a transform, without translation
+rotation2	A 2×2 rotation by an angle in radians
+rotation3	A 3×3 rotation about an axis
+translation	A 4×4 translation
+scaling	A scaling matrix
+rotation	A 4×4 rotation about an axis
+rotation_x	A 4×4 rotation about x
+rotation_y	A 4×4 rotation about y
+rotation_z	A 4×4 rotation about z
+look_at	A view matrix looking from `eye` at `target`
+perspective	A perspective projection matrix
+orthographic	An orthographic projection matrix
+dot	The dot product
+length	The length
+length_squared	The length squared
+distance	The distance between two points
+normalize	The same direction with length 1
+lerp	Part way from `a` to `b`
+angle_between	The angle between two vectors in radians
+project	The projection of `a` onto `b`
+reflect	A vector reflected off a surface with that normal
+cross	The cross product
+triple_product	a · (b × c)
+outer	The outer product
+transpose	A matrix with rows and columns swapped
+determinant	The determinant
+inverse	The inverse of a matrix or quaternion
+trace	The sum of the diagonal
+rank	The rank
+eigenvalues	The eigenvalues
+eigenvectors	The eigenvectors
+slerp	Spherical interpolation between two quaternions
+nlerp	Normalized linear interpolation between two quaternions
+Vector2	A 2D vector
+Vector3	A 3D vector
+Vector4	A 4D vector
+VectorN	A vector of fixed size `N`
+DynVector	A vector whose size is chosen while the program runs
+Matrix	An `R` × `C` matrix of fixed size
+DynMatrix	A matrix whose size is chosen while the program runs
+KVector	A grade-`K` element of the exterior algebra of `N` dimensions, with C(N, K) components
+LUDecomposition	A matrix split into lower and upper triangles with a row permutation
+QRDecomposition	A matrix split into an orthogonal Q and an upper triangle R
+SymmetricEigen	The eigenvalues and eigenvectors of a symmetric matrix
+SingularValueDecomposition	A matrix split into U, the singular values and V
+AxisAngle	A rotation as an axis and an angle
+Quaternion	A quaternion, mostly for 3D rotations
+Octonion	An octonion: eight components with the Cayley–Dickson product
+## std::linalg::Vector2
+constructor	All zero, or the given components
+zero	The zero vector
+one	Every component 1
+filled	Every component set to `value`
+unit	The unit vector along axis `i`
+unit_x	(1, 0, …)
+unit_y	(0, 1, …)
+unit_z	(0, 0, 1, …)
+unit_w	(0, 0, 0, 1)
+size	How many components
+operator[]	Component `i`
+at	Component `i`, checked
+operator+	The sum
+operator-	The difference, or the negation
+operator*	Scaled by a number, or component by component
+operator/	Divided by a number, or component by component
+dot	The dot product
+length_squared	The length squared, without a square root
+length	The length
+magnitude	The length
+normalized	The same direction with length 1
+normalize	Scales it to length 1 in place
+is_normalized	Whether its length is 1
+is_zero	Whether every component is 0
+distance	The distance to `o`
+distance_squared	The distance squared
+lerp	Part way to `o`, `t` from 0 to 1
+angle_to	The angle to `o` in radians
+project_onto	Its projection onto `o`
+reject_from	The part at right angles to `o`
+reflect	Reflected off a surface with that normal
+min	The smaller of each component
+max	The larger of each component
+abs	Each component made positive
+clamp	Each component clamped between two vectors
+sum	The components added
+product	The components multiplied
+min_component	The smallest component
+max_component	The largest component
+approx_equal	Whether every component is within a tolerance
+to_vector	The components as a `Vector`
+to_dyn	As a `DynVector`
+to_string	Text such as `(1, 2, 3)`
+norm	The Euclidean norm
+norm_1	The sum of absolute values
+norm_inf	The largest absolute value
+norm_p	The p-norm
+mean	The average component
+argmin	The index of the smallest component
+argmax	The index of the largest component
+outer	The outer product, a matrix
+cross	The 2D cross product, a scalar
+begin	The first component, for `for` loops
+end	Just past the last component
+x	The x component
+y	The y component
+perp_dot	The 2D cross product, a scalar
+perpendicular	Turned a quarter turn counterclockwise
+angle	Its angle from the x axis in radians
+rotated	Turned by an angle in radians
+from_angle	A unit vector at an angle
+extend	A `Vector3` with this and `z`
+## std::linalg::Vector3
+constructor	All zero, or the given components
+zero	The zero vector
+one	Every component 1
+filled	Every component set to `value`
+unit	The unit vector along axis `i`
+unit_x	(1, 0, …)
+unit_y	(0, 1, …)
+unit_z	(0, 0, 1, …)
+unit_w	(0, 0, 0, 1)
+size	How many components
+operator[]	Component `i`
+at	Component `i`, checked
+operator+	The sum
+operator-	The difference, or the negation
+operator*	Scaled by a number, or component by component
+operator/	Divided by a number, or component by component
+dot	The dot product
+length_squared	The length squared, without a square root
+length	The length
+magnitude	The length
+normalized	The same direction with length 1
+normalize	Scales it to length 1 in place
+is_normalized	Whether its length is 1
+is_zero	Whether every component is 0
+distance	The distance to `o`
+distance_squared	The distance squared
+lerp	Part way to `o`, `t` from 0 to 1
+angle_to	The angle to `o` in radians
+project_onto	Its projection onto `o`
+reject_from	The part at right angles to `o`
+reflect	Reflected off a surface with that normal
+min	The smaller of each component
+max	The larger of each component
+abs	Each component made positive
+clamp	Each component clamped between two vectors
+sum	The components added
+product	The components multiplied
+min_component	The smallest component
+max_component	The largest component
+approx_equal	Whether every component is within a tolerance
+to_vector	The components as a `Vector`
+to_dyn	As a `DynVector`
+to_string	Text such as `(1, 2, 3)`
+norm	The Euclidean norm
+norm_1	The sum of absolute values
+norm_inf	The largest absolute value
+norm_p	The p-norm
+mean	The average component
+argmin	The index of the smallest component
+argmax	The index of the largest component
+outer	The outer product, a matrix
+cross	The cross product (3D and 7D)
+begin	The first component, for `for` loops
+end	Just past the last component
+x	The x component
+y	The y component
+z	The z component
+triple	The scalar triple product with `b` and `c`
+xy	The x and y components
+extend	A `Vector4` with this and `w`
+rotated	Turned about an axis by radians
+any_perpendicular	Some vector at right angles to it
+## std::linalg::Vector4
+constructor	All zero, or the given components
+zero	The zero vector
+one	Every component 1
+filled	Every component set to `value`
+unit	The unit vector along axis `i`
+unit_x	(1, 0, …)
+unit_y	(0, 1, …)
+unit_z	(0, 0, 1, …)
+unit_w	(0, 0, 0, 1)
+size	How many components
+operator[]	Component `i`
+at	Component `i`, checked
+operator+	The sum
+operator-	The difference, or the negation
+operator*	Scaled by a number, or component by component
+operator/	Divided by a number, or component by component
+dot	The dot product
+length_squared	The length squared, without a square root
+length	The length
+magnitude	The length
+normalized	The same direction with length 1
+normalize	Scales it to length 1 in place
+is_normalized	Whether its length is 1
+is_zero	Whether every component is 0
+distance	The distance to `o`
+distance_squared	The distance squared
+lerp	Part way to `o`, `t` from 0 to 1
+angle_to	The angle to `o` in radians
+project_onto	Its projection onto `o`
+reject_from	The part at right angles to `o`
+reflect	Reflected off a surface with that normal
+min	The smaller of each component
+max	The larger of each component
+abs	Each component made positive
+clamp	Each component clamped between two vectors
+sum	The components added
+product	The components multiplied
+min_component	The smallest component
+max_component	The largest component
+approx_equal	Whether every component is within a tolerance
+to_vector	The components as a `Vector`
+to_dyn	As a `DynVector`
+to_string	Text such as `(1, 2, 3)`
+norm	The Euclidean norm
+norm_1	The sum of absolute values
+norm_inf	The largest absolute value
+norm_p	The p-norm
+mean	The average component
+argmin	The index of the smallest component
+argmax	The index of the largest component
+outer	The outer product, a matrix
+cross	The cross product (3D and 7D)
+begin	The first component, for `for` loops
+end	Just past the last component
+x	The x component
+y	The y component
+z	The z component
+w	The w component
+xyz	The first three components
+xy	The first two components
+project	x, y and z divided by w
+## std::linalg::VectorN
+constructor	All zero, or the given components
+zero	The zero vector
+one	Every component 1
+filled	Every component set to `value`
+unit	The unit vector along axis `i`
+unit_x	(1, 0, …)
+unit_y	(0, 1, …)
+unit_z	(0, 0, 1, …)
+unit_w	(0, 0, 0, 1)
+size	How many components
+operator[]	Component `i`
+at	Component `i`, checked
+operator+	The sum
+operator-	The difference, or the negation
+operator*	Scaled by a number, or component by component
+operator/	Divided by a number, or component by component
+dot	The dot product
+length_squared	The length squared, without a square root
+length	The length
+magnitude	The length
+normalized	The same direction with length 1
+normalize	Scales it to length 1 in place
+is_normalized	Whether its length is 1
+is_zero	Whether every component is 0
+distance	The distance to `o`
+distance_squared	The distance squared
+lerp	Part way to `o`, `t` from 0 to 1
+angle_to	The angle to `o` in radians
+project_onto	Its projection onto `o`
+reject_from	The part at right angles to `o`
+reflect	Reflected off a surface with that normal
+min	The smaller of each component
+max	The larger of each component
+abs	Each component made positive
+clamp	Each component clamped between two vectors
+sum	The components added
+product	The components multiplied
+min_component	The smallest component
+max_component	The largest component
+approx_equal	Whether every component is within a tolerance
+to_vector	The components as a `Vector`
+to_dyn	As a `DynVector`
+to_string	Text such as `(1, 2, 3)`
+norm	The Euclidean norm
+norm_1	The sum of absolute values
+norm_inf	The largest absolute value
+norm_p	The p-norm
+mean	The average component
+argmin	The index of the smallest component
+argmax	The index of the largest component
+outer	The outer product, a matrix
+cross	The cross product (3D and 7D)
+begin	The first component, for `for` loops
+end	Just past the last component
+data	The components
+from_dyn	From a `DynVector`
+## std::linalg::DynVector
+constructor	All zero, or the given components
+zero	The zero vector
+one	Every component 1
+filled	Every component set to `value`
+unit	The unit vector along axis `i`
+unit_x	(1, 0, …)
+unit_y	(0, 1, …)
+unit_z	(0, 0, 1, …)
+unit_w	(0, 0, 0, 1)
+size	How many components
+operator[]	Component `i`
+at	Component `i`, checked
+operator+	The sum
+operator-	The difference, or the negation
+operator*	Scaled by a number, or component by component
+operator/	Divided by a number, or component by component
+dot	The dot product
+length_squared	The length squared, without a square root
+length	The length
+magnitude	The length
+normalized	The same direction with length 1
+normalize	Scales it to length 1 in place
+is_normalized	Whether its length is 1
+is_zero	Whether every component is 0
+distance	The distance to `o`
+distance_squared	The distance squared
+lerp	Part way to `o`, `t` from 0 to 1
+angle_to	The angle to `o` in radians
+project_onto	Its projection onto `o`
+reject_from	The part at right angles to `o`
+reflect	Reflected off a surface with that normal
+min	The smaller of each component
+max	The larger of each component
+abs	Each component made positive
+clamp	Each component clamped between two vectors
+sum	The components added
+product	The components multiplied
+min_component	The smallest component
+max_component	The largest component
+approx_equal	Whether every component is within a tolerance
+to_vector	The components as a `Vector`
+to_dyn	As a `DynVector`
+to_string	Text such as `(1, 2, 3)`
+norm	The Euclidean norm
+norm_1	The sum of absolute values
+norm_inf	The largest absolute value
+norm_p	The p-norm
+mean	The average component
+argmin	The index of the smallest component
+argmax	The index of the largest component
+outer	The outer product, a matrix
+cross	The cross product (3D and 7D)
+begin	The first component, for `for` loops
+end	Just past the last component
+of	A vector of these values
+push_back	Adds a component
+resize	Changes the size
+values	The components
+to_collection	The components as a `Vector`
+## std::linalg::Matrix
+constructor	All zero, or from values
+zero	All zero
+filled	Every element set to `value`
+identity	The identity matrix
+diagonal	A diagonal matrix from values
+from_rows	A matrix from rows
+from_columns	A matrix from columns
+from_dyn	From a `DynMatrix`
+from_values	From values row by row
+rows	How many rows
+cols	How many columns
+size	How many elements
+empty	Whether it has no elements
+is_square	Whether rows equal columns
+operator()	The element at a row and column
+at	The element at a row and column, checked
+values	Every element, row by row
+row	A row
+column	A column
+diagonal_values	The diagonal
+set_row	Replaces a row
+set_column	Replaces a column
+swap_rows	Swaps two rows
+swap_columns	Swaps two columns
+submatrix	A block of rows and columns
+without	The matrix with a row and column taken out
+minor	The minor at a row and column
+cofactor	The cofactor at a row and column
+cofactor_matrix	Every cofactor
+adjugate	The adjugate
+operator+	The sum
+operator-	The difference, or the negation
+operator*	The matrix product, or scaled by a number, or times a vector
+operator/	Divided by a number
+hadamard	Element by element product
+kronecker	The Kronecker product
+transpose	Rows and columns swapped
+trace	The sum of the diagonal
+to_dyn	As a `DynMatrix`
+determinant	The determinant
+inverse	The inverse. Throws a `linalg_error` when singular
+is_invertible	Whether it has an inverse
+is_singular	Whether it has no inverse
+rank	The rank
+solve	x with m·x = b
+least_squares	The x that makes m·x closest to b
+power	Multiplied by itself `n` times; negative uses the inverse
+lu	The LU decomposition with partial pivoting
+qr	The QR decomposition
+cholesky	The Cholesky factor of a symmetric positive definite matrix
+svd	The singular value decomposition
+singular_values	The singular values
+condition_number	The ratio of largest to smallest singular value
+pseudo_inverse	The Moore–Penrose pseudo-inverse
+symmetric_eigen	Eigenvalues and eigenvectors of a symmetric matrix
+eigenvalues	The eigenvalues, as complex numbers
+real_eigenvalues	The real eigenvalues
+eigenvector	An eigenvector for an eigenvalue
+eigenvectors	The eigenvectors
+max_abs	The largest absolute element
+frobenius_norm	The square root of the sum of squares
+norm	The Frobenius norm
+norm_1	The largest column sum
+norm_inf	The largest row sum
+norm_2	The largest singular value
+approx_equal	Whether every element is within a tolerance
+is_symmetric	Whether it equals its transpose
+is_diagonal	Whether only the diagonal is nonzero
+is_identity	Whether it's the identity
+is_upper_triangular	Whether everything below the diagonal is 0
+is_lower_triangular	Whether everything above the diagonal is 0
+is_orthogonal	Whether its transpose is its inverse
+is_positive_definite	Whether it's symmetric positive definite
+row_echelon	The reduced row echelon form
+null_space	A matrix whose columns span the null space
+to_string	The matrix as text, row by row
+cells	The elements, row by row
+## std::linalg::DynMatrix
+constructor	All zero, or from values
+zero	All zero
+filled	Every element set to `value`
+identity	The identity matrix
+diagonal	A diagonal matrix from values
+from_rows	A matrix from rows
+from_columns	A matrix from columns
+from_dyn	From a `DynMatrix`
+from_values	From values row by row
+rows	How many rows
+cols	How many columns
+size	How many elements
+empty	Whether it has no elements
+is_square	Whether rows equal columns
+operator()	The element at a row and column
+at	The element at a row and column, checked
+values	Every element, row by row
+row	A row
+column	A column
+diagonal_values	The diagonal
+set_row	Replaces a row
+set_column	Replaces a column
+swap_rows	Swaps two rows
+swap_columns	Swaps two columns
+submatrix	A block of rows and columns
+without	The matrix with a row and column taken out
+minor	The minor at a row and column
+cofactor	The cofactor at a row and column
+cofactor_matrix	Every cofactor
+adjugate	The adjugate
+operator+	The sum
+operator-	The difference, or the negation
+operator*	The matrix product, or scaled by a number, or times a vector
+operator/	Divided by a number
+hadamard	Element by element product
+kronecker	The Kronecker product
+transpose	Rows and columns swapped
+trace	The sum of the diagonal
+to_dyn	As a `DynMatrix`
+determinant	The determinant
+inverse	The inverse. Throws a `linalg_error` when singular
+is_invertible	Whether it has an inverse
+is_singular	Whether it has no inverse
+rank	The rank
+solve	x with m·x = b
+least_squares	The x that makes m·x closest to b
+power	Multiplied by itself `n` times; negative uses the inverse
+lu	The LU decomposition with partial pivoting
+qr	The QR decomposition
+cholesky	The Cholesky factor of a symmetric positive definite matrix
+svd	The singular value decomposition
+singular_values	The singular values
+condition_number	The ratio of largest to smallest singular value
+pseudo_inverse	The Moore–Penrose pseudo-inverse
+symmetric_eigen	Eigenvalues and eigenvectors of a symmetric matrix
+eigenvalues	The eigenvalues, as complex numbers
+real_eigenvalues	The real eigenvalues
+eigenvector	An eigenvector for an eigenvalue
+eigenvectors	The eigenvectors
+max_abs	The largest absolute element
+frobenius_norm	The square root of the sum of squares
+norm	The Frobenius norm
+norm_1	The largest column sum
+norm_inf	The largest row sum
+norm_2	The largest singular value
+approx_equal	Whether every element is within a tolerance
+is_symmetric	Whether it equals its transpose
+is_diagonal	Whether only the diagonal is nonzero
+is_identity	Whether it's the identity
+is_upper_triangular	Whether everything below the diagonal is 0
+is_lower_triangular	Whether everything above the diagonal is 0
+is_orthogonal	Whether its transpose is its inverse
+is_positive_definite	Whether it's symmetric positive definite
+row_echelon	The reduced row echelon form
+null_space	A matrix whose columns span the null space
+to_string	The matrix as text, row by row
+cells	The elements, row by row
+## std::linalg::KVector
+data	The components
+constructor	All zero, or the given components
+zero	The zero k-vector
+unit	The basis element for a set of axes
+from_vector	A 1-vector from a vector
+of_scalar	A 0-vector holding a number
+size	How many components
+grade	K
+dimension	N
+indices_of	The axes of component `i`
+component_of	The component for a set of axes
+operator[]	Component `i`
+component	The component for a set of axes
+at	Component `i`, checked
+scalar	A 0-vector's value
+operator+	The sum
+operator-	The difference, or the negation
+operator*	Scaled by a number
+operator/	Divided by a number
+dot	The dot product
+norm_squared	The norm squared
+norm	The Euclidean norm
+magnitude	The norm
+normalized	The same with norm 1
+is_zero	Whether every component is 0
+approx_equal	Whether every component is within a tolerance
+wedge	The wedge product with another k-vector
+hodge	The Hodge dual
+to_vector	A 1-vector as a vector
+to_string	The components with their basis, such as `2e01 + 3e12`
+## std::linalg::LUDecomposition
+lower	L, with ones on the diagonal
+upper	U
+permutation	The row order
+sign	+1 or −1, the permutation's sign
+singular	Whether the matrix was singular
+determinant	The determinant
+solve	x with m·x = b
+inverse	The inverse
+permutation_matrix	The permutation as a matrix
+## std::linalg::QRDecomposition
+q	The orthogonal factor
+r	The upper triangular factor
+## std::linalg::SymmetricEigen
+values	The eigenvalues, smallest first
+vectors	The eigenvectors as columns
+vector	Eigenvector `i`
+## std::linalg::SingularValueDecomposition
+u	The left singular vectors
+singular_values	The singular values, largest first
+v	The right singular vectors
+## std::linalg::AxisAngle
+axis	The axis
+angle	The angle in radians
+## std::linalg::Quaternion
+w	The real part
+x	The i part
+y	The j part
+z	The k part
+constructor	The given parts
+identity	No rotation
+zero	All zero
+from_axis_angle	A rotation about an axis by radians
+from_euler	A rotation from Euler angles in radians
+from_matrix	A rotation from a rotation matrix
+from_to	The rotation that turns one direction into another
+look_rotation	The rotation that faces a direction with an up vector
+operator+	The sum
+operator-	The difference, or the negation
+operator*	The Hamilton product, or scaled, or a vector rotated
+operator/	Divided by a number or quaternion
+scalar_part	w
+vector_part	(x, y, z)
+dot	The dot product
+norm_squared	The norm squared
+norm	The norm
+length	The norm
+normalized	Scaled to norm 1
+normalize	Scales to norm 1 in place
+is_normalized	Whether its norm is 1
+conjugate	The vector part negated
+inverse	The inverse
+rotate	A vector turned by this rotation
+angle	The rotation angle in radians
+axis	The rotation axis
+to_axis_angle	The rotation as an axis and angle
+to_euler	The rotation as Euler angles
+to_matrix3	The rotation as a 3×3 matrix
+to_matrix4	The rotation as a 4×4 matrix
+exp	The quaternion exponential
+log	The quaternion logarithm
+pow	To a power
+slerp	Spherical interpolation to `o`
+nlerp	Normalized linear interpolation to `o`
+angle_to	The angle between two rotations
+approx_equal	Whether every part is within a tolerance
+same_rotation	Whether two quaternions are the same rotation (q and −q are)
+to_vector	The four parts as a `Vector4`
+to_string	Text such as `1 + 2i + 3j + 4k`
+## std::linalg::Octonion
+e	The eight components
+constructor	The given components
+zero	All zero
+one	The real unit
+unit	The basis element eᵢ
+real_value	An octonion with only a real part
+operator[]	Component `i`
+real	The real part
+imaginary	The seven imaginary parts
+first_half	The first quaternion of the Cayley–Dickson pair
+second_half	The second quaternion
+operator+	The sum
+operator-	The difference, or the negation
+operator*	The octonion product, which isn't associative, or scaled
+operator/	Divided by a number or octonion
+conjugate	The imaginary parts negated
+dot	The dot product
+norm_squared	The norm squared
+norm	The norm
+normalized	Scaled to norm 1
+inverse	The inverse
+approx_equal	Whether every part is within a tolerance
+to_string	The components as text
+## std::linalg::DynVector
+empty	Whether it has no components

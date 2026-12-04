@@ -1,0 +1,167 @@
+## std::errors
+arena_error	Thrown when an `ArenaPtr` or `ArenaArray` is used after its arena was reset, or an arena gets a bad size
+pointer_error	Thrown for an empty smart pointer that's used, or an index outside a `UniqueArray` or `SharedArray`
+## std::memory
+make_unique	Makes a `T` from the arguments and gives a `UniquePtr` that owns it
+make_shared	Makes a `T` from the arguments and gives a `SharedPtr` that owns it
+make_unique_array	Makes `count` elements, default or copies of `fill`, owned by a `UniqueArray`
+make_shared_array	Makes `count` elements, default or copies of `fill`, owned by a `SharedArray`
+unique_array_from	A `UniqueArray` with copies of a collection's elements
+shared_array_from	A `SharedArray` with copies of a collection's elements
+static_pointer_cast	The same object as a `SharedPtr<U>`, sharing ownership, without a check
+dynamic_pointer_cast	The same object as a `SharedPtr<U>` if it really is a `U`, otherwise an empty pointer
+gc_running	Whether the program was built with `--gc`
+tracking_allocations	Whether this build records allocations, so the functions below have answers
+collect_garbage	Runs the garbage collector now and gives how many objects it freed; 0 without `--gc`
+live_objects	How many objects made with `new` are alive now
+live_bytes	The size of the objects made with `new` that are alive now
+peak_bytes	The most memory from `new` alive at once so far
+allocations_made	How many times `new` has run so far
+allocation_report	The live objects grouped by the line that made them, like the `--leak-check` report
+memmove	Copies `count` items from `source` to `to`, which may overlap, and gives back `to`
+memcopy	Copies `count` items between ranges that must not overlap; overlapping stops the program with an error
+memcpy	The same as `memcopy`, under C's name
+ArenaPtr	A pointer to one object in an `Arena`. Using it after the arena is reset throws an `arena_error` instead of reading freed memory
+ArenaArray	A fixed-size array in an `Arena`, with checked indexes
+Arena	A fast allocator for many objects that are thrown away together. Copies of an `Arena` are the same arena
+UniquePtr	Owns one object made with `new` and deletes it when it goes away. It can be moved, not copied
+UniqueArray	Owns an array made with `new T[n]`, remembers its size, checks every index and frees it with `delete[]`. It can be moved, not copied
+WeakPtr	Watches an object a `SharedPtr` owns without keeping it alive
+SharedPtr	Shares ownership of one object; it's deleted when the last owner goes away
+SharedArray	Shares ownership of an array; it's freed when the last copy goes away
+EnableSharedFromThis	A base class that lets an object owned by a `SharedPtr` get a `SharedPtr` to itself
+## std::memory::ArenaPtr
+constructor	A pointer to nothing
+create	Makes an object in an arena's handle; `Arena::make` is the usual way
+belongs	Whether `p` was made in `arena`
+valid	Whether it points to a live object
+expired	Whether its arena was reset since it was made
+reset	Lets go of the object
+get	The raw pointer
+generation	Which reset of the arena it belongs to
+use_count	How many pointers and arrays (plus the arena) share the arena's memory
+same_arena	Whether two pointers come from the same arena
+same	Whether two pointers point to the same object
+value	The object. Throws an `arena_error` if expired
+operator*	The object
+operator->	Reaches the object's members
+operator bool	The same as `valid()`
+## std::memory::ArenaArray
+constructor	An empty array
+create	Makes an array in an arena's handle; `Arena::make_array` is the usual way
+expired	Whether its arena was reset since it was made
+reset	Lets go of the array
+element	An `ArenaPtr` to element `index`
+size	How many elements
+empty	True when there are none
+valid	Whether it owns an array
+at	Element `index`; out of range throws a `arena_error`
+operator[]	Element `index`, checked
+front	The first element
+back	The last element
+begin	A pointer to the first element, for `for` loops
+end	A pointer just past the last element
+data	The raw pointer to the first element
+to_vector	A copy of the elements as a `Vector`
+operator bool	The same as `valid()`
+## std::memory::Arena
+constructor	An arena taking memory in blocks, 64 KB at first and doubling up to 16 MB, or `block_size` at first
+make	Makes an object in the arena, empty or a copy of `value`
+make_array	Makes an array in the arena, of `count` default elements, copies of `fill`, or a copy of a vector
+owns	Whether a pointer was made by this arena
+reset	Destroys everything in the arena and frees it for reuse. Every older pointer and array becomes expired
+clear	The same as `reset()`
+shrink_to_fit	Gives back blocks the arena isn't using
+reserve	Makes sure that many bytes are ready, so the next allocations don't need new blocks
+bytes_used	Bytes in use
+bytes_reserved	Bytes held from the system
+object_count	How many objects are alive in it
+handle_count	How many `ArenaPtr`s and `ArenaArray`s still refer to it
+block_count	How many blocks it holds
+generation	How many times it has been reset, plus 1
+block_size	The size of the next block
+max_block_size	The largest a block grows to
+thread_safe	Whether several threads can use it at once
+## std::memory::UniquePtr
+constructor	No object, or ownership of `p`
+operator=	Takes over another `UniquePtr`, deleting what it owned
+operator UniquePtr<U>	Moves ownership into a `UniquePtr` of a base class
+get	The raw pointer, still owned
+release	Gives up ownership and returns the pointer, which the caller must delete
+reset	Deletes the object, then owns `p` if given
+swap	Exchanges with another
+valid	Whether it owns an object
+empty	Whether it owns nothing
+value	The object. Throws a `pointer_error` when empty
+operator bool	The same as `valid()`
+operator*	The object
+operator->	Reaches the object's members
+## std::memory::UniqueArray
+constructor	No array, or ownership of `n` elements at `p`
+operator=	Takes over another `UniqueArray`, freeing what it owned
+release	Gives up ownership and returns the pointer, which the caller must free with `delete[]`
+reset	Frees the array, then owns `n` elements at `p` if given
+size	How many elements
+empty	True when there are none
+valid	Whether it owns an array
+at	Element `index`; out of range throws a `pointer_error`
+operator[]	Element `index`, checked
+front	The first element
+back	The last element
+begin	A pointer to the first element, for `for` loops
+end	A pointer just past the last element
+get	The raw pointer to the first element
+data	The raw pointer to the first element
+to_vector	A copy of the elements as a `Vector`
+operator bool	The same as `valid()`
+swap	Exchanges with another
+## std::memory::WeakPtr
+constructor	Watches nothing, or the object a `SharedPtr` owns
+operator=	Watches what another `WeakPtr` watches
+operator WeakPtr<U>	Converts to a `WeakPtr` of a base class
+lock	A `SharedPtr` to the object, or an empty one if it's gone
+expired	Whether the object is gone
+use_count	How many `SharedPtr`s own the object
+reset	Stops watching
+swap	Exchanges with another
+## std::memory::SharedPtr
+constructor	No object, ownership of `p`, or ownership taken from a `UniquePtr`
+operator=	Shares another's object, letting go of its own
+operator SharedPtr<U>	Converts to a `SharedPtr` of a base class, sharing ownership
+operator WeakPtr<T>	A `WeakPtr` watching the object
+get	The raw pointer
+reset	Lets go of the object (deleting it if this was the last owner), then owns `p` if given
+swap	Exchanges with another
+use_count	How many `SharedPtr`s own the object
+unique	Whether this is the only owner
+valid	Whether it owns an object
+empty	Whether it owns nothing
+owner_before	An ordering by owner, for sorting pointers
+same_owner	Whether two pointers share ownership of the same object
+value	The object. Throws a `pointer_error` when empty
+operator bool	The same as `valid()`
+operator*	The object
+operator->	Reaches the object's members
+## std::memory::SharedArray
+constructor	No array, ownership of `n` elements at `p`, or ownership taken from a `UniqueArray`
+operator=	Shares another's array
+reset	Lets go of the array, then owns `n` elements at `p` if given
+use_count	How many copies share the array
+unique	Whether this is the only copy
+size	How many elements
+empty	True when there are none
+valid	Whether it owns an array
+at	Element `index`; out of range throws a `pointer_error`
+operator[]	Element `index`, checked
+front	The first element
+back	The last element
+begin	A pointer to the first element, for `for` loops
+end	A pointer just past the last element
+get	The raw pointer to the first element
+data	The raw pointer to the first element
+to_vector	A copy of the elements as a `Vector`
+operator bool	The same as `valid()`
+swap	Exchanges with another
+## std::memory::EnableSharedFromThis
+shared_from_this	A `SharedPtr` to this object, sharing its ownership
+weak_from_this	A `WeakPtr` to this object

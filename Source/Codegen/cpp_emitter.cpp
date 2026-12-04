@@ -898,6 +898,20 @@ std::string CppEmitter::function_name(const Sym* fn) {
     }
 
     std::string name = base + "_" + signature_mangle(fn);
+    if (fn->decl) {
+        const nodes::ASTNode* clause = nullptr;
+        if (fn->decl->kind == K::FunctionDeclaration) clause = static_cast<const nodes::FunctionDeclaration*>(fn->decl)->member_requires;
+        else if (fn->decl->kind == K::OperatorFunctionDeclaration) clause = static_cast<const nodes::OperatorFunctionDeclaration*>(fn->decl)->member_requires;
+        if (clause) {
+            std::ostringstream os;
+            nodes::print_node(clause, os, 0);
+            std::uint64_t h = 1469598103934665603ULL;
+            for (const char ch : os.str()) { h ^= static_cast<unsigned char>(ch); h *= 1099511628211ULL; }
+            std::ostringstream hex;
+            hex << std::hex << (h & 0xFFFFFFFFULL);
+            name += "_R" + hex.str();
+        }
+    }
     if (I && I->sym == fn) name += "_I_" + mangle_args(I->args);
 
     if (!owner_record_of(const_cast<Sym*>(fn))) {
@@ -1990,7 +2004,17 @@ bool CppEmitter::has_effects(const nodes::ASTNode* n) {
 
 bool CppEmitter::argument_by_value(const Sym* fn, std::size_t index, std::size_t arg_count) {
     if (!fn) return false;
-    const std::vector<Type*> params = param_types_of(fn);
+    bool has_group = false;
+    const std::vector<ParamSlot> slots = param_slots(fn, has_group);
+    std::vector<Type*> params;
+    if (has_group) {
+        for (const ParamSlot& slot : slots) {
+            if (slot.group) return false;
+            params.push_back(slot.type);
+        }
+    } else {
+        params = param_types_of(fn);
+    }
     std::size_t at = index;
     if (params.size() == arg_count + 1) at = index + 1;
     else if (params.size() != arg_count) return false;
@@ -2068,6 +2092,231 @@ bool CppEmitter::counter_read_only(nodes::ASTNode* n, const Sym* counter) {
     };
     walk(n, nullptr);
     return ok;
+}
+
+std::string CppEmitter::site_arg(const nodes::ASTNode* n) {
+    if (!source_path || !n) return std::string();
+    const nodes::ASTNode* at = located(n, 0);
+    if (!at) return std::string();
+    const bool own = tracks_lines ? tracks_lines(at->file_id) : !source_path(at->file_id).empty();
+    return own ? ", WALNUT_AT" : std::string();
+}
+
+bool CppEmitter::native_container_subscript(const nodes::SubscriptExpression* s) {
+    if (!s->resolved || !s->m_array || !s->m_index || s->pack_element) return false;
+    Type* t = value_type(type_of(s->m_array));
+    if (!t || !t->is_record()) return false;
+    RecordInfo* r = record_info_of(t);
+    if (!r || !r->native || !r->sym) return false;
+    const std::string q = qualified_name(r->sym);
+    if (q != "std::collections::Vector" && q != "std::collections::DynamicArray" && q != "std::collections::SmallVector") return false;
+    return owner_record_of(s->resolved) == r;
+}
+
+bool CppEmitter::subscript_read_use(const nodes::ASTNode* use, const nodes::ASTNode* parent, Type* ret) {
+    if (!parent) return false;
+    switch (parent->kind) {
+        case K::BinaryExpression: {
+            auto* b = static_cast<const nodes::BinaryExpression*>(parent);
+            if (b->resolved) return false;
+            return !(walnut::is_assignment_op(b->op) && b->left == use);
+        }
+        case K::UnaryExpression: {
+            auto* u = static_cast<const nodes::UnaryExpression*>(parent);
+            return !u->resolved && u->op != TK::DoublePlus && u->op != TK::DoubleMinus;
+        }
+        case K::SubscriptExpression:
+            return static_cast<const nodes::SubscriptExpression*>(parent)->m_index == use;
+        case K::CallExpression: {
+            auto* c = static_cast<const nodes::CallExpression*>(parent);
+            if (c->m_callee == use) return false;
+            for (std::size_t k = 0; k < c->m_arguments.size(); ++k) {
+                if (c->m_arguments[k] == use) return argument_by_value(c->resolved, k, c->m_arguments.size());
+            }
+            return false;
+        }
+        case K::VariableDeclaration: {
+            auto* vd = static_cast<const nodes::VariableDeclaration*>(parent);
+            if (vd->m_initializer != use) return false;
+            Type* vt = m_types.canonicalize(vd->get_type_info());
+            if (!vt) return false;
+            if (!vt->is_reference()) return true;
+            Type* inner = static_cast<semantics::ReferenceType*>(vt)->referent();
+            return inner && inner->cv().is_const;
+        }
+        case K::CastExpression: {
+            auto* c = static_cast<const nodes::CastExpression*>(parent);
+            Type* to = type_of(parent);
+            return c->operand == use && !c->conversion && to && !to->is_reference();
+        }
+        case K::TernaryExpression:
+            return static_cast<const nodes::TernaryExpression*>(parent)->condition == use;
+        case K::IfBranch:
+            return static_cast<const nodes::IfBranch*>(parent)->condition == use;
+        case K::WhileStatement:
+            return static_cast<const nodes::WhileStatement*>(parent)->condition == use;
+        case K::DoWhileStatement:
+            return static_cast<const nodes::DoWhileStatement*>(parent)->condition == use;
+        case K::ForStatement:
+            return static_cast<const nodes::ForStatement*>(parent)->condition == use;
+        case K::ReturnStatement:
+            return ret && !ret->is_reference();
+        default:
+            return false;
+    }
+}
+
+bool CppEmitter::scan_simple_loop(std::initializer_list<nodes::ASTNode*> parts, bool no_labels, std::vector<const nodes::SubscriptExpression*>& subs, std::unordered_set<const Sym*>& blocked) {
+    bool ok = true;
+    std::function<void(nodes::ASTNode*, nodes::ASTNode*)> walk = [&](nodes::ASTNode* x, nodes::ASTNode* parent) {
+        if (!x || !ok) return;
+        if (no_labels && !loop_label_of(x).empty()) { ok = false; return; }
+        switch (x->kind) {
+            case K::LambdaExpression:
+            case K::NewExpression:
+            case K::DeleteExpression:
+            case K::AwaitExpression:
+            case K::CoYieldExpression:
+            case K::ForEachStatement:
+            case K::FunctionDeclaration:
+            case K::OperatorFunctionDeclaration:
+            case K::NativeCodeBlock:
+            case K::InvalidateStatement:
+            case K::FoldExpression:
+            case K::BraceConstructExpression:
+                ok = false;
+                return;
+            case K::CallExpression: {
+                auto* c = static_cast<nodes::CallExpression*>(x);
+                auto* m = c->m_callee && c->m_callee->kind == K::MemberAccessExpression ? static_cast<nodes::MemberAccessExpression*>(c->m_callee) : nullptr;
+                const bool query = c->m_arguments.empty() && m && (m->m_member == "size" || m->m_member == "empty")
+                    && m->m_object && m->m_object->kind == K::Identifier && fast_container_type(type_of(m->m_object));
+                if (!query) ok = false;
+                return;
+            }
+            case K::BinaryExpression:
+                if (static_cast<nodes::BinaryExpression*>(x)->resolved) { ok = false; return; }
+                break;
+            case K::UnaryExpression:
+                if (static_cast<nodes::UnaryExpression*>(x)->resolved) { ok = false; return; }
+                break;
+            case K::DereferenceExpression:
+                if (static_cast<nodes::DereferenceExpression*>(x)->resolved) { ok = false; return; }
+                break;
+            case K::CastExpression:
+                if (static_cast<nodes::CastExpression*>(x)->conversion) { ok = false; return; }
+                break;
+            case K::SubscriptExpression: {
+                auto* sx = static_cast<nodes::SubscriptExpression*>(x);
+                if (native_container_subscript(sx) && sx->m_array->kind == K::Identifier) {
+                    subs.push_back(sx);
+                    walk(sx->m_index, x);
+                    return;
+                }
+                break;
+            }
+            case K::Identifier: {
+                auto* id = static_cast<nodes::Identifier*>(x);
+                if (id->resolved) {
+                    Type* it = value_type(type_of(id));
+                    RecordInfo* r = it && it->is_record() ? record_info_of(it) : nullptr;
+                    if (r && r->native) blocked.insert(id->resolved);
+                }
+                return;
+            }
+            default:
+                break;
+        }
+        nodes::for_each_child<true>(x, [&](nodes::ASTNode* c) { walk(c, x); });
+    };
+    for (nodes::ASTNode* p : parts) walk(p, nullptr);
+    return ok;
+}
+
+std::vector<const nodes::Identifier*> CppEmitter::plan_touch_hoist(std::initializer_list<nodes::ASTNode*> parts) {
+    std::vector<const nodes::Identifier*> out;
+    std::vector<const nodes::SubscriptExpression*> subs;
+    std::unordered_set<const Sym*> blocked;
+    if (!scan_simple_loop(parts, false, subs, blocked)) return out;
+    std::vector<const nodes::SubscriptExpression*> writes;
+    for (const nodes::SubscriptExpression* sx : subs) {
+        if (m_read_subscripts.count(sx) || m_unchecked_subscripts.count(sx)) continue;
+        auto* id = static_cast<const nodes::Identifier*>(sx->m_array);
+        if (blocked.count(id->resolved)) continue;
+        Type* ct = value_type(type_of(id));
+        if (ct && ct->cv().is_const) continue;
+        writes.push_back(sx);
+        if (std::none_of(out.begin(), out.end(), [&](const nodes::Identifier* c) { return c->resolved == id->resolved; })) out.push_back(id);
+    }
+    for (const nodes::SubscriptExpression* w : writes) m_hoisted_writes.insert(w);
+    return out;
+}
+
+CppEmitter::RangeProof CppEmitter::plan_range_proof(nodes::ForStatement* f) {
+    RangeProof plan;
+    if (!loop_label_of(f).empty() || m_next_loop) return plan;
+    if (!f->has_var_init || !f->var_init || f->var_init->kind != K::VariableDeclaration || !f->condition || !f->increment || !f->body) return plan;
+    auto* vd = static_cast<nodes::VariableDeclaration*>(f->var_init);
+    if (!vd->symbol || !vd->m_initializer || vd->m_initializer->kind != K::Literal || !vd->binding_symbols.empty()) return plan;
+    const std::string_view init = static_cast<const nodes::Literal*>(vd->m_initializer)->value;
+    if (!(init == "0" || init == "0u" || init == "0ul" || init == "0l" || init == "0U" || init == "0UL")) return plan;
+    Type* vt = m_types.canonicalize(vd->get_type_info());
+    if (!vt || vt->is_reference() || !m_types.strip_cv(vt)->is_builtin()) return plan;
+    const Sym* iv = vd->symbol;
+    if (f->increment->kind != K::UnaryExpression) return plan;
+    auto* inc = static_cast<nodes::UnaryExpression*>(f->increment);
+    if (inc->resolved || inc->op != TK::DoublePlus || !inc->operand || inc->operand->kind != K::Identifier || static_cast<const nodes::Identifier*>(inc->operand)->resolved != iv) return plan;
+    if (f->condition->kind != K::BinaryExpression) return plan;
+    auto* cond = static_cast<nodes::BinaryExpression*>(f->condition);
+    if (cond->resolved || cond->op != TK::LessThan || !cond->left || cond->left->kind != K::Identifier || static_cast<const nodes::Identifier*>(cond->left)->resolved != iv || !cond->right) return plan;
+    nodes::ASTNode* bound = cond->right;
+    if (bound->kind == K::Identifier) {
+        auto* b = static_cast<nodes::Identifier*>(bound);
+        const Sym* bs = b->resolved;
+        if (!bs || bs == iv || (bs->kind != SK::Variable && bs->kind != SK::Parameter)) return plan;
+        Type* bt = value_type(type_of(b));
+        if (!bt || !m_types.strip_cv(bt)->is_builtin()) return plan;
+        Type* declared = bs->bound_type;
+        if (declared && declared->is_reference()) return plan;
+        if (!counter_read_only(f->body, bs)) return plan;
+    } else if (bound->kind == K::Literal) {
+        if (static_cast<nodes::Literal*>(bound)->get_kind() != TK::Integer) return plan;
+    } else if (bound->kind != K::CallExpression) {
+        return plan;
+    }
+    if (!counter_read_only(f->body, iv) || !counter_read_only(bound, iv)) return plan;
+    std::vector<const nodes::SubscriptExpression*> subs;
+    std::unordered_set<const Sym*> blocked;
+    if (!scan_simple_loop({ bound, f->body }, true, subs, blocked)) return plan;
+    if (bound->kind == K::CallExpression && static_cast<nodes::CallExpression*>(bound)->m_arguments.size() != 0) return plan;
+    for (const nodes::SubscriptExpression* sx : subs) {
+        if (m_unchecked_subscripts.count(sx)) continue;
+        if (!sx->m_index || sx->m_index->kind != K::Identifier || static_cast<const nodes::Identifier*>(sx->m_index)->resolved != iv) continue;
+        auto* id = static_cast<const nodes::Identifier*>(sx->m_array);
+        if (blocked.count(id->resolved)) continue;
+        plan.subscripts.push_back(sx);
+        if (std::none_of(plan.containers.begin(), plan.containers.end(), [&](const nodes::Identifier* c) { return c->resolved == id->resolved; })) plan.containers.push_back(id);
+        if (!m_read_subscripts.count(sx)) {
+            Type* ct = value_type(type_of(id));
+            if (!(ct && ct->cv().is_const) && std::none_of(plan.written.begin(), plan.written.end(), [&](const nodes::Identifier* c) { return c->resolved == id->resolved; })) plan.written.push_back(id);
+        }
+    }
+    if (!plan.subscripts.empty()) plan.bound = bound;
+    return plan;
+}
+
+void CppEmitter::emit_touch_hoist(CodeBuffer& os, const std::vector<const nodes::Identifier*>& containers) {
+    for (const nodes::Identifier* c : containers) os << pad() << "walnut_rt::coll::touch_if_nonempty(" << expr(const_cast<nodes::Identifier*>(c)) << ".native);\n";
+}
+
+void CppEmitter::collect_read_subscripts(nodes::ASTNode* body, Type* ret) {
+    std::function<void(nodes::ASTNode*, nodes::ASTNode*)> walk = [&](nodes::ASTNode* x, nodes::ASTNode* parent) {
+        if (!x) return;
+        if (x->kind == K::LambdaExpression && parent) return;
+        if (x->kind == K::SubscriptExpression && subscript_read_use(x, parent, ret)) m_read_subscripts.insert(static_cast<nodes::SubscriptExpression*>(x));
+        nodes::for_each_child<true>(x, [&](nodes::ASTNode* c) { walk(c, x); });
+    };
+    walk(body, nullptr);
 }
 
 bool CppEmitter::fast_container_type(Type* t) {
@@ -2504,10 +2753,20 @@ std::string CppEmitter::subscript(nodes::SubscriptExpression* s) {
         return symbol_ref(s->pack_element, s);
     }
     if (m_unchecked_subscripts.count(s)) return "walnut_rt::coll::fast_at(" + expr(s->m_array) + ".native, " + expr(s->m_index) + ")";
+    if (native_container_subscript(s)) {
+        const std::vector<Type*> params = param_types_of(s->resolved);
+        Type* index_type = params.empty() ? nullptr : params.back();
+        const semantics::BuiltinType* hw = hardware_of(value_type(type_of(s->m_index)));
+        const bool raw_index = hw && hw->base() == BK::Int;
+        const std::string index = raw_index || !index_type ? expr(s->m_index) : conv(s->m_index, index_type, s);
+        const bool read = m_read_subscripts.count(s) && fast_container_type(type_of(s->m_array));
+        const char* fn = read ? "walnut_rt::coll::read_at(" : (m_hoisted_writes.count(s) ? "walnut_rt::coll::write_at_touched(" : "walnut_rt::coll::write_at(");
+        return std::string(fn) + expr(s->m_array) + ".native, " + index + site_arg(s) + ")";
+    }
     if (s->resolved) return call_operator_symbol(s->resolved, { s->m_array, s->m_index }, s);
     Type* at = value_type(type_of(s->m_array));
     if (is_string_t(at)) return "walnut_rt::char_at(" + expr(s->m_array) + ", " + expr(s->m_index) + ")";
-    return "walnut_rt::index(" + expr(s->m_array) + ", " + expr(s->m_index) + ")";
+    return "walnut_rt::index(" + expr(s->m_array) + ", " + expr(s->m_index) + site_arg(s) + ")";
 }
 
 std::string CppEmitter::member_access(nodes::MemberAccessExpression* m) {
@@ -3627,6 +3886,7 @@ void CppEmitter::statement_body(CodeBuffer& os, nodes::ASTNode* s) {
         case K::WhileStatement: {
             auto* w = static_cast<nodes::WhileStatement*>(s);
             const std::string counter = open_loop_guard(os, s);
+            emit_touch_hoist(os, plan_touch_hoist({ w->condition, w->body }));
             os << pad() << "while (" << truthy(w->condition) << ") ";
             loop_body(os, w->body);
             os << "\n";
@@ -3637,6 +3897,7 @@ void CppEmitter::statement_body(CodeBuffer& os, nodes::ASTNode* s) {
         case K::DoWhileStatement: {
             auto* w = static_cast<nodes::DoWhileStatement*>(s);
             const std::string counter = open_loop_guard(os, s);
+            emit_touch_hoist(os, plan_touch_hoist({ w->body, w->condition }));
             os << pad() << "do ";
             loop_body(os, w->body);
             os << " while (" << truthy(w->condition) << ");\n";
@@ -3647,20 +3908,47 @@ void CppEmitter::statement_body(CodeBuffer& os, nodes::ASTNode* s) {
         case K::ForStatement: {
             auto* f = static_cast<nodes::ForStatement*>(s);
             const FastLoop plan = plan_fast_loop(f);
+            const RangeProof proof = plan_range_proof(f);
             const std::string counter = open_loop_guard(os, s);
             if (plan.unchecked && plan.touch) os << pad() << "walnut_rt::coll::touch_if_nonempty(" << expr(const_cast<nodes::Identifier*>(plan.container)) << ".native);\n";
-            os << pad() << "for (";
-            if (f->has_var_init && f->var_init && f->var_init->kind == K::VariableDeclaration) os << local_decl(static_cast<nodes::VariableDeclaration*>(f->var_init), false);
-            else if (f->initializer) os << expr(f->initializer);
-            os << "; ";
-            if (plan.unchecked) os << "walnut_rt::coll::below_size(" << expr(const_cast<nodes::Identifier*>(plan.counter)) << ", " << expr(const_cast<nodes::Identifier*>(plan.container)) << ".native)";
-            else if (f->condition) os << truthy(f->condition);
-            os << "; ";
-            if (plan.counter) os << "(walnut_rt::loop_step(" << expr(const_cast<nodes::Identifier*>(plan.counter)) << ") ? void() : void(" << expr(f->increment) << "))";
-            else if (f->increment) os << expr(f->increment);
-            os << ") ";
-            loop_body(os, f->body);
-            os << "\n";
+            emit_touch_hoist(os, plan_touch_hoist({ f->has_var_init ? f->var_init : f->initializer, f->condition, f->increment, f->body }));
+            auto emit_loop = [&]() {
+                os << pad() << "for (";
+                if (f->has_var_init && f->var_init && f->var_init->kind == K::VariableDeclaration) os << local_decl(static_cast<nodes::VariableDeclaration*>(f->var_init), false);
+                else if (f->initializer) os << expr(f->initializer);
+                os << "; ";
+                if (plan.unchecked) os << "walnut_rt::coll::below_size(" << expr(const_cast<nodes::Identifier*>(plan.counter)) << ", " << expr(const_cast<nodes::Identifier*>(plan.container)) << ".native)";
+                else if (f->condition) os << truthy(f->condition);
+                os << "; ";
+                if (plan.counter) os << "(walnut_rt::loop_step(" << expr(const_cast<nodes::Identifier*>(plan.counter)) << ") ? void() : void(" << expr(f->increment) << "))";
+                else if (f->increment) os << expr(f->increment);
+                os << ") ";
+                loop_body(os, f->body);
+                os << "\n";
+            };
+            if (proof.bound) {
+                os << "#if defined(WALNUT_CHECK_BOUNDS)\n";
+                os << pad() << "if (";
+                for (std::size_t k = 0; k < proof.containers.size(); ++k) {
+                    if (k) os << " && ";
+                    os << "walnut_rt::coll::covers(" << expr(const_cast<nodes::Identifier*>(proof.containers[k])) << ".native, " << expr(proof.bound) << ")";
+                }
+                os << ") {\n";
+                ++m_indent;
+                emit_touch_hoist(os, proof.written);
+                for (const nodes::SubscriptExpression* sx : proof.subscripts) m_unchecked_subscripts.insert(sx);
+                emit_loop();
+                for (const nodes::SubscriptExpression* sx : proof.subscripts) m_unchecked_subscripts.erase(sx);
+                --m_indent;
+                os << pad() << "} else\n#endif\n";
+                os << pad() << "{\n";
+                ++m_indent;
+                emit_loop();
+                --m_indent;
+                os << pad() << "}\n";
+            } else {
+                emit_loop();
+            }
             close_loop_guard(os, counter);
             break;
         }
@@ -4278,6 +4566,7 @@ semantics::CoroutineType* CppEmitter::generator_of(Type* t) {
 }
 
 void CppEmitter::callable_body(CodeBuffer& os, nodes::ASTNode* body, Type* ret, bool async, const std::string& caps, bool is_main) {
+    collect_read_subscripts(body, generator_of(ret) ? nullptr : ret);
     Type* saved_ret = m_current_return;
     Type* saved_yield = m_yield_type;
     auto with_default_return = [&]() {

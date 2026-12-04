@@ -1,0 +1,137 @@
+## std::errors
+empty_range	Thrown by `min_of` and `max_of` on no elements, and by `range` with a `step` of 0
+## std::iterators
+count	How many elements there are
+count_if	How many elements pass `keep`
+any_of	Whether some element passes `test`
+all_of	Whether every element passes `test`
+none_of	Whether no element passes `test`
+contains	Whether an element equals `value`
+index_of	The position of the first element equal to `value`, or `std::npos`
+index_if	The position of the first element that passes `test`, or `std::npos`
+sum	The elements added up, starting from `T()`
+fold	`step(step(start, a), b)` and so on, through every element
+min_of	The smallest element, optionally by `less`. Throws `empty_range` when there are none
+max_of	The largest element, optionally by `less`. Throws `empty_range` when there are none
+each	Calls `act` on every element, which it may change
+range	The `long int`s from `start` (or 0) up to but not including `stop`, `step` apart; a negative `step` counts down
+enumerate	Each element with its position, as a `Numbered<T>`, counting from `start`
+zip	Pairs of elements from `a` and `b` as `Zipped<A, B>`, until either runs out
+chain	The elements of `a`, then those of `b`
+take	The first `n` elements
+skip	All but the first `n` elements
+take_while	Elements while `keep` passes
+skip_while	Everything from the first element that `drop` fails
+filter	The elements that pass `keep`
+map	`change(x)` for each element
+pairwise	Each element with the one after it, as a `Zipped<T, T>`
+repeat	`value`, `times` times
+cycle	All the elements, over again `times` times
+running	Running totals: the first element, then the first two added, and so on
+Pointer	An iterator over elements stored one after another, from a pointer and an index, forwards or (with `Reverse`) backwards
+Indexed	An iterator over a container with `operator([])`, from a pointer to it and an index
+Linked	An iterator over nodes with `value`, `next` and `prev` fields
+Tree	An in-order iterator over binary search tree nodes with `left`, `right`, `parent` and `entry` fields
+Sparse	An iterator over an array of slots that skips the ones whose flag isn't the "filled" mark
+Keys	An iterator that gives the `first` of each pair another iterator gives
+Values	An iterator that gives the `second` of each pair another iterator gives
+Range	A pair of iterators that a `for` loop can walk, such as `c.backwards()`
+Numbered	An element with its position, from `enumerate`
+Zipped	A pair of elements, from `zip` and `pairwise`
+## std::iterators::Pointer
+value_type	The element type
+constructor	An iterator at nothing, or at the given place
+operator++	Steps to the next element
+operator--	Steps to the previous element
+operator*	The element
+operator->	A pointer to the element
+slot	The index of the current slot
+position	How far from the start it is
+base	The first element
+index	The current index
+first	An iterator at the first of `count` elements
+past	An iterator just past the last of `count` elements
+## std::iterators::Indexed
+value_type	The element type
+constructor	An iterator at nothing, or at the given place
+operator++	Steps to the next element
+operator--	Steps to the previous element
+operator*	The element
+operator->	A pointer to the element
+slot	The index of the current slot
+position	How far from the start it is
+owner	The container
+index	The current index
+first	An iterator at the container's first element
+past	An iterator just past its last element
+## std::iterators::Linked
+value_type	The element type
+constructor	An iterator at nothing, or at the given place
+operator++	Steps to the next element
+operator--	Steps to the previous element
+operator*	The element
+operator->	A pointer to the element
+slot	The index of the current slot
+position	How far from the start it is
+node	The current node
+## std::iterators::Tree
+value_type	The element type
+constructor	An iterator at nothing, or at the given place
+operator++	Steps to the next element
+operator--	Steps to the previous element
+operator*	The element
+operator->	A pointer to the element
+slot	The index of the current slot
+position	How far from the start it is
+node	The current node
+first	An iterator at the smallest node under `root`
+past	An iterator past the largest node
+## std::iterators::Sparse
+value_type	The element type
+constructor	An iterator at nothing, or at the given place
+operator++	Steps to the next element
+operator--	Steps to the previous element
+operator*	The element
+operator->	A pointer to the element
+slot	The index of the current slot
+position	How far from the start it is
+slots	The slots
+state	The flags, one per slot
+capacity	How many slots
+index	The current slot
+filled	The flag that marks a filled slot
+first	An iterator at the first filled slot
+past	An iterator past the last slot
+## std::iterators::Keys
+value_type	The element type
+constructor	An iterator at nothing, or at the given place
+operator++	Steps to the next element
+operator--	Steps to the previous element
+operator*	The current pair's `first`
+operator->	A pointer to the element
+slot	The index of the current slot
+position	How far from the start it is
+inner	The iterator over pairs
+## std::iterators::Values
+value_type	The element type
+constructor	An iterator at nothing, or at the given place
+operator++	Steps to the next element
+operator--	Steps to the previous element
+operator*	The current pair's `second`
+operator->	A pointer to the element
+slot	The index of the current slot
+position	How far from the start it is
+inner	The iterator over pairs
+## std::iterators::Range
+first	The start
+last	The end
+constructor	An empty range, or the iterators `a` to `b`
+begin	The start
+end	The end
+empty	Whether the start is the end
+## std::iterators::Numbered
+index	The position
+value	The element
+## std::iterators::Zipped
+first	The element from the first sequence
+second	The element from the second sequence

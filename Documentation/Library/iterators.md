@@ -191,3 +191,206 @@ public:
 ```
 
 It then works in `for` loops, in the `std::iterators` functions and anywhere else an `iterable<T>` is taken.
+
+## Reference
+
+Every public name in `iterators`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::iterators`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `count<T>` | `(iterable<T>: items)` | `unsigned long int` | How many elements there are |
+| `count_if<T>` | `(iterable<T>: items, std::Predicate<T>: keep)` | `unsigned long int` | How many elements pass `keep` |
+| `any_of<T>` | `(iterable<T>: items, std::Predicate<T>: test)` | `bool` | Whether some element passes `test` |
+| `all_of<T>` | `(iterable<T>: items, std::Predicate<T>: test)` | `bool` | Whether every element passes `test` |
+| `none_of<T>` | `(iterable<T>: items, std::Predicate<T>: test)` | `bool` | Whether no element passes `test` |
+| `contains<T>` | `(iterable<T>: items, const T&: value)` | `bool` | Whether an element equals `value` |
+| `index_of<T>` | `(iterable<T>: items, const T&: value)` | `unsigned long int` | The position of the first element equal to `value`, or `std::npos` |
+| `index_if<T>` | `(iterable<T>: items, std::Predicate<T>: test)` | `unsigned long int` | The position of the first element that passes `test`, or `std::npos` |
+| `sum<T>` | `(iterable<T>: items)` | `T` | The elements added up, starting from `T()` |
+| `fold<T, U>` | `(iterable<T>: items, U: start, function(const U&, const T&) -> U: step)` | `U` | `step(step(start, a), b)` and so on, through every element |
+| `min_of<T>` | `(iterable<T>: items)`<br>`(iterable<T>: items, std::Compare<T>: less)` | `T` | The smallest element, optionally by `less`. Throws `empty_range` when there are none |
+| `max_of<T>` | `(iterable<T>: items)`<br>`(iterable<T>: items, std::Compare<T>: less)` | `T` | The largest element, optionally by `less`. Throws `empty_range` when there are none |
+| `each<T>` | `(iterable<T>&: items, std::Action<T>: act)` | `void` | Calls `act` on every element, which it may change |
+| `range` | `(long int: start, long int: stop, long int: step)`<br>`(long int: start, long int: stop)`<br>`(long int: stop)` | `generator<long int>` | The `long int`s from `start` (or 0) up to but not including `stop`, `step` apart; a negative `step` counts down |
+| `enumerate<T>` | `(iterable<T>: items, unsigned long int: start = 0)` | `generator<Numbered<T>>` | Each element with its position, as a `Numbered<T>`, counting from `start` |
+| `zip<A, B>` | `(iterable<A>: a, iterable<B>: b)` | `generator<Zipped<A, B>>` | Pairs of elements from `a` and `b` as `Zipped<A, B>`, until either runs out |
+| `chain<T>` | `(iterable<T>: a, iterable<T>: b)` | `generator<T>` | The elements of `a`, then those of `b` |
+| `take<T>` | `(iterable<T>: items, unsigned long int: n)` | `generator<T>` | The first `n` elements |
+| `skip<T>` | `(iterable<T>: items, unsigned long int: n)` | `generator<T>` | All but the first `n` elements |
+| `take_while<T>` | `(iterable<T>: items, std::Predicate<T>: keep)` | `generator<T>` | Elements while `keep` passes |
+| `skip_while<T>` | `(iterable<T>: items, std::Predicate<T>: drop)` | `generator<T>` | Everything from the first element that `drop` fails |
+| `filter<T>` | `(iterable<T>: items, std::Predicate<T>: keep)` | `generator<T>` | The elements that pass `keep` |
+| `map<T, R>` | `(iterable<T>: items, function(const T&) -> R: change)` | `generator<R>` | `change(x)` for each element |
+| `pairwise<T>` | `(iterable<T>: items)` | `generator<Zipped<T, T>>` | Each element with the one after it, as a `Zipped<T, T>` |
+| `repeat<T>` | `(const T&: value, unsigned long int: times)` | `generator<T>` | `value`, `times` times |
+| `cycle<T>` | `(iterable<T>: items, unsigned long int: times)` | `generator<T>` | All the elements, over again `times` times |
+| `running<T>` | `(iterable<T>: items)` | `generator<T>` | Running totals: the first element, then the first two added, and so on |
+
+### `std::iterators::Pointer<T, Reverse>` (class)
+
+An iterator over elements stored one after another, from a pointer and an index, forwards or (with `Reverse`) backwards.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `T` | The element type |
+| `base` (field) | | `T*` | The first element |
+| `index` (field) | | `unsigned long int` | The current index |
+| `Pointer(...)` | `()`<br>`(T*: start, unsigned long int: at)` | — | An iterator at nothing, or at the given place |
+| `operator==` | `(const Pointer&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Pointer&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Pointer&` | Steps to the next element |
+| `operator--` | `()` | `Pointer&` | Steps to the previous element |
+| `slot` | `()` | `unsigned long int` | The index of the current slot |
+| `operator*` | `()` | `T&` | The element |
+| `operator->` | `()` | `T*` | A pointer to the element |
+| `position` | `()` | `unsigned long int` | How far from the start it is |
+| `first` (static) | `(T*: start, unsigned long int: count)` | `Pointer` | An iterator at the first of `count` elements |
+| `past` (static) | `(T*: start, unsigned long int: count)` | `Pointer` | An iterator just past the last of `count` elements |
+
+### `std::iterators::Indexed<C, T, Reverse>` (class)
+
+An iterator over a container with `operator([])`, from a pointer to it and an index.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `T` | The element type |
+| `owner` (field) | | `C*` | The container |
+| `index` (field) | | `unsigned long int` | The current index |
+| `Indexed(...)` | `()`<br>`(C*: container, unsigned long int: at)` | — | An iterator at nothing, or at the given place |
+| `operator==` | `(const Indexed&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Indexed&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Indexed&` | Steps to the next element |
+| `operator--` | `()` | `Indexed&` | Steps to the previous element |
+| `slot` | `()` | `unsigned long int` | The index of the current slot |
+| `operator*` | `()` | `T&` | The element |
+| `operator->` | `()` | `T*` | A pointer to the element |
+| `position` | `()` | `unsigned long int` | How far from the start it is |
+| `first` (static) | `(C*: container, unsigned long int: count)` | `Indexed` | An iterator at the container's first element |
+| `past` (static) | `(C*: container, unsigned long int: count)` | `Indexed` | An iterator just past its last element |
+
+### `std::iterators::Linked<N, T, Reverse>` (class)
+
+An iterator over nodes with `value`, `next` and `prev` fields.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `T` | The element type |
+| `node` (field) | | `N*` | The current node |
+| `Linked(...)` | `()`<br>`(N*: at)` | — | An iterator at nothing, or at the given place |
+| `operator==` | `(const Linked&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Linked&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Linked&` | Steps to the next element |
+| `operator--` | `()` | `Linked&` | Steps to the previous element |
+| `operator*` | `()` | `T&` | The element |
+| `operator->` | `()` | `T*` | A pointer to the element |
+
+### `std::iterators::Tree<N, T, Reverse>` (class)
+
+An in-order iterator over binary search tree nodes with `left`, `right`, `parent` and `entry` fields.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `T` | The element type |
+| `node` (field) | | `N*` | The current node |
+| `Tree(...)` | `()`<br>`(N*: at)` | — | An iterator at nothing, or at the given place |
+| `first` (static) | `(N*: root)` | `Tree` | An iterator at the smallest node under `root` |
+| `past` (static) | `()` | `Tree` | An iterator past the largest node |
+| `operator==` | `(const Tree&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Tree&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Tree&` | Steps to the next element |
+| `operator--` | `()` | `Tree&` | Steps to the previous element |
+| `operator*` | `()` | `T&` | The element |
+| `operator->` | `()` | `T*` | A pointer to the element |
+
+### `std::iterators::Sparse<T, Reverse>` (class)
+
+An iterator over an array of slots that skips the ones whose flag isn't the "filled" mark.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `T` | The element type |
+| `slots` (field) | | `T*` | The slots |
+| `state` (field) | | `const char*` | The flags, one per slot |
+| `capacity` (field) | | `unsigned long int` | How many slots |
+| `index` (field) | | `unsigned long int` | The current slot |
+| `filled` (field) | | `char` | The flag that marks a filled slot |
+| `Sparse(...)` | `()`<br>`(T*: s, const char*: flags, unsigned long int: count, unsigned long int: at, char: mark = 'f')` | — | An iterator at nothing, or at the given place |
+| `first` (static) | `(T*: s, const char*: flags, unsigned long int: count, char: mark = 'f')` | `Sparse` | An iterator at the first filled slot |
+| `past` (static) | `(T*: s, const char*: flags, unsigned long int: count, char: mark = 'f')` | `Sparse` | An iterator past the last slot |
+| `operator==` | `(const Sparse&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Sparse&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Sparse&` | Steps to the next element |
+| `slot` | `()` | `unsigned long int` | The index of the current slot |
+| `operator*` | `()` | `T&` | The element |
+| `operator->` | `()` | `T*` | A pointer to the element |
+
+### `std::iterators::Keys<It, K>` (class)
+
+An iterator that gives the `first` of each pair another iterator gives.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `K` | The element type |
+| `inner` (field) | | `It` | The iterator over pairs |
+| `Keys(...)` | `()`<br>`(const It&: at)` | — | An iterator at nothing, or at the given place |
+| `operator==` | `(const Keys&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Keys&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Keys&` | Steps to the next element |
+| `operator*` | `()` | `K&` | The current pair's `first` |
+
+### `std::iterators::Values<It, V>` (class)
+
+An iterator that gives the `second` of each pair another iterator gives.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `V` | The element type |
+| `inner` (field) | | `It` | The iterator over pairs |
+| `Values(...)` | `()`<br>`(const It&: at)` | — | An iterator at nothing, or at the given place |
+| `operator==` | `(const Values&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Values&: other)` | `bool` | True when the two differ |
+| `operator++` | `()` | `Values&` | Steps to the next element |
+| `operator*` | `()` | `V&` | The current pair's `second` |
+
+### `std::iterators::Range<It>` (class)
+
+A pair of iterators that a `for` loop can walk, such as `c.backwards()`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `first` (field) | | `It` | The start |
+| `last` (field) | | `It` | The end |
+| `Range(...)` | `()`<br>`(const It&: a, const It&: b)` | — | An empty range, or the iterators `a` to `b` |
+| `begin` | `()` | `It` | The start |
+| `end` | `()` | `It` | The end |
+| `empty` | `()` | `bool` | Whether the start is the end |
+
+### `std::iterators::Numbered<T>` (struct)
+
+An element with its position, from `enumerate`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `index` (field) | | `unsigned long int` | The position |
+| `value` (field) | | `T` | The element |
+
+### `std::iterators::Zipped<A, B>` (struct)
+
+A pair of elements, from `zip` and `pairwise`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `first` (field) | | `A` | The element from the first sequence |
+| `second` (field) | | `B` | The element from the second sequence |
+
+### `std::errors::empty_range` (class)
+
+Thrown by `min_of` and `max_of` on no elements, and by `range` with a `step` of 0.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `empty_range(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |

@@ -33,6 +33,7 @@ private:
         bool                        is_const = false;
         int                         ref_qual = 0;   // 0 none / 1 '&' / 2 '&&'
         Type*                       conversion = nullptr;
+        std::string                 requires_text;
 
         bool operator==(const SigKey& o) const;
     };

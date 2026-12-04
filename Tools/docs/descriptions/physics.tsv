@@ -1,0 +1,179 @@
+## std::physics
+World	A 3D physics world of rigid bodies, joints, cloth, ropes and fluids, using Fizmo's physics engine. Bodies, joints, cloth and fluids are referred to by number
+## std::physics::World
+constructor	An empty world with gravity 9.81 m/s² down and a 1/60 s time step
+set_gravity	Sets gravity
+set_time_step	The time `step()` moves on by
+set_substeps	How many smaller steps each step is split into
+set_iterations	How many velocity and position solver passes each step makes
+set_solver	`"classic"` or `"soft"`; the soft-step solver is steadier with tall stacks and joints at low iteration counts
+set_soft	Tunes the soft-step solver: substeps, contact stiffness in hertz, damping and push speed
+set_broadphase	`"tree"` (the default) or `"octree"`
+set_threads	Solves separate piles of bodies on that many threads
+set_wide_solver	Solves 8 contacts at once
+set_deterministic	Gives the same result on every run and with any number of threads
+set_continuous	Turns on checks that stop fast bodies passing through things, for bullets only or for `everything`
+set_sleeping	Lets still bodies sleep, costing nothing until something wakes them
+set_reuse_contacts	Skips collision tests for pairs that barely moved (on by default)
+set_event_callbacks	Turns Fizmo's per-contact callbacks on or off; the contact-event buffers don't need them
+step	Moves the world on by the time step
+step_by	Moves the world on by `seconds`
+add_box	Adds a box with half sizes `hx`, `hy`, `hz` and gives its body number. `kind` is `"dynamic"` (the default), `"static"` or `"kinematic"`
+add_sphere	Adds a sphere
+add_capsule	Adds an upright capsule
+add_cylinder	Adds an upright cylinder
+add_cone	Adds an upright cone, point up
+add_rounded_box	Adds a box with rounded edges; the half sizes are the outside
+add_rounded_box_core	Adds a rounded box whose half sizes are the flat inner box, with the rounding on top
+add_ground	Adds a flat static ground at `height`
+add_terrain	Adds a static heightfield from `columns × rows` heights separated by commas
+add_mesh	Adds a triangle mesh from comma-separated points and triangles; one-sided meshes only block from the side their triangles face
+add_hemisphere	Adds a solid half sphere, flat face down and dome up
+add_sphere_section	Adds part of a sphere, cut by polar and azimuth angles in degrees, hollowed out by `inner_radius`
+remove	Removes a body
+exists	Whether a body number is still in the world
+body_count	How many bodies there are
+x	A body's x position
+y	A body's y position
+z	A body's z position
+vx	A body's x velocity
+vy	A body's y velocity
+vz	A body's z velocity
+qx	The x part of a body's rotation quaternion
+qy	The y part of a body's rotation quaternion
+qz	The z part of a body's rotation quaternion
+qw	The w part of a body's rotation quaternion
+mass	A body's mass in kg
+set_position	Moves a body
+set_velocity	Sets a body's velocity
+set_spin	Sets a body's angular velocity
+push	Gives a body an impulse
+set_damping	How quickly a body's movement and spin die away
+set_gravity_scale	How strongly gravity pulls a body (1 is normal)
+set_density	A body's density in kg/m³ (1000, like water, by default)
+set_mass	A body's mass in kg
+set_speed_caps	The fastest a body may move and spin
+set_friction	A body's friction
+set_bounce	How bouncy a body is
+set_rolling_friction	Makes balls slow down as they roll
+set_spinning_friction	Makes spinning bodies slow down
+set_grip	Scales friction along the body's own axes, so a wheel can grip one way and slide the other
+set_sensor	Makes a body detect touches without being solid
+set_layer	The layer bits a body is on. Layer 0 is never tested
+set_mask	The layers a body collides with. Two bodies collide only when each one's layer is in the other's mask
+layer	A body's layer bits
+mask	A body's mask bits
+can_collide	Whether the layers and masks let two bodies collide
+set_quality	`"default"`, `"arcade"`, `"normal"`, `"high"` or `"ultra"` solver work for one body
+set_iterations_for	Exact solver passes for one body, 0 meaning automatic
+set_fast_moves	Fast-move checks for one body: `"default"`, `"on"` or `"off"`
+set_sleep	How still a body has to be, and for how long, before it sleeps
+awake	Whether a body is awake
+wake	Wakes a body
+set_flag	Turns a Fizmo body flag on or off by name, such as `"gravity"`, `"lock-x"` or `"user-1"`
+flag	Whether a body flag is on
+raycast	Casts a ray and gives whether it hit; then the `hit_...` methods describe the hit. `layers` picks which layers to look at
+hit_body	The body the last ray or cast hit
+hit_distance	How far along the ray the hit was
+hit_x	The hit point's x
+hit_y	The hit point's y
+hit_z	The hit point's z
+hit_nx	The surface normal's x at the hit
+hit_ny	The surface normal's y at the hit
+hit_nz	The surface normal's z at the hit
+overlap_sphere	How many bodies touch a sphere; `found(i)` gives each one
+overlap_box	How many bodies touch a box; `found(i)` gives each one
+found	Body `index` from the last overlap query
+sphere_cast	Sweeps a sphere along (dx, dy, dz) and gives how far it got, 0 to 1
+add_joint	Joins body `a` to body `b` (or the world, with -1) at an anchor point. `kind` is `"ball"`, `"hinge"`, `"slider"`, `"fixed"`, `"cone-twist"` or `"distance"`. Gives the joint number
+add_spring	Adds a spring from `a`'s centre to a point on `b`
+set_motor	Drives a joint at `speed` with at most `max_force`
+set_limits	Limits how far a joint turns or slides
+set_joint_spring	Makes a joint springy around `target`
+set_break_force	Breaks the joint when it's pulled harder than that
+joint_angle	A hinge's angle
+joint_translation	A slider's position
+joint_broken	Whether the joint has broken
+remove_joint	Removes a joint
+begin_count	How many touches started during the last step
+end_count	How many touches ended during the last step
+begin_a	The first body of touch `index` that started
+begin_b	The second body of touch `index` that started
+end_a	The first body of touch `index` that ended
+end_b	The second body of touch `index` that ended
+add_cloth	Adds a sheet of `columns × rows` points along X and Z and gives the cloth number
+add_rope	Adds a rope of `segments` pieces in a direction
+add_cloth_sheet	Adds a cloth of a fixed size and mass at any resolution, with stiffness scaled to match
+add_cloth_triangles	The same, picking columns and rows to get close to that many triangles
+triangle_count	How many triangles a cloth has
+cloth_columns	How many columns of points a cloth has
+cloth_rows	How many rows of points a cloth has
+set_cloth_stiffness	The stretch, shear and bend compliances: 0 is rigid, bigger is softer
+set_cloth_air	Makes the cloth catch the air with drag and lift, and blow in the wind
+pin_point	Fixes a point where it is
+unpin_point	Frees a pinned point
+attach_point	Makes a point follow a body
+point_count	How many points a cloth has
+point_at	The point at a column and row
+point_x	A point's x
+point_y	A point's y
+point_z	A point's z
+remove_cloth	Removes a cloth or rope
+set_rebase_distance	How far the focus may get from the origin before the world shifts itself
+set_focus	The point to keep near the origin, usually the player, set each frame
+origin_x	How far the world has shifted in x; a body's true position is its position plus the origin
+origin_y	How far the world has shifted in y
+origin_z	How far the world has shifted in z
+shift_origin	Moves everything by minus that amount, so positions stay small and precise
+awake_count	How many bodies are awake
+pair_count	How many pairs of bodies are being tested
+island_count	How many separate piles of bodies there are
+layer_rejects	How many pairs the layer check skipped
+reused_contacts	How many contacts were reused instead of tested again
+add_fluid	Adds a fluid filling a box to `fill` of its height and gives its number. `level` is `"blocky"`, `"still"`, `"flowing"`, `"waves"` or `"realistic"`; `preset` is `"water"`, `"oil"`, `"lava"` and so on
+set_fluid	Sets a fluid property such as `"density"`, `"viscosity"` or `"wave-height"`
+set_fluid_color	A fluid's color, 0 to 1 per channel
+set_fluid_current	Makes a fluid carry things along
+set_fluid_quality	0 to 3 (low to ultra): resolution, substeps and particle limits for fluids added later
+remove_fluid	Removes a fluid
+fluid_exists	Whether a fluid number is still in the world
+fluid_count	How many fluids there are
+fluid_level	A fluid's level name
+fluid_surface	The height of the surface over a point
+fluid_depth	How far below the surface a point is, negative above it
+fluid_inside	Whether a point is in a fluid
+fluid_velocity_x	The flow's x speed at a point
+fluid_velocity_y	The flow's y speed at a point
+fluid_velocity_z	The flow's z speed at a point
+fluid_volume	How much fluid there is, in cubic metres
+fluid_sleeping	Whether a fluid has settled
+fluid_particle_count	How many particles a `realistic` fluid has
+fluid_particle_x	Particle `index`'s x. The order changes from step to step
+fluid_particle_y	Particle `index`'s y
+fluid_particle_z	Particle `index`'s z
+fluid_particle_radius	The particle radius
+fluid_mesh_vertex_count	How many vertices the surface mesh has
+fluid_mesh_triangle_count	How many triangles the surface mesh has
+fluid_mesh_x	Vertex `index`'s x
+fluid_mesh_y	Vertex `index`'s y
+fluid_mesh_z	Vertex `index`'s z
+fluid_mesh_normal_x	Vertex `index`'s normal x
+fluid_mesh_normal_y	Vertex `index`'s normal y
+fluid_mesh_normal_z	Vertex `index`'s normal z
+fluid_mesh_foam	How foamy vertex `index` is, 0 to 1, for shading splashes white
+fluid_mesh_index	Index `index` of the triangle list, three per triangle, counter-clockwise from outside
+fluid_mesh_version	A number that changes whenever the mesh is rebuilt
+fluid_spray_count	How many spray droplets there are
+fluid_spray_x	Droplet `index`'s x
+fluid_spray_y	Droplet `index`'s y
+fluid_spray_z	Droplet `index`'s z
+fluid_cells_x	How many cells across (`blocky` and `flowing`)
+fluid_cells_y	How many cells up
+fluid_cells_z	How many cells deep
+fluid_cell_size	The width of a cell
+fluid_cell	How full cell (i, j, k) is, 0 to 1, with `j` going up
+fluid_solid	Whether cell (i, j, k) is a wall
+fluid_columns_x	How many columns across (`waves`)
+fluid_columns_z	How many columns deep (`waves`)
+fluid_column_size	The width of a column
+fluid_height	The surface height of column (i, k) above the box's floor

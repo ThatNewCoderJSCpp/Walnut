@@ -147,7 +147,7 @@ namespace std {
                     function to_vector() const -> std::collections::Vector<T> {
                         check_live();
                         std::collections::Vector<T>: out;
-                        for (unsigned long int: i = 0; i < size(); i++) {
+                        for (unsigned long int: i = 0; i < size(); ++i) {
                             out.push_back(unchecked(i));
                         }
                         return out;
@@ -632,7 +632,7 @@ namespace std {
             function to_vector(const self&) -> std::collections::Vector<T> {
                 std::collections::Vector<T>: out;
                 out.reserve(self.count);
-                for (unsigned long int: i = 0; i < self.count; i++) {
+                for (unsigned long int: i = 0; i < self.count; ++i) {
                     out.push_back(self.items[i]);
                 }
                 return out;
@@ -970,7 +970,7 @@ namespace std {
             function to_vector(const self&) -> std::collections::Vector<T> {
                 std::collections::Vector<T>: out;
                 out.reserve(self.count);
-                for (unsigned long int: i = 0; i < self.count; i++) {
+                for (unsigned long int: i = 0; i < self.count; ++i) {
                     out.push_back(self.items[i]);
                 }
                 return out;
@@ -1120,7 +1120,7 @@ namespace std {
                 }
                 UniqueArray<T>: out(new T[count], count);
                 if constexpr (std::traits::is_hardware<T> || std::traits::is_pointer<T>) then {
-                    for (unsigned long int: i = 0; i < count; i++) {
+                    for (unsigned long int: i = 0; i < count; ++i) {
                         out[i] = T();
                     }
                 }
@@ -1130,7 +1130,7 @@ namespace std {
             template <typename T>
             function make_unique_array(unsigned long int: count, const T&: fill) -> UniqueArray<T> {
                 UniqueArray<T>: out = make_unique_array<T>(count);
-                for (unsigned long int: i = 0; i < count; i++) {
+                for (unsigned long int: i = 0; i < count; ++i) {
                     out[i] = fill;
                 }
                 return out;
@@ -1139,7 +1139,7 @@ namespace std {
             template <typename T>
             function make_unique_array(const std::collections::Vector<T>&: values) -> UniqueArray<T> {
                 UniqueArray<T>: out = make_unique_array<T>(values.size());
-                for (unsigned long int: i = 0; i < values.size(); i++) {
+                for (unsigned long int: i = 0; i < values.size(); ++i) {
                     out[i] = values[i];
                 }
                 return out;
@@ -1175,7 +1175,7 @@ namespace std {
             template <typename T>
             function unique_array_from(std::collections::Vector<T>&: source) -> UniqueArray<T> {
                 UniqueArray<T>: out = make_unique_array<T>(source.size());
-                for (unsigned long int: i = 0; i < source.size(); i++) {
+                for (unsigned long int: i = 0; i < source.size(); ++i) {
                     out[i] = std::move(source[i]);
                 }
                 source.clear();

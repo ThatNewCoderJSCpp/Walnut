@@ -1,0 +1,107 @@
+## std::strings
+find	Where `needle` first appears, or `std::npos`
+find_from	Where `needle` first appears at or after `start`, or `std::npos`
+rfind	Where `needle` last appears, or `std::npos`
+find_last	The same as `rfind`
+find_nth	Where the `nth` appearance of `needle` starts (counting from 0), or `std::npos`
+find_all	Where every appearance of `needle` starts
+count	How many times `needle` appears, not overlapping
+contains	Whether `needle` appears
+find_first_of	Where the first character from `chars` is, or `std::npos`
+find_last_of	Where the last character from `chars` is, or `std::npos`
+find_first_not_of	Where the first character not in `chars` is, or `std::npos`
+find_last_not_of	Where the last character not in `chars` is, or `std::npos`
+contains_any	Whether any character from `chars` appears
+starts_with	Whether it begins with `prefix`
+ends_with	Whether it ends with `suffix`
+split	The pieces between each `separator`
+split_n	At most `limit` pieces; the last one holds the rest
+split_whitespace	The pieces between runs of whitespace, with no empty ones
+split_any	The pieces between any of the characters in `chars`
+lines	The lines, without their `\n` or `\r\n`
+words	The words: runs of letters, digits, `_` and `'`
+chunks	Pieces of `size` characters (the last may be shorter)
+chars	Each character
+join	The parts with `separator` between them
+concat	The parts joined with nothing between them
+replace	Every `old_text` replaced with `new_text`
+replace_first	The first `old_text` replaced
+replace_last	The last `old_text` replaced
+replace_n	At most `limit` of them replaced, from the start
+remove	Every `needle` taken out
+remove_prefix	`prefix` taken off the start, if it's there
+remove_suffix	`suffix` taken off the end, if it's there
+trim	Whitespace taken off both ends
+trim_left	Whitespace taken off the start
+trim_right	Whitespace taken off the end
+ltrim	The same as `trim_left`
+rtrim	The same as `trim_right`
+to_upper	In upper case
+to_lower	In lower case
+capitalize	The first letter in title case and the rest lower case
+title_case	Each word capitalized
+swap_case	Upper case made lower and lower made upper
+reverse	The characters in reverse order
+reversed	The same as `reverse`
+normalize_whitespace	Trimmed, with every run of whitespace made one space
+camel_to_snake	`camelCase` as `camel_case`
+snake_to_camel	`snake_case` as `snakeCase`
+url_encode	Percent-encoded for a URL
+url_decode	Percent-encoding undone
+escape	Special characters written as `\n`, `\t`, `\"` and so on
+unescape	`\n`, `\t`, `\"` and the rest turned back into characters
+trim_chars	The characters in `chars` taken off both ends
+repeated	The text `times` times over
+pad_left	Padded on the left with `fill` to `width` characters
+pad_right	Padded on the right with `fill` to `width` characters
+center	Padded on both sides with `fill` to `width` characters
+zfill	Padded with zeros on the left, after any sign: `"-7"` becomes `"-007"` at width 4
+insert	`piece` put in at `index`
+erase	`count` characters taken out at `index`
+slice	The characters from `start` up to `stop`; negative positions count from the end
+substring	The same as `slice`
+left	The first `count` characters
+right	The last `count` characters
+truncate	At most `width` characters, ending in `"..."` (or `ellipsis`) when cut
+indent	Every line indented by `count` spaces
+wrap	Line breaks added between words so no line is longer than `width`
+is_blank	True when empty or only whitespace
+is_digits	True when every character is a digit and there is at least one
+is_alpha	True when every character is a letter
+is_alnum	True when every character is a letter or digit
+is_hex	True when every character is a hex digit
+is_ascii	True when every character is ASCII
+is_upper	True when every letter is upper case
+is_lower	True when every letter is lower case
+is_integer	Whether it's a whole number, with an optional sign
+is_number	Whether it's any number, such as `-2.5e3`
+is_palindrome	Whether it reads the same backwards
+matches_glob	Whether it matches a pattern with `*` (any run) and `?` (any one character)
+levenshtein	How many single-character changes turn one into the other
+distance	The same as `levenshtein`
+common_prefix	The longest start the two share
+common_suffix	The longest end the two share
+word_count	How many words
+line_count	How many lines
+equals_ignore_case	Whether the two are equal apart from case
+starts_with_ignore_case	`starts_with`, ignoring case
+ends_with_ignore_case	`ends_with`, ignoring case
+contains_ignore_case	`contains`, ignoring case
+compare_ignore_case	Negative, zero or positive as `a` sorts before, with or after `b`, ignoring case
+count_if	How many characters pass `pred`
+all_of	Whether every character passes `pred`
+any_of	Whether any character passes `pred`
+none_of	Whether no character passes `pred`
+find_if	Where the first character that passes `pred` is, or `std::npos`
+filter	Only the characters that pass `pred`
+remove_if	The characters that pass `pred` taken out
+map_chars	Each character replaced by `func(c)`
+for_each	Calls `func` on each character
+where	A `WhereQuery` over the characters that pass `pred` or equal `c`, to count, read or change them in place
+char_at	The character at `index`
+sorted	The characters in sorted order
+is_digit	Whether `c` is a digit
+is_space	Whether `c` is whitespace
+is_punct	Whether `c` is punctuation
+is_letter	Whether `c` is a letter
+is_hex_digit	Whether `c` is a hex digit

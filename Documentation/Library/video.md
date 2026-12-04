@@ -419,7 +419,7 @@ function main() -> int {
             break;
         }
         if (p.value().track() == 0 && p.value().keyframe()) then {
-            keyframes += 1;
+            ++keyframes;
         }
     }
     std::io::println(keyframes, " keyframes");
@@ -520,3 +520,434 @@ function main() -> int {
 ```
 
 For a Theora file, this prints `problem: can't get a frame from 'clip.ogv' at 1 s: ` followed by a message that names Theora and lists the video codecs that decode (H.264, H.265, AV1 and VP9).
+
+## Reference
+
+Every public name in `video`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::video_error` (class)
+
+Thrown when a file can't be read, a codec isn't supported, or a decoder gets bad data.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `video_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::video`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `probe` | `(const string&: path)`<br>`(const Vector<std::hardware_uint8>&: data)` | `MediaInfo` | Reads a file's headers, without decoding, and gives a `MediaInfo`. Throws a `video_error` when it can't be read |
+| `extract_frame` | `(const string&: path, float: seconds = 0.0)`<br>`(const Vector<std::hardware_uint8>&: data, float: seconds = 0.0)` | `VideoFrame` | The frame showing at `seconds` in a file |
+| `read_file` | `(const string&: path)` | `Vector<std::hardware_uint8>` | A whole file's bytes |
+| `codec_supported` | `(const string&: codec)` | `bool` | Whether a video or audio codec decodes |
+| `video_codec_supported` | `(const string&: codec)` | `bool` | Whether a video codec decodes |
+| `audio_codec_supported` | `(const string&: codec)` | `bool` | Whether an audio codec decodes |
+| `codec_name` | `(const string&: codec)` | `string` | A name to show people, such as `"H.264 (AVC)"` |
+| `supported_video_codecs` | `()` | `Vector<string>` | Every video codec that decodes |
+| `container_of` | `(const Vector<std::hardware_uint8>&: data)` | `string` | The container format the bytes look like, such as `"mp4"` |
+| `is_annexb` | `(const Vector<std::hardware_uint8>&: data)` | `bool` | Whether the data starts with an H.264 start code |
+
+#### `MediaType` (enum)
+
+`video`, `audio`, `subtitle` or `other` Values: `video`, `audio`, `subtitle`, `other`.
+
+#### `PixelFormat` (enum)
+
+How a decoded frame's samples are laid out, such as `yuv420p` or `yuv420p10` Values: `none`, `gray`, `yuv420p`, `yuv422p`, `yuv444p`, `gray10`, `yuv420p10`, `yuv422p10`, `yuv444p10`, `gray12`, `yuv420p12`, `yuv422p12`, `yuv444p12`, `gray14`, `yuv420p14`, `yuv422p14`, `yuv444p14`, `yuv440p`, `yuv440p10`, `yuv440p12`.
+
+#### `Deinterlace` (enum)
+
+When to deinterlace: `when_interlaced` (the default), `on` or `off` Values: `off`, `when_interlaced`, `on`.
+
+#### `DeinterlaceMode` (enum)
+
+How to deinterlace: `weave`, `bob`, `linear`, `yadif` or `yadif_spatial` Values: `weave`, `bob`, `linear`, `yadif`, `yadif_spatial`.
+
+#### `PlayerState` (enum)
+
+`closed`, `paused`, `playing`, `ended` or `error` Values: `closed`, `paused`, `playing`, `ended`, `error`.
+
+#### `EventType` (enum)
+
+What a `PlayerEvent` reports, such as `seeked`, `ended` or `error` Values: `loaded`, `first_frame`, `play`, `pause`, `playing`, `waiting`, `seeking`, `seeked`, `ended`, `looped`, `rate_changed`, `volume_changed`, `track_changed`, `warning`, `error`.
+
+### `std::video::PlayerOptions` (struct)
+
+Settings for opening a `Player`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `video` (field) | | `bool` | Whether to decode video |
+| `audio` (field) | | `bool` | Whether to play sound |
+| `rgba` (field) | | `bool` | Converts each frame to RGBA ahead of time, so `frame_rgba()` is only a copy |
+| `autoplay` (field) | | `bool` | Starts playing as soon as it opens |
+| `loop` (field) | | `bool` | Starts over at the end |
+| `preserve_pitch` (field) | | `bool` | Keeps the pitch when the rate changes |
+| `volume` (field) | | `float` | The volume, 1 being normal |
+| `muted` (field) | | `bool` | Starts muted |
+| `rate` (field) | | `float` | The playback speed, 1 being normal |
+| `max_queued_frames` (field) | | `unsigned long int` | How many decoded frames to keep ready (0 picks) |
+| `presentation_offset` (field) | | `float` | Seconds to show frames earlier (positive) or later |
+| `audio_buffer_seconds` (field) | | `float` | How much sound to buffer |
+| `sample_rate` (field) | | `unsigned long int` | The sound output's sample rate |
+| `channels` (field) | | `unsigned long int` | The sound output's channels |
+| `device` (field) | | `string` | The sound device, empty for the default |
+| `latency_ms` (field) | | `unsigned long int` | The sound output's latency |
+| `deinterlace` (field) | | `Deinterlace` | When to deinterlace |
+| `deinterlace_mode` (field) | | `DeinterlaceMode` | How to deinterlace |
+| `deinterlace_field_rate` (field) | | `bool` | Makes each field its own frame, doubling the frame rate |
+| `PlayerOptions(...)` | `()` | — | The default options |
+
+### `std::video::Track` (class)
+
+One track of a media file: video, audio or subtitles.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Track(...)` | `()` | — | No track |
+| `valid` | `()` | `bool` | Whether it's a real track |
+| `index` | `()` | `unsigned long int` | Its position among the file's tracks |
+| `id` | `()` | `unsigned long int` | The container's id for it |
+| `kind` | `()` | `MediaType` | Video, audio, subtitle or other |
+| `kind_name` | `()` | `string` | The kind's name |
+| `codec` | `()` | `string` | The codec's short name |
+| `codec_name` | `()` | `string` | The codec's longer name |
+| `supported` | `()` | `bool` | Whether it decodes |
+| `language` | `()` | `string` | The language tag |
+| `name` | `()` | `string` | The track's title |
+| `is_default` | `()` | `bool` | Whether it's marked as the default |
+| `width` | `()` | `unsigned long int` | The coded width |
+| `height` | `()` | `unsigned long int` | The coded height |
+| `display_width` | `()` | `unsigned long int` | The width to show it at |
+| `display_height` | `()` | `unsigned long int` | The height to show it at |
+| `rotation` | `()` | `unsigned long int` | How many degrees to turn it when showing it |
+| `frame_rate` | `()` | `float` | Frames per second |
+| `sample_rate` | `()` | `unsigned long int` | For audio, samples per second |
+| `channels` | `()` | `unsigned long int` | For audio, how many channels |
+| `bits_per_sample` | `()` | `unsigned long int` | For audio, bits per sample |
+| `bitrate` | `()` | `unsigned long int` | Bits per second |
+| `duration` | `()` | `float` | The length in seconds |
+| `frame_count` | `()` | `unsigned long int` | How many frames, when known |
+| `codec_config` | `()` | `Vector<std::hardware_uint8>` | The codec's setup bytes, such as H.264's avcC |
+| `to_string` | `()` | `string` | The track as text |
+
+### `std::video::VideoFrame` (class)
+
+A decoded video frame in its own pixel format.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `VideoFrame(...)` | `()` | — | An empty frame |
+| `empty` | `()` | `bool` | Whether it has no picture |
+| `width` | `()` | `unsigned long int` | The width |
+| `height` | `()` | `unsigned long int` | The height |
+| `pts` | `()` | `float` | When it's shown, in seconds |
+| `keyframe` | `()` | `bool` | Whether it can be decoded on its own |
+| `serial` | `()` | `unsigned long int` | Its number, for frames from a `Player` |
+| `format` | `()` | `PixelFormat` | The pixel format |
+| `format_name` | `()` | `string` | The pixel format's name |
+| `bit_depth` | `()` | `unsigned long int` | Bits per sample |
+| `plane_count` | `()` | `unsigned long int` | How many planes |
+| `bytes_per_sample` | `()` | `unsigned long int` | Bytes per sample (2 for more than 8 bits, low byte first) |
+| `plane_width` | `(unsigned long int: index)` | `unsigned long int` | Plane `index`'s width |
+| `plane_height` | `(unsigned long int: index)` | `unsigned long int` | Plane `index`'s height |
+| `sar_num` | `()` | `unsigned long int` | The sample aspect ratio's numerator |
+| `sar_den` | `()` | `unsigned long int` | The sample aspect ratio's denominator |
+| `display_aspect` | `()` | `float` | The shape to show it at, width over height |
+| `full_range` | `()` | `bool` | Whether samples use the full range rather than TV range |
+| `color_matrix` | `()` | `string` | The color matrix, such as `"bt709"` |
+| `chroma_shift_x` | `()` | `unsigned long int` | How many times the color planes are halved across |
+| `chroma_shift_y` | `()` | `unsigned long int` | How many times the color planes are halved down |
+| `max_sample_value` | `()` | `unsigned long int` | The largest sample value |
+| `interlaced` | `()` | `bool` | Whether the frame holds two fields |
+| `top_field_first` | `()` | `bool` | Which field comes first |
+| `structure_name` | `()` | `string` | How it was coded: `"frame"`, `"mbaff_frame"`, `"field_pair"`, `"top_field"` or `"bottom_field"` |
+| `repeat_fields` | `()` | `unsigned long int` | How many extra fields it's shown for |
+| `plane` | `(unsigned long int: index)` | `Vector<std::hardware_uint8>` | Plane `index`'s bytes |
+| `sample` | `(unsigned long int: index, unsigned long int: x, unsigned long int: y)` | `unsigned long int` | One sample of a plane, as a number |
+| `pixel` | `(unsigned long int: x, unsigned long int: y)` | `Color` | The color at (x, y) |
+| `rgba` | `()` | `Vector<std::hardware_uint8>` | The frame as RGBA bytes |
+| `to_picture` | `()` | `Picture` | The frame converted to a `Picture` |
+| `save` | `(const string&: path, unsigned long int: quality = 90)` | `void` | Saves the frame as an image file |
+| `to_string` | `()` | `string` | The frame as text |
+
+### `std::video::Picture` (class)
+
+A video frame converted to RGBA.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Picture(...)` | `()` | — | An empty picture |
+| `empty` | `()` | `bool` | Whether it has no pixels |
+| `width` | `()` | `unsigned long int` | The width |
+| `height` | `()` | `unsigned long int` | The height |
+| `serial` | `()` | `unsigned long int` | Its frame number |
+| `time` | `()` | `float` | Its time in seconds |
+| `pixels` | `()` | `Vector<std::hardware_uint8>` | The RGBA bytes |
+| `pixel` | `(unsigned long int: x, unsigned long int: y)` | `Color` | The color at (x, y) |
+| `save` | `(const string&: path, unsigned long int: quality = 90)` | `void` | Saves it as an image file |
+| `to_string` | `()` | `string` | The picture as text |
+
+### `std::video::Packet` (class)
+
+One compressed piece of a track, as a `Demuxer` reads it.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Packet(...)` | `()` | — | An empty packet |
+| `valid` | `()` | `bool` | Whether it holds data |
+| `track` | `()` | `unsigned long int` | The track's index |
+| `pts` | `()` | `float` | When it's shown, in seconds |
+| `dts` | `()` | `float` | When it's decoded, in seconds |
+| `duration` | `()` | `float` | How long it lasts |
+| `keyframe` | `()` | `bool` | Whether it can be decoded on its own |
+| `position` | `()` | `unsigned long int` | Where it is in the file |
+| `size` | `()` | `unsigned long int` | How many bytes |
+| `data` | `()` | `Vector<std::hardware_uint8>` | Its bytes |
+| `discard_padding` | `()` | `float` | How much decoded sound at the end to throw away |
+| `to_string` | `()` | `string` | The packet as text |
+
+### `std::video::MediaInfo` (class)
+
+What `probe` finds in a file: its container, tracks and tags.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `MediaInfo(...)` | `()` | — | An empty result |
+| `probe` (static) | `(const string&: path)`<br>`(const Vector<std::hardware_uint8>&: data)` | `MediaInfo` | The same as `std::video::probe` |
+| `valid` | `()` | `bool` | Whether the file could be read |
+| `error` | `()` | `string` | Why it couldn't |
+| `container` | `()` | `string` | The container format |
+| `duration` | `()` | `float` | The length in seconds |
+| `tracks` | `()` | `Vector<Track>` | Every track |
+| `track_count` | `()` | `unsigned long int` | How many tracks |
+| `track` | `(unsigned long int: index)` | `Track` | Track `index` |
+| `tag` | `(const string&: key)` | `string` | A metadata tag, such as `"title"` |
+| `tag_keys` | `()` | `Vector<string>` | Every tag name |
+| `video_track` | `()` | `unsigned long int` | The main video track's index, or `std::npos` |
+| `audio_track` | `()` | `unsigned long int` | The main audio track's index, or `std::npos` |
+| `has_video` | `()` | `bool` | Whether there's video |
+| `has_audio` | `()` | `bool` | Whether there's sound |
+| `video_supported` | `()` | `bool` | Whether the video decodes |
+| `audio_supported` | `()` | `bool` | Whether the sound decodes |
+| `video_codec` | `()` | `string` | The video codec |
+| `audio_codec` | `()` | `string` | The audio codec |
+| `video_error` | `()` | `string` | Why the video won't decode |
+| `audio_error` | `()` | `string` | Why the sound won't decode |
+| `width` | `()` | `unsigned long int` | The video's width |
+| `height` | `()` | `unsigned long int` | The video's height |
+| `display_width` | `()` | `unsigned long int` | The width to show it at |
+| `display_height` | `()` | `unsigned long int` | The height to show it at |
+| `display_aspect` | `()` | `float` | The shape to show it at |
+| `rotation` | `()` | `unsigned long int` | How many degrees to turn it |
+| `frame_rate` | `()` | `float` | Frames per second |
+| `sample_rate` | `()` | `unsigned long int` | The sound's sample rate |
+| `channels` | `()` | `unsigned long int` | The sound's channels |
+| `to_string` | `()` | `string` | A summary |
+
+### `std::video::Demuxer` (class)
+
+Reads the packets of a media file's tracks. It can be moved, not copied.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Demuxer(...)` | `()`<br>`(Demuxer&&: other)` | — | A closed demuxer. It can be moved, not copied |
+| `operator=` | `(Demuxer&&: other)` | `Demuxer&` | Takes over another demuxer |
+| `open` (static) | `(const string&: path)`<br>`(const Vector<std::hardware_uint8>&: data)` | `Demuxer` | Opens a file or bytes in memory |
+| `close` | `()` | `void` | Closes it |
+| `is_open` | `()` | `bool` | Whether it's open |
+| `tracks` | `()` | `Vector<Track>` | Every track |
+| `track_count` | `()` | `unsigned long int` | How many tracks |
+| `track` | `(unsigned long int: index)` | `Track` | Track `index` |
+| `duration` | `()` | `float` | The length in seconds |
+| `format_name` | `()` | `string` | The container format |
+| `tag` | `(const string&: key)` | `string` | A metadata tag |
+| `tag_keys` | `()` | `Vector<string>` | Every tag name |
+| `best_track` | `(MediaType: kind)` | `unsigned long int` | The main track of a kind, or `std::npos` |
+| `select` | `(unsigned long int: index, bool: on = true)` | `void` | Sets whether `read` gives a track's packets (all at first) |
+| `select_only` | `(unsigned long int: index)` | `void` | Makes `read` give only one track's packets |
+| `selected` | `(unsigned long int: index)` | `bool` | Whether a track is selected |
+| `read` | `()` | `Optional<Packet>` | The next packet, or an empty `Optional` at the end |
+| `seek` | `(float: seconds, bool: keyframe_before = true)` | `bool` | Jumps to `seconds`, to the keyframe before by default |
+| `rewind` | `()` | `bool` | Goes back to the start |
+
+### `std::video::VideoDecoder` (class)
+
+Decodes a track's packets into frames. It can be moved, not copied.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `VideoDecoder(...)` | `()`<br>`(VideoDecoder&&: other)` | — | No decoder. It can be moved, not copied |
+| `operator=` | `(VideoDecoder&&: other)` | `VideoDecoder&` | Takes over another decoder |
+| `for_track` (static) | `(const Track&: track)` | `VideoDecoder` | A decoder for a track's codec |
+| `valid` | `()` | `bool` | Whether it can decode |
+| `decode` | `(const Packet&: packet)`<br>`(const Vector<std::hardware_uint8>&: data, float: pts = 0.0)` | `void` | Feeds it a packet, or raw bytes with a time |
+| `receive` | `()` | `Optional<VideoFrame>` | The next decoded frame, or an empty `Optional` |
+| `flush` | `()` | `void` | Decodes whatever is still held, at the end |
+| `reset` | `()` | `void` | Forgets held data, after a seek |
+| `codec` | `()` | `string` | The codec |
+| `width` | `()` | `unsigned long int` | The frames' width |
+| `height` | `()` | `unsigned long int` | The frames' height |
+| `frames_decoded` | `()` | `unsigned long int` | How many frames it has given |
+| `error_count` | `()` | `unsigned long int` | How many bad packets it skipped |
+
+### `std::video::H264Decoder` (class)
+
+Decodes H.264 video.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `H264Decoder(...)` | `()`<br>`(H264Decoder&&: other)` | — | A closed decoder. It can be moved, not copied |
+| `operator=` | `(H264Decoder&&: other)` | `H264Decoder&` | Takes over another decoder |
+| `open` | `(const Vector<std::hardware_uint8>&: avcc)` | `void` | Opens it with avcC setup bytes, as in MP4 files |
+| `open_annexb` | `()` | `void` | Opens it for Annex B data, with start codes |
+| `decode` | `(const Vector<std::hardware_uint8>&: data, float: pts = 0.0)` | `void` | Feeds it an access unit |
+| `receive` | `()` | `Optional<VideoFrame>` | The next decoded frame, or an empty `Optional` |
+| `flush` | `()` | `void` | Decodes whatever is still held |
+| `reset` | `()` | `void` | Forgets held data |
+| `close` | `()` | `void` | Closes it |
+| `is_open` | `()` | `bool` | Whether it's open |
+| `profile` | `()` | `unsigned long int` | The H.264 profile number |
+| `level` | `()` | `unsigned long int` | The H.264 level number |
+| `chroma_format` | `()` | `unsigned long int` | The chroma format: 0 gray, 1 4:2:0, 2 4:2:2, 3 4:4:4 |
+| `bit_depth` | `()` | `unsigned long int` | Bits per sample |
+| `width` | `()` | `unsigned long int` | The picture's width |
+| `height` | `()` | `unsigned long int` | The picture's height |
+| `coded_width` | `()` | `unsigned long int` | The width before cropping |
+| `coded_height` | `()` | `unsigned long int` | The height before cropping |
+| `progressive` | `()` | `bool` | Whether it's not interlaced |
+| `cabac` | `()` | `bool` | Whether it uses CABAC entropy coding |
+| `frame_rate` | `()` | `float` | Frames per second, when the stream says |
+| `frames_decoded` | `()` | `unsigned long int` | How many frames it has given |
+| `error_count` | `()` | `unsigned long int` | How many bad units it skipped |
+
+### `std::video::H264Reader` (class)
+
+Splits an H.264 Annex B file into access units, one picture each.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `H264Reader(...)` | `()`<br>`(H264Reader&&: other)` | — | A closed reader. It can be moved, not copied |
+| `operator=` | `(H264Reader&&: other)` | `H264Reader&` | Takes over another reader |
+| `open` (static) | `(const string&: path)`<br>`(const Vector<std::hardware_uint8>&: data)` | `H264Reader` | Opens an Annex B file or bytes |
+| `read` | `()` | `Optional<Vector<std::hardware_uint8>>` | The next access unit, or an empty `Optional` at the end |
+| `rewind` | `()` | `void` | Starts again |
+| `close` | `()` | `void` | Closes it |
+| `is_open` | `()` | `bool` | Whether it's open |
+
+### `std::video::PlayerEvent` (class)
+
+Something a `Player` reports, such as reaching the end.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `PlayerEvent(...)` | `()` | — | An empty event |
+| `type` | `()` | `EventType` | What happened |
+| `name` | `()` | `string` | The event's name, such as `"seeked"` |
+| `position` | `()` | `float` | Where the player was |
+| `message` | `()` | `string` | The message, for warnings and errors |
+| `to_string` | `()` | `string` | The event as text |
+
+### `std::video::PlayerStats` (class)
+
+Counts and timings from a `Player`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `PlayerStats(...)` | `()` | — | All zero |
+| `frames_decoded` | `()` | `unsigned long int` | Frames decoded |
+| `frames_presented` | `()` | `unsigned long int` | Frames shown |
+| `frames_dropped` | `()` | `unsigned long int` | Late frames dropped |
+| `frames_skipped` | `()` | `unsigned long int` | Frames skipped while seeking |
+| `packets_skipped` | `()` | `unsigned long int` | Packets skipped |
+| `decode_errors` | `()` | `unsigned long int` | Packets that failed to decode |
+| `audio_underruns` | `()` | `unsigned long int` | Times the sound ran dry |
+| `queued_packets` | `()` | `unsigned long int` | Packets waiting to decode |
+| `queued_frames` | `()` | `unsigned long int` | Frames waiting to show |
+| `audio_buffered` | `()` | `float` | Seconds of sound buffered |
+| `average_decode_ms` | `()` | `float` | Average milliseconds to decode a frame |
+| `average_convert_ms` | `()` | `float` | Average milliseconds to convert a frame to RGBA |
+| `audio_clock` | `()` | `bool` | Whether the sound is the clock |
+| `frames_deinterlaced` | `()` | `unsigned long int` | Frames deinterlaced |
+| `deinterlacing` | `()` | `bool` | Whether it's deinterlacing now |
+
+### `std::video::Player` (class)
+
+Plays a video file: decodes on its own threads, keeps time with the sound, and hands out the frame to show.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Player(...)` | `()`<br>`(Player&&: other)` | — | A closed player. It can be moved, not copied |
+| `operator=` | `(Player&&: other)` | `Player&` | Takes over another player |
+| `set_options` | `(const PlayerOptions&: o)` | `void` | Options for the next `open` |
+| `open` | `(const string&: path)`<br>`(const string&: path, const PlayerOptions&: o)`<br>`(const Vector<std::hardware_uint8>&: data)`<br>`(const Vector<std::hardware_uint8>&: data, const PlayerOptions&: o)` | `void` | Opens a file or bytes in memory, with optional options |
+| `close` | `()` | `void` | Closes it |
+| `is_open` | `()` | `bool` | Whether a file is open |
+| `info` | `()` | `MediaInfo` | What `probe` would find |
+| `tracks` | `()` | `Vector<Track>` | Every track |
+| `duration` | `()` | `float` | The length in seconds |
+| `has_video` | `()` | `bool` | Whether there's video |
+| `has_audio` | `()` | `bool` | Whether there's sound |
+| `width` | `()` | `unsigned long int` | The video's width |
+| `height` | `()` | `unsigned long int` | The video's height |
+| `display_width` | `()` | `unsigned long int` | The width to show it at |
+| `display_height` | `()` | `unsigned long int` | The height to show it at |
+| `display_aspect` | `()` | `float` | The shape to show it at |
+| `rotation` | `()` | `unsigned long int` | How many degrees to turn it |
+| `frame_rate` | `()` | `float` | Frames per second |
+| `video_track` | `()` | `unsigned long int` | The video track playing |
+| `audio_track` | `()` | `unsigned long int` | The audio track playing |
+| `select_video_track` | `(unsigned long int: index)` | `void` | Switches video track |
+| `select_audio_track` | `(unsigned long int: index)` | `void` | Switches audio track |
+| `video_error` | `()` | `string` | Why the video won't play |
+| `audio_error` | `()` | `string` | Why the sound won't play |
+| `play` | `()` | `void` | Starts or resumes playing |
+| `pause` | `()` | `void` | Pauses |
+| `stop` | `()` | `void` | Stops and goes back to the start |
+| `seek` | `(float: seconds, bool: accurate = true)` | `bool` | Jumps to `seconds`, exactly or to the nearest keyframe |
+| `position` | `()` | `float` | Where it is, in seconds |
+| `state` | `()` | `PlayerState` | Closed, paused, playing, ended or error |
+| `state_name` | `()` | `string` | The state's name |
+| `playing` | `()` | `bool` | Whether it's playing |
+| `paused` | `()` | `bool` | Whether it's paused |
+| `seeking` | `()` | `bool` | Whether a seek is still running |
+| `buffering` | `()` | `bool` | Whether it's waiting for data |
+| `ended` | `()` | `bool` | Whether it reached the end |
+| `error` | `()` | `string` | What went wrong |
+| `set_loop` | `(bool: on)` | `void` | Starts over at the end, or stops doing so |
+| `loop` | `()` | `bool` | Whether it loops |
+| `set_rate` | `(float: rate)` | `void` | The playback speed |
+| `rate` | `()` | `float` | The playback speed |
+| `set_preserve_pitch` | `(bool: on)` | `void` | Keeps the pitch when the rate changes |
+| `preserve_pitch` | `()` | `bool` | Whether the pitch is kept |
+| `set_volume` | `(float: volume)` | `void` | The volume |
+| `volume` | `()` | `float` | The volume |
+| `set_muted` | `(bool: on)` | `void` | Mutes or unmutes |
+| `muted` | `()` | `bool` | Whether it's muted |
+| `set_deinterlace` | `(Deinterlace: setting)` | `void` | When to deinterlace |
+| `deinterlace` | `()` | `Deinterlace` | When it deinterlaces |
+| `set_deinterlace_mode` | `(DeinterlaceMode: mode, bool: field_rate = false)` | `void` | How to deinterlace, and whether each field becomes a frame |
+| `deinterlace_mode` | `()` | `DeinterlaceMode` | How it deinterlaces |
+| `deinterlace_name` | `()` | `string` | `"off"`, `"auto"` or `"on"` |
+| `deinterlace_mode_name` | `()` | `string` | The mode's name |
+| `deinterlace_field_rate` | `()` | `bool` | Whether each field becomes a frame |
+| `deinterlacing` | `()` | `bool` | Whether it's deinterlacing now |
+| `events` | `()` | `Vector<PlayerEvent>` | Takes the events since the last call |
+| `on_event` | `(function(const PlayerEvent&) -> void: callback)` | `void` | Calls `callback` for each event instead |
+| `clear_on_event` | `()` | `void` | Stops calling the callback |
+| `callback_error` | `()` | `string` | What the callback threw, if anything |
+| `frame` | `()` | `Optional<VideoFrame>` | The frame that should show now, but only when it's new since the last call |
+| `current_frame` | `()` | `Optional<VideoFrame>` | The frame showing now, new or not, for redrawing |
+| `frame_rgba` | `()` | `Optional<Picture>` | The same as `frame()`, as an RGBA `Picture` |
+| `frame_serial` | `()` | `unsigned long int` | The number of the frame showing now |
+| `frame_time` | `()` | `float` | The time of the frame showing now |
+| `next_frame_delay` | `()` | `float` | Seconds until the next frame is due, 0 when one is due, −1 when unknown |
+| `next_frame_delay_ms` | `(unsigned long int: fallback_ms = 10)` | `unsigned long int` | The same in whole milliseconds, with `fallback_ms` for unknown |
+| `stats` | `()` | `PlayerStats` | Counts and timings |
+| `attach` | `(std::audio::Mixer&: mixer)` | `void` | Plays the sound through an `audio::Mixer` instead of its own output, keeping time with it |
+| `detach` | `()` | `void` | Goes back to its own sound output |
+| `attached` | `()` | `bool` | Whether it plays through a mixer |
+| `wait` | `(unsigned long int: timeout_ms = std::npos)` | `bool` | Waits until the end, or `timeout_ms`; `false` if it gave up, or at once when paused, closed or failed |

@@ -372,3 +372,246 @@ That leaves `v` as `0 1 0 1 2 3 4 7`. Use `memmove` unless you know the ranges a
 `std::errors::pointer_error` is thrown for `*`, `->` or `value()` on an empty `UniquePtr` or `SharedPtr`, and for `shared_from_this()` on an object that no `SharedPtr` owns.
 
 `std::errors::arena_error` is thrown for a pointer or array used after its arena was reset, an empty pointer, an index out of range, a negative array size, and a block size under 64 bytes. Its `what()` (or its `message` field) says which.
+
+## Reference
+
+Every public name in `memory`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::arena_error` (class)
+
+Thrown when an `ArenaPtr` or `ArenaArray` is used after its arena was reset, or an arena gets a bad size.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `arena_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::errors::pointer_error` (class)
+
+Thrown for an empty smart pointer that's used, or an index outside a `UniqueArray` or `SharedArray`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `pointer_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::memory`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `make_unique<T, Ts>` | `(Ts&&...: args)` | `UniquePtr<T>` | Makes a `T` from the arguments and gives a `UniquePtr` that owns it |
+| `make_shared<T, Ts>` | `(Ts&&...: args)` | `SharedPtr<T>` | Makes a `T` from the arguments and gives a `SharedPtr` that owns it |
+| `make_unique_array<T>` | `(unsigned long int: count)`<br>`(unsigned long int: count, const T&: fill)`<br>`(const std::collections::Vector<T>&: values)` | `UniqueArray<T>` | Makes `count` elements, default or copies of `fill`, owned by a `UniqueArray` |
+| `make_shared_array<T>` | `(unsigned long int: count)`<br>`(unsigned long int: count, const T&: fill)`<br>`(const std::collections::Vector<T>&: values)` | `SharedArray<T>` | Makes `count` elements, default or copies of `fill`, owned by a `SharedArray` |
+| `unique_array_from<T>` | `(std::collections::DynamicArray<T>&: source)`<br>`(std::collections::SmallVector<T, N>&: source)`<br>`(std::collections::Vector<T>&: source)` | `UniqueArray<T>` | A `UniqueArray` with copies of a collection's elements |
+| `shared_array_from<T>` | `(std::collections::DynamicArray<T>&: source)`<br>`(std::collections::SmallVector<T, N>&: source)`<br>`(std::collections::Vector<T>&: source)` | `SharedArray<T>` | A `SharedArray` with copies of a collection's elements |
+| `static_pointer_cast<U, T>` | `(const SharedPtr<T>&: p)` | `SharedPtr<U>` | The same object as a `SharedPtr<U>`, sharing ownership, without a check |
+| `dynamic_pointer_cast<U, T>` | `(const SharedPtr<T>&: p)` | `SharedPtr<U>` | The same object as a `SharedPtr<U>` if it really is a `U`, otherwise an empty pointer |
+| `gc_running` | `()` | `bool` | Whether the program was built with `--gc` |
+| `tracking_allocations` | `()` | `bool` | Whether this build records allocations, so the functions below have answers |
+| `collect_garbage` | `()` | `unsigned long int` | Runs the garbage collector now and gives how many objects it freed; 0 without `--gc` |
+| `live_objects` | `()` | `unsigned long int` | How many objects made with `new` are alive now |
+| `live_bytes` | `()` | `unsigned long int` | The size of the objects made with `new` that are alive now |
+| `peak_bytes` | `()` | `unsigned long int` | The most memory from `new` alive at once so far |
+| `allocations_made` | `()` | `unsigned long int` | How many times `new` has run so far |
+| `allocation_report` | `()` | `string` | The live objects grouped by the line that made them, like the `--leak-check` report |
+| `memmove<T>` | `(T*: to, const T*: source, unsigned long int: count)`<br>`(std::collections::Vector<T>&: to, unsigned long int: to_start, const std::collections::Vector<T>&: source, unsigned long int: source_start, unsigned long int: count)` | `T*`<br>`void` | Copies `count` items from `source` to `to`, which may overlap, and gives back `to` |
+| `memcopy<T>` | `(T*: to, const T*: source, unsigned long int: count)`<br>`(std::collections::Vector<T>&: to, unsigned long int: to_start, const std::collections::Vector<T>&: source, unsigned long int: source_start, unsigned long int: count)` | `T*`<br>`void` | Copies `count` items between ranges that must not overlap; overlapping stops the program with an error |
+| `memcpy<T>` | `(T*: to, const T*: source, unsigned long int: count)` | `T*` | The same as `memcopy`, under C's name |
+
+### `std::memory::ArenaPtr<T>` (class)
+
+A pointer to one object in an `Arena`. Using it after the arena is reset throws an `arena_error` instead of reading freed memory.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ArenaPtr(...)` | `()` | — | A pointer to nothing |
+| `create` (static) | `(detail::ArenaHandle&: arena)`<br>`(detail::ArenaHandle&: arena, const T&: value)` | `ArenaPtr<T>` | Makes an object in an arena's handle; `Arena::make` is the usual way |
+| `belongs` (static) | `(const detail::ArenaHandle&: arena, const ArenaPtr<T>&: p)` | `bool` | Whether `p` was made in `arena` |
+| `valid` | `()` | `bool` | Whether it points to a live object |
+| `expired` | `()` | `bool` | Whether its arena was reset since it was made |
+| `reset` | `()` | `void` | Lets go of the object |
+| `get` | `()` | `T*` | The raw pointer |
+| `generation` | `()` | `unsigned long int` | Which reset of the arena it belongs to |
+| `use_count` | `()` | `unsigned long int` | How many pointers and arrays (plus the arena) share the arena's memory |
+| `same_arena` | `(const ArenaPtr<T>&: other)` | `bool` | Whether two pointers come from the same arena |
+| `same` | `(const ArenaPtr<T>&: other)` | `bool` | Whether two pointers point to the same object |
+| `value` | `()` | `T&` | The object. Throws an `arena_error` if expired |
+| `operator*` | `()` | `T&` | The object |
+| `operator->` | `()` | `T*` | Reaches the object's members |
+| `operator bool` | `()` | `bool` | The same as `valid()` |
+| `operator==` | `(const ArenaPtr<T>&: other)` | `bool` | True when the two are equal |
+
+### `std::memory::ArenaArray<T>` (class)
+
+A fixed-size array in an `Arena`, with checked indexes.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `ArenaArray(...)` | `()` | — | An empty array |
+| `create` (static) | `(detail::ArenaHandle&: arena, unsigned long int: count)`<br>`(detail::ArenaHandle&: arena, unsigned long int: count, const T&: fill)`<br>`(detail::ArenaHandle&: arena, const std::collections::Vector<T>&: values)` | `ArenaArray<T>` | Makes an array in an arena's handle; `Arena::make_array` is the usual way |
+| `valid` | `()` | `bool` | Whether it owns an array |
+| `expired` | `()` | `bool` | Whether its arena was reset since it was made |
+| `reset` | `()` | `void` | Lets go of the array |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | True when there are none |
+| `to_vector` | `()` | `std::collections::Vector<T>` | A copy of the elements as a `Vector` |
+| `operator bool` | `()` | `bool` | The same as `valid()` |
+| `operator[]` | `(unsigned long int: index)` | `T&` | Element `index`, checked |
+| `at` | `(unsigned long int: index)` | `T&` | Element `index`; out of range throws a `arena_error` |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `element` | `(unsigned long int: index)` | `ArenaPtr<T>` | An `ArenaPtr` to element `index` |
+| `data` | `()` | `T*` | The raw pointer to the first element |
+| `begin` | `()` | `T*` | A pointer to the first element, for `for` loops |
+| `end` | `()` | `T*` | A pointer just past the last element |
+
+### `std::memory::Arena` (class)
+
+A fast allocator for many objects that are thrown away together. Copies of an `Arena` are the same arena.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Arena(...)` | `()`<br>`(unsigned long int: block_size)`<br>`(unsigned long int: block_size, unsigned long int: max_block_size, bool: thread_safe)` | — | An arena taking memory in blocks, 64 KB at first and doubling up to 16 MB, or `block_size` at first |
+| `make<T>` | `()`<br>`(const T&: value)` | `ArenaPtr<T>` | Makes an object in the arena, empty or a copy of `value` |
+| `make_array<T>` | `(unsigned long int: count)`<br>`(unsigned long int: count, const T&: fill)`<br>`(const std::collections::Vector<T>&: values)` | `ArenaArray<T>` | Makes an array in the arena, of `count` default elements, copies of `fill`, or a copy of a vector |
+| `owns<T>` | `(const ArenaPtr<T>&: p)` | `bool` | Whether a pointer was made by this arena |
+| `reset` | `()` | `void` | Destroys everything in the arena and frees it for reuse. Every older pointer and array becomes expired |
+| `clear` | `()` | `void` | The same as `reset()` |
+| `shrink_to_fit` | `()` | `void` | Gives back blocks the arena isn't using |
+| `reserve` | `(unsigned long int: bytes)` | `void` | Makes sure that many bytes are ready, so the next allocations don't need new blocks |
+| `bytes_used` | `()` | `unsigned long int` | Bytes in use |
+| `bytes_reserved` | `()` | `unsigned long int` | Bytes held from the system |
+| `object_count` | `()` | `unsigned long int` | How many objects are alive in it |
+| `handle_count` | `()` | `unsigned long int` | How many `ArenaPtr`s and `ArenaArray`s still refer to it |
+| `block_count` | `()` | `unsigned long int` | How many blocks it holds |
+| `generation` | `()` | `unsigned long int` | How many times it has been reset, plus 1 |
+| `block_size` | `()` | `unsigned long int` | The size of the next block |
+| `max_block_size` | `()` | `unsigned long int` | The largest a block grows to |
+| `thread_safe` | `()` | `bool` | Whether several threads can use it at once |
+| `operator==` | `(const Arena&: other)` | `bool` | True when the two are equal |
+
+### `std::memory::UniquePtr<T>` (class)
+
+Owns one object made with `new` and deletes it when it goes away. It can be moved, not copied.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `UniquePtr(...)` | `()`<br>`(T*: p)`<br>`(UniquePtr&&: other)` | — | No object, or ownership of `p` |
+| `operator=` | `(UniquePtr&&: other)` | `UniquePtr&` | Takes over another `UniquePtr`, deleting what it owned |
+| `operator UniquePtr<U>` | `()` | `UniquePtr<U>` | Moves ownership into a `UniquePtr` of a base class |
+| `get` | `()` | `T*` | The raw pointer, still owned |
+| `release` | `()` | `owned T*` | Gives up ownership and returns the pointer, which the caller must delete |
+| `reset` | `()`<br>`(T*: p)` | `void` | Deletes the object, then owns `p` if given |
+| `swap` | `(UniquePtr&: other)` | `void` | Exchanges with another |
+| `valid` | `()` | `bool` | Whether it owns an object |
+| `empty` | `()` | `bool` | Whether it owns nothing |
+| `value` | `()` | `T&` | The object. Throws a `pointer_error` when empty |
+| `operator bool` | `()` | `bool` | The same as `valid()` |
+| `operator*` | `()` | `T&` | The object |
+| `operator->` | `()` | `T*` | Reaches the object's members |
+| `operator==` | `(const UniquePtr&: other)` | `bool` | True when the two are equal |
+
+### `std::memory::UniqueArray<T>` (class)
+
+Owns an array made with `new T[n]`, remembers its size, checks every index and frees it with `delete[]`. It can be moved, not copied.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `UniqueArray(...)` | `()`<br>`(T*: p, unsigned long int: n)`<br>`(UniqueArray&&: other)` | — | No array, or ownership of `n` elements at `p` |
+| `operator=` | `(UniqueArray&&: other)` | `UniqueArray&` | Takes over another `UniqueArray`, freeing what it owned |
+| `release` | `()` | `owned[] T*` | Gives up ownership and returns the pointer, which the caller must free with `delete[]` |
+| `reset` | `()`<br>`(T*: p, unsigned long int: n)` | `void` | Frees the array, then owns `n` elements at `p` if given |
+| `swap` | `(UniqueArray&: other)` | `void` | Exchanges with another |
+| `get` | `()` | `T*` | The raw pointer to the first element |
+| `data` | `()` | `T*` | The raw pointer to the first element |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | True when there are none |
+| `valid` | `()` | `bool` | Whether it owns an array |
+| `at` | `(unsigned long int: index)` | `T&` | Element `index`; out of range throws a `pointer_error` |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `begin` | `()` | `T*` | A pointer to the first element, for `for` loops |
+| `end` | `()` | `T*` | A pointer just past the last element |
+| `to_vector` | `()` | `std::collections::Vector<T>` | A copy of the elements as a `Vector` |
+| `operator[]` | `(unsigned long int: index)` | `T&` | Element `index`, checked |
+| `operator bool` | `()` | `bool` | The same as `valid()` |
+| `operator==` | `(const UniqueArray&: other)` | `bool` | True when the two are equal |
+
+### `std::memory::WeakPtr<T>` (class)
+
+Watches an object a `SharedPtr` owns without keeping it alive.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `WeakPtr(...)` | `()`<br>`(const SharedPtr<T>&: owner)`<br>`(const WeakPtr&: other)`<br>`(WeakPtr&&: other)` | — | Watches nothing, or the object a `SharedPtr` owns |
+| `operator=` | `(const WeakPtr&: other)`<br>`(WeakPtr&&: other)` | `WeakPtr&` | Watches what another `WeakPtr` watches |
+| `operator WeakPtr<U>` | `()` | `WeakPtr<U>` | Converts to a `WeakPtr` of a base class |
+| `lock` | `()` | `SharedPtr<T>` | A `SharedPtr` to the object, or an empty one if it's gone |
+| `expired` | `()` | `bool` | Whether the object is gone |
+| `use_count` | `()` | `unsigned long int` | How many `SharedPtr`s own the object |
+| `reset` | `()` | `void` | Stops watching |
+| `swap` | `(WeakPtr&: other)` | `void` | Exchanges with another |
+
+### `std::memory::SharedPtr<T>` (class)
+
+Shares ownership of one object; it's deleted when the last owner goes away.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `SharedPtr(...)` | `()`<br>`(T*: p)`<br>`(UniquePtr<T>&&: owner)`<br>`(const SharedPtr&: other)`<br>`(SharedPtr&&: other)`<br>`(const SharedPtr<U>&: owner, T*: p)` | — | No object, ownership of `p`, or ownership taken from a `UniquePtr` |
+| `operator=` | `(const SharedPtr&: other)`<br>`(SharedPtr&&: other)` | `SharedPtr&` | Shares another's object, letting go of its own |
+| `operator SharedPtr<U>` | `()` | `SharedPtr<U>` | Converts to a `SharedPtr` of a base class, sharing ownership |
+| `operator WeakPtr<T>` | `()` | `WeakPtr<T>` | A `WeakPtr` watching the object |
+| `get` | `()` | `T*` | The raw pointer |
+| `reset` | `()`<br>`(T*: p)` | `void` | Lets go of the object (deleting it if this was the last owner), then owns `p` if given |
+| `swap` | `(SharedPtr&: other)` | `void` | Exchanges with another |
+| `use_count` | `()` | `unsigned long int` | How many `SharedPtr`s own the object |
+| `unique` | `()` | `bool` | Whether this is the only owner |
+| `valid` | `()` | `bool` | Whether it owns an object |
+| `empty` | `()` | `bool` | Whether it owns nothing |
+| `owner_before<U>` | `(const SharedPtr<U>&: other)` | `bool` | An ordering by owner, for sorting pointers |
+| `same_owner<U>` | `(const SharedPtr<U>&: other)` | `bool` | Whether two pointers share ownership of the same object |
+| `value` | `()` | `T&` | The object. Throws a `pointer_error` when empty |
+| `operator bool` | `()` | `bool` | The same as `valid()` |
+| `operator*` | `()` | `T&` | The object |
+| `operator->` | `()` | `T*` | Reaches the object's members |
+| `operator==` | `(const SharedPtr&: other)` | `bool` | True when the two are equal |
+
+### `std::memory::SharedArray<T>` (class)
+
+Shares ownership of an array; it's freed when the last copy goes away.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `SharedArray(...)` | `()`<br>`(T*: p, unsigned long int: n)`<br>`(UniqueArray<T>&&: owner)`<br>`(const SharedArray&: other)`<br>`(SharedArray&&: other)` | — | No array, ownership of `n` elements at `p`, or ownership taken from a `UniqueArray` |
+| `operator=` | `(const SharedArray&: other)`<br>`(SharedArray&&: other)` | `SharedArray&` | Shares another's array |
+| `reset` | `()`<br>`(T*: p, unsigned long int: n)` | `void` | Lets go of the array, then owns `n` elements at `p` if given |
+| `swap` | `(SharedArray&: other)` | `void` | Exchanges with another |
+| `use_count` | `()` | `unsigned long int` | How many copies share the array |
+| `unique` | `()` | `bool` | Whether this is the only copy |
+| `get` | `()` | `T*` | The raw pointer to the first element |
+| `data` | `()` | `T*` | The raw pointer to the first element |
+| `size` | `()` | `unsigned long int` | How many elements |
+| `empty` | `()` | `bool` | True when there are none |
+| `valid` | `()` | `bool` | Whether it owns an array |
+| `at` | `(unsigned long int: index)` | `T&` | Element `index`; out of range throws a `pointer_error` |
+| `front` | `()` | `T&` | The first element |
+| `back` | `()` | `T&` | The last element |
+| `begin` | `()` | `T*` | A pointer to the first element, for `for` loops |
+| `end` | `()` | `T*` | A pointer just past the last element |
+| `to_vector` | `()` | `std::collections::Vector<T>` | A copy of the elements as a `Vector` |
+| `operator[]` | `(unsigned long int: index)` | `T&` | Element `index`, checked |
+| `operator bool` | `()` | `bool` | The same as `valid()` |
+| `operator==` | `(const SharedArray&: other)` | `bool` | True when the two are equal |
+
+### `std::memory::EnableSharedFromThis<T>` (class)
+
+A base class that lets an object owned by a `SharedPtr` get a `SharedPtr` to itself.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `shared_from_this` | `()` | `SharedPtr<T>` | A `SharedPtr` to this object, sharing its ownership |
+| `weak_from_this` | `()` | `WeakPtr<T>` | A `WeakPtr` to this object |

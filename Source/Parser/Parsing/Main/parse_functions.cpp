@@ -5,6 +5,7 @@ namespace walnut {
 namespace parsing {
 
 nodes::FunctionParameter* Parser::parse_function_parameter() {
+    const std::size_t first_line = current_token().line();
     parser_types::TypeInfo type_info = parse_type_info();
     std::size_t variadic_length = 0;
     bool exact_variadic = false;
@@ -62,15 +63,24 @@ nodes::FunctionParameter* Parser::parse_function_parameter() {
         variadic_length
     );
     param->m_variadic_exact = exact_variadic;
+    if (param->line == 0) param->line = static_cast<std::uint32_t>(first_line);
     return param;
 }
 
 bool Parser::parse_receiver(nodes::FunctionParameters* params) {
     using K = tokenizing::Token::Kind;
     std::size_t i = 0;
-    const bool is_const = current_token().kind() == K::ConstantDeclaration;
-    if (is_const) i = 1;
-    const tokenizing::Token& self_tok = i == 0 ? current_token() : lookahead(i);
+    const auto token_at = [&](std::size_t k) -> const tokenizing::Token& { return k == 0 ? current_token() : lookahead(k); };
+    bool is_final = false;
+    bool is_const = false;
+    while (i < 2) {
+        const K k = token_at(i).kind();
+        if (k == K::FinalKeyword && !is_final) is_final = true;
+        else if (k == K::ConstantDeclaration && !is_const) is_const = true;
+        else break;
+        ++i;
+    }
+    const tokenizing::Token& self_tok = token_at(i);
     if (self_tok.kind() != K::SelfKeyword) return false;
     const tokenizing::Token& after = lookahead(i + 1);
     nodes::Receiver kind = is_const ? nodes::Receiver::ConstValue : nodes::Receiver::Value;
@@ -91,7 +101,7 @@ bool Parser::parse_receiver(nodes::FunctionParameters* params) {
 
     const tokenizing::Token& follow = lookahead(used);
     if (!follow.is_one_of(K::Comma, K::RightParen)) {
-        throw ParserError::invalid_expression(reporter, follow, "The receiver is written on its own as the first parameter: 'self', 'const self', 'self&', 'const self&' or 'self&&', without a type or a name");
+        throw ParserError::invalid_expression(reporter, follow, "The receiver is written on its own as the first parameter: 'self', 'const self', 'self&', 'const self&' or 'self&&', optionally with 'final' in front, without a type or a name");
     }
 
     if (kind == nodes::Receiver::RValue && is_const) {
@@ -100,6 +110,7 @@ bool Parser::parse_receiver(nodes::FunctionParameters* params) {
 
     params->receiver = kind;
     params->receiver_line = static_cast<std::uint32_t>(self_tok.line());
+    params->receiver_final = is_final;
     for (std::size_t k = 0; k < used; ++k) advance();
     return true;
 }
@@ -132,6 +143,7 @@ void Parser::add_receiver_copy(nodes::FunctionParameters* params, nodes::ASTNode
     parser_types::TypeInfo info;
     info.type = parser_types::PrimitiveType::make_auto(arena);
     if (params->receiver == nodes::Receiver::ConstValue) info.modifiers.add(modifiers::RawModifiers::Const);
+    if (params->receiver_final) info.modifiers.set_final(true);
     auto* self_this = make<nodes::Literal>(std::string_view("this"), tokenizing::Token::Kind::ThisKeyword, at);
     auto* init = make<nodes::DereferenceExpression>(self_this, at);
     auto* decl = make<nodes::VariableDeclaration>(info, std::string_view("self"), init, at);

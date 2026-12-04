@@ -94,6 +94,7 @@ void check_cross_conflicts(const RM& m, const FQ& q, ErrorReporter& r, const nod
 }
 
 void check_declaration_modifiers(const RM& m, std::uint16_t valid, ErrorReporter& r, const nodes::ASTNode* site, std::string_view kind) {
+    if (m.is_final() && kind != "variable" && kind != "array") SemanticError::modifier_rule_violation(r, site->file_id, site->line, kind, "'final' is only for variables, parameters and the 'self' receiver");
     if (std::uint16_t bad = std::uint16_t(m.flags() & ~valid)) SemanticError::invalid_modifiers(r, site->file_id, site->line, kind, mod_flag_list(bad), std::size_t(count_bits(bad)));
     check_modifier_conflicts(m, r, site, kind);
 }

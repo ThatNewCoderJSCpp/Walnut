@@ -21,7 +21,7 @@ namespace std {
                 } end function end
 
                 function empty(const self&) -> bool {
-                    return !(self.first != self.last);
+                    return self.first == self.last;
                 } end function empty
             } end struct Range
         } end safe
@@ -35,6 +35,10 @@ namespace std {
                     static function sort_descending(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::sort_descending";
                     static function stable_sort(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::stable_sort";
                     static function stable_sort_descending(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::stable_sort_descending";
+                    static function sort_unstable(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::sort_unstable";
+                    static function sort_unstable_descending(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::sort_unstable_descending";
+                    static function auto_sort(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::auto_sort";
+                    static function auto_sort_descending(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::auto_sort_descending";
                     static function radix_sort(T*: data, unsigned long int: count) -> void as "walnut_rt::sorting::radix_sort";
                     static function counting_sort(T*: data, unsigned long int: count, bool: descending) -> void as "walnut_rt::sorting::counting_sort";
                     static function ordered_less(const T&: a, const T&: b) -> bool as "walnut_rt::sorting::ordered_less";
@@ -50,6 +54,7 @@ namespace std {
                 public:
                     static function sort_with(T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> void as "walnut_rt::sorting::sort_with";
                     static function stable_sort_with(T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> void as "walnut_rt::sorting::stable_sort_with";
+                    static function auto_sort_with(T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> void as "walnut_rt::sorting::auto_sort_with";
                     static function is_sorted_with(const T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> bool as "walnut_rt::sorting::is_sorted_with";
                     static function sorted_until_with(const T*: data, unsigned long int: count, const std::Compare<E>&: comp) -> unsigned long int as "walnut_rt::sorting::sorted_until_with";
                 } end class NativeCompare
@@ -68,6 +73,8 @@ namespace std {
             constexpr unsigned int: mode_radix = 4;
             constexpr unsigned int: mode_counting_ascending = 5;
             constexpr unsigned int: mode_counting_descending = 6;
+            constexpr unsigned int: mode_auto_ascending = 7;
+            constexpr unsigned int: mode_auto_descending = 8;
 
             template <typename It>
             function count_range(It: first, It: last) noexcept -> unsigned long int {
@@ -76,7 +83,7 @@ namespace std {
                 } else then {
                     unsigned long int: n = 0;
                     for (It: it = first; it != last; ++it) {
-                        n += 1;
+                        ++n;
                     }
                     return n;
                 }
@@ -85,7 +92,7 @@ namespace std {
             template <typename It, typename V>
             function move_out(It: first, V*: buffer, unsigned long int: n) -> void {
                 It: it = first;
-                for (unsigned long int: i = 0; i < n; i++) {
+                for (unsigned long int: i = 0; i < n; ++i) {
                     buffer[i] = std::move(*it);
                     ++it;
                 }
@@ -94,7 +101,7 @@ namespace std {
             template <typename It, typename V>
             function move_back(V*: buffer, It: first, unsigned long int: n) -> void {
                 It: it = first;
-                for (unsigned long int: i = 0; i < n; i++) {
+                for (unsigned long int: i = 0; i < n; ++i) {
                     *it = std::move(buffer[i]);
                     ++it;
                 }
@@ -114,10 +121,42 @@ namespace std {
                     Native<V>::counting_sort(data, n, false);
                 } else if (mode == mode_counting_descending) then {
                     Native<V>::counting_sort(data, n, true);
+                } else if (mode == mode_auto_ascending) then {
+                    Native<V>::auto_sort(data, n);
+                } else if (mode == mode_auto_descending) then {
+                    Native<V>::auto_sort_descending(data, n);
                 } else then {
-                    Native<V>::sort(data, n);
+                    Native<V>::sort_unstable(data, n);
                 }
             } end function run_native
+
+            template <typename V>
+            hoist function native_ordered_less(const V&: a, const V&: b) -> bool {
+                return Native<V>::ordered_less(a, b);
+            } end function native_ordered_less
+
+            template <typename V>
+            hoist function ordered_less(const V&: a, const V&: b) -> bool {
+                if constexpr (std::traits::is_scalar<V> || std::traits::is_string<V>) then {
+                    return native_ordered_less<V>(a, b);
+                } else then {
+                    return a < b;
+                }
+            } end function ordered_less
+
+            template <typename V>
+            hoist function native_ordered_greater(const V&: a, const V&: b) -> bool {
+                return Native<V>::ordered_greater(a, b);
+            } end function native_ordered_greater
+
+            template <typename V>
+            hoist function ordered_greater(const V&: a, const V&: b) -> bool {
+                if constexpr (std::traits::is_scalar<V> || std::traits::is_string<V>) then {
+                    return native_ordered_greater<V>(a, b);
+                } else then {
+                    return b < a;
+                }
+            } end function ordered_greater
 
             template <typename It>
             function native_sort(It: first, It: last, unsigned int: mode) -> void {
@@ -128,12 +167,21 @@ namespace std {
                 }
                 if constexpr (!std::traits::is_scalar<V> && !std::traits::is_string<V>) then {
                     const bool: stable = mode == mode_stable_ascending || mode == mode_stable_descending;
-                    if (mode == mode_descending || mode == mode_stable_descending || mode == mode_counting_descending) then {
+                    const bool: adaptive = mode == mode_auto_ascending || mode == mode_auto_descending;
+                    if (mode == mode_descending || mode == mode_stable_descending || mode == mode_counting_descending || mode == mode_auto_descending) then {
                         const std::Compare<V>: greater = [](const V&: a, const V&: b) -> bool { return b < a; };
-                        native_sort_with(first, last, greater, stable);
+                        if (adaptive) then {
+                            native_auto_sort_with(first, last, greater);
+                        } else then {
+                            native_sort_with(first, last, greater, stable);
+                        }
                     } else then {
                         const std::Compare<V>: less = [](const V&: a, const V&: b) -> bool { return a < b; };
-                        native_sort_with(first, last, less, stable);
+                        if (adaptive) then {
+                            native_auto_sort_with(first, last, less);
+                        } else then {
+                            native_sort_with(first, last, less, stable);
+                        }
                     }
                 } else if constexpr (std::traits::is_pointer<It>) then {
                     run_native(first, n, mode);
@@ -170,6 +218,24 @@ namespace std {
                     delete[] data;
                 }
             } end function native_sort_with
+
+            template <typename It, typename E>
+            hoist function native_auto_sort_with(It: first, It: last, const std::Compare<E>&: comp) -> void {
+                using V = std::traits::decay<typeof(*first)>;
+                const unsigned long int: n = count_range(first, last);
+                if (n < 2) then {
+                    return;
+                }
+                if constexpr (std::traits::is_pointer<It>) then {
+                    NativeCompare<V, E>::auto_sort_with(first, n, comp);
+                } else then {
+                    V*: data = new V[n];
+                    move_out(first, data, n);
+                    NativeCompare<V, E>::auto_sort_with(data, n, comp);
+                    move_back(data, first, n);
+                    delete[] data;
+                }
+            } end function native_auto_sort_with
 
             template <typename It, typename E, typename K>
             function native_sort_by(It: first, It: last, const std::Transform<E, K>&: key, bool: descending) -> void {
@@ -212,7 +278,7 @@ namespace std {
                 while (parent * 2 + 1 < count) {
                     unsigned long int: child = parent * 2 + 1;
                     if (child + 1 < count && comp(first[child], first[child + 1])) then {
-                        child += 1;
+                        ++child;
                     }
                     if (!comp(first[parent], first[child])) then {
                         return;
@@ -237,13 +303,13 @@ namespace std {
 
             template <typename It, typename E>
             function insertion(It: first, unsigned long int: lo, unsigned long int: hi, const std::Compare<E>&: comp) -> void {
-                for (unsigned long int: i = lo + 1; i < hi; i++) {
+                for (unsigned long int: i = lo + 1; i < hi; ++i) {
                     if (comp(first[i], first[i - 1])) then {
                         auto: held = std::move(first[i]);
                         unsigned long int: j = i;
                         while (j > lo && comp(held, first[j - 1])) {
                             first[j] = std::move(first[j - 1]);
-                            j -= 1;
+                            --j;
                         }
                         first[j] = std::move(held);
                     }
@@ -253,7 +319,7 @@ namespace std {
             template <typename It, typename E>
             function heapify(It: first, unsigned long int: count, const std::Compare<E>&: comp) -> void {
                 for (unsigned long int: start = count / 2; start > 0;) {
-                    start--;
+                    --start;
                     sift_down(first, start, count, comp);
                 }
             } end function heapify
@@ -264,7 +330,7 @@ namespace std {
                     return;
                 }
                 heapify(first, count, comp);
-                for (unsigned long int: last = count - 1; last > 0; last--) {
+                for (unsigned long int: last = count - 1; last > 0; --last) {
                     swap_values(first[0], first[last]);
                     sift_down(first, 0, last, comp);
                 }
@@ -290,17 +356,17 @@ namespace std {
                 unsigned long int: j = hi - 1;
                 while (true) {
                     while (i <= j && comp(first[i], first[lo])) {
-                        i += 1;
+                        ++i;
                     }
                     while (i <= j && comp(first[lo], first[j])) {
-                        j -= 1;
+                        --j;
                     }
                     if (i >= j) then {
                         break;
                     }
                     swap_values(first[i], first[j]);
-                    i += 1;
-                    j -= 1;
+                    ++i;
+                    --j;
                 }
                 swap_values(first[lo], first[j]);
                 return j;
@@ -316,7 +382,7 @@ namespace std {
                         heap(first + a, b - a, comp);
                         return;
                     }
-                    budget -= 1;
+                    --budget;
                     median_to_front(first, a, a + (b - a) / 2, b - 1, comp);
                     const unsigned long int: p = partition_around_first(first, a, b, comp);
                     if (p - a < b - p - 1) then {
@@ -333,9 +399,9 @@ namespace std {
             template <typename It, typename V, typename E>
             function merge_pass(It: first, unsigned long int: lo, unsigned long int: mid, unsigned long int: hi, V*: buffer, const std::Compare<E>&: comp) -> void {
                 unsigned long int: n = 0;
-                for (unsigned long int: k = lo; k < mid; k++) {
+                for (unsigned long int: k = lo; k < mid; ++k) {
                     buffer[n] = std::move(first[k]);
-                    n += 1;
+                    ++n;
                 }
                 unsigned long int: i = 0;
                 unsigned long int: j = mid;
@@ -343,17 +409,17 @@ namespace std {
                 while (i < n && j < hi) {
                     if (comp(first[j], buffer[i])) then {
                         first[out] = std::move(first[j]);
-                        j += 1;
+                        ++j;
                     } else then {
                         first[out] = std::move(buffer[i]);
-                        i += 1;
+                        ++i;
                     }
-                    out += 1;
+                    ++out;
                 }
                 while (i < n) {
                     first[out] = std::move(buffer[i]);
-                    i += 1;
-                    out += 1;
+                    ++i;
+                    ++out;
                 }
             } end function merge_pass
 
@@ -405,13 +471,13 @@ namespace std {
                     while (i < gt) {
                         if (comp(first[i], pivot)) then {
                             swap_values(first[lt], first[i]);
-                            lt += 1;
-                            i += 1;
+                            ++lt;
+                            ++i;
                         } else if (comp(pivot, first[i])) then {
-                            gt -= 1;
+                            --gt;
                             swap_values(first[i], first[gt]);
                         } else then {
-                            i += 1;
+                            ++i;
                         }
                     }
                     if (lt - a < b - gt) then {
@@ -434,7 +500,7 @@ namespace std {
             } else then {
                 unsigned long int: n = 0;
                 for (It: it = first; it != last; ++it) {
-                    n += 1;
+                    ++n;
                 }
                 return n;
             }
@@ -447,7 +513,7 @@ namespace std {
                 return it + n;
             } else then {
                 It: out = it;
-                for (unsigned long int: k = 0; k < n; k++) {
+                for (unsigned long int: k = 0; k < n; ++k) {
                     ++out;
                 }
                 return out;
@@ -483,7 +549,7 @@ namespace std {
             unsigned long int: i = 0;
             for (It: it = first; it != last; ++it) {
                 func(i, *it);
-                i += 1;
+                ++i;
             }
             return func;
         } end function for_each_indexed
@@ -494,7 +560,7 @@ namespace std {
             unsigned long int: n = 0;
             for (It: it = first; it != last; ++it) {
                 if (*it == value) then {
-                    n += 1;
+                    ++n;
                 }
             }
             return n;
@@ -506,7 +572,7 @@ namespace std {
             unsigned long int: n = 0;
             for (It: it = first; it != last; ++it) {
                 if (pred(*it)) then {
-                    n += 1;
+                    ++n;
                 }
             }
             return n;
@@ -577,7 +643,7 @@ namespace std {
                 if (*it == value) then {
                     return i;
                 }
-                i += 1;
+                ++i;
             }
             return std::npos;
         } end function index_of
@@ -590,7 +656,7 @@ namespace std {
                 if (pred(*it)) then {
                     return i;
                 }
-                i += 1;
+                ++i;
             }
             return std::npos;
         } end function index_if
@@ -721,7 +787,7 @@ namespace std {
                     if (run == 0) then {
                         start = it;
                     }
-                    run += 1;
+                    ++run;
                     if (run == n) then {
                         return start;
                     }
@@ -737,7 +803,7 @@ namespace std {
         function equal(A: first, A: last, B: other) -> bool {
             B: b = other;
             for (A: a = first; a != last; ++a) {
-                if (!(*a == *b)) then {
+                if (*a != *b) then {
                     return false;
                 }
                 ++b;
@@ -751,7 +817,7 @@ namespace std {
             A: a = first;
             B: b = o_first;
             while (a != last && b != o_last) {
-                if (!(*a == *b)) then {
+                if (*a != *b) then {
                     return false;
                 }
                 ++a;
@@ -767,12 +833,12 @@ namespace std {
             B: b = o_first;
             unsigned long int: i = 0;
             while (a != last && b != o_last) {
-                if (!(*a == *b)) then {
+                if (*a != *b) then {
                     return i;
                 }
                 ++a;
                 ++b;
-                i += 1;
+                ++i;
             }
             if (a == last && b == o_last) then {
                 return std::npos;
@@ -785,7 +851,7 @@ namespace std {
         function starts_with(A: first, A: last, B: p_first, B: p_last) -> bool {
             A: a = first;
             for (B: b = p_first; b != p_last; ++b) {
-                if (a == last || !(*a == *b)) then {
+                if (a == last || *a != *b) then {
                     return false;
                 }
                 ++a;
@@ -987,7 +1053,7 @@ namespace std {
         function copy_n(It: first, unsigned long int: n, Out: out) -> Out {
             It: it = first;
             Out: o = out;
-            for (unsigned long int: k = 0; k < n; k++) {
+            for (unsigned long int: k = 0; k < n; ++k) {
                 *o = *it;
                 ++o;
                 ++it;
@@ -1045,7 +1111,7 @@ namespace std {
             for (It: it = first; it != last; ++it) {
                 if (*it == old_value) then {
                     *it = new_value;
-                    n += 1;
+                    ++n;
                 }
             }
             return n;
@@ -1058,7 +1124,7 @@ namespace std {
             for (It: it = first; it != last; ++it) {
                 if (pred(*it)) then {
                     *it = new_value;
-                    n += 1;
+                    ++n;
                 }
             }
             return n;
@@ -1196,7 +1262,7 @@ namespace std {
         requires std::concepts::iterator<It>
         function shuffle(It: first, It: last) -> void {
             const unsigned long int: n = distance(first, last);
-            for (unsigned long int: i = n - 1; i > 0; i--) {
+            for (unsigned long int: i = n - 1; i > 0; --i) {
                 const unsigned long int: j = std::random::random_int<unsigned long int>(0, i);
                 detail::swap_values(first[i], first[j]);
             }
@@ -1239,14 +1305,14 @@ namespace std {
                         *out = std::move(*it);
                     }
                     ++out;
-                    kept += 1;
+                    ++kept;
                 } else then {
                     rejected[dropped] = std::move(*it);
-                    dropped += 1;
+                    ++dropped;
                 }
             }
             It: o = out;
-            for (unsigned long int: k = 0; k < dropped; k++) {
+            for (unsigned long int: k = 0; k < dropped; ++k) {
                 *o = std::move(rejected[k]);
                 ++o;
             }
@@ -1296,10 +1362,10 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted_until(It: first, It: last) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                if constexpr (std::traits::is_pointer<It>) then {
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
                     return first + detail::Native<V>::sorted_until(first, static_cast<unsigned long int>(last - first));
                 } else then {
-                    return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                    return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
                 }
             } end function is_sorted_until
 
@@ -1307,10 +1373,10 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted_until_descending(It: first, It: last) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                if constexpr (std::traits::is_pointer<It>) then {
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
                     return first + detail::Native<V>::sorted_until_descending(first, static_cast<unsigned long int>(last - first));
                 } else then {
-                    return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_greater(a, b); });
+                    return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_greater<V>(a, b); });
                 }
             } end function is_sorted_until_descending
 
@@ -1328,8 +1394,8 @@ namespace std {
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted(It: first, It: last) -> bool {
-                if constexpr (std::traits::is_pointer<It>) then {
-                    using V = std::traits::decay<typeof(*first)>;
+                using V = std::traits::decay<typeof(*first)>;
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
                     return detail::Native<V>::is_sorted(first, detail::count_range(first, last));
                 } else then {
                     return is_sorted_until(first, last) == last;
@@ -1339,8 +1405,8 @@ namespace std {
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted_descending(It: first, It: last) -> bool {
-                if constexpr (std::traits::is_pointer<It>) then {
-                    using V = std::traits::decay<typeof(*first)>;
+                using V = std::traits::decay<typeof(*first)>;
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
                     return detail::Native<V>::is_sorted_descending(first, detail::count_range(first, last));
                 } else then {
                     return is_sorted_until_descending(first, last) == last;
@@ -1351,33 +1417,75 @@ namespace std {
         template <typename It, typename E>
         requires std::concepts::iterator<It>
         function sort(It: first, It: last, std::Compare<E>: comp) -> void {
-            detail::native_sort_with(first, last, comp, false);
+            detail::native_sort_with(first, last, comp, true);
         } end function sort
+
+        template <typename It, typename E>
+        requires std::concepts::iterator<It>
+        function sort_unstable(It: first, It: last, std::Compare<E>: comp) -> void {
+            detail::native_sort_with(first, last, comp, false);
+        } end function sort_unstable
+
+        template <typename It, typename E>
+        requires std::concepts::iterator<It>
+        function unstable_sort(It: first, It: last, std::Compare<E>: comp) -> void {
+            detail::native_sort_with(first, last, comp, false);
+        } end function unstable_sort
+
+        template <typename It, typename E>
+        requires std::concepts::iterator<It>
+        function auto_sort(It: first, It: last, std::Compare<E>: comp) -> void {
+            detail::native_auto_sort_with(first, last, comp);
+        } end function auto_sort
 
         safe(compile) {
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function sort(It: first, It: last) -> void {
-                detail::native_sort(first, last, detail::mode_ascending);
+                detail::native_sort(first, last, detail::mode_stable_ascending);
             } end function sort
 
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function sort_descending(It: first, It: last) -> void {
-                detail::native_sort(first, last, detail::mode_descending);
+                detail::native_sort(first, last, detail::mode_stable_descending);
             } end function sort_descending
 
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
-            function auto_sort(It: first, It: last) -> void {
+            function sort_unstable(It: first, It: last) -> void {
                 detail::native_sort(first, last, detail::mode_ascending);
+            } end function sort_unstable
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function sort_unstable_descending(It: first, It: last) -> void {
+                detail::native_sort(first, last, detail::mode_descending);
+            } end function sort_unstable_descending
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function unstable_sort(It: first, It: last) -> void {
+                detail::native_sort(first, last, detail::mode_ascending);
+            } end function unstable_sort
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function auto_sort(It: first, It: last) -> void {
+                detail::native_sort(first, last, detail::mode_auto_ascending);
             } end function auto_sort
 
             template <typename It>
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function auto_sort(It: first, It: last, bool: descending) -> void {
-                detail::native_sort(first, last, descending ? detail::mode_descending : detail::mode_ascending);
+                detail::native_sort(first, last, descending ? detail::mode_auto_descending : detail::mode_auto_ascending);
             } end function auto_sort
+
+            template <typename It>
+            requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
+            function auto_sort_descending(It: first, It: last) -> void {
+                detail::native_sort(first, last, detail::mode_auto_descending);
+            } end function auto_sort_descending
 
             template <typename It, typename E, typename K>
             requires std::concepts::iterator<It>
@@ -1407,7 +1515,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function intro_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                intro_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                intro_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function intro_sort
         } end safe
 
@@ -1459,7 +1567,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function merge_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                merge_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                merge_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function merge_sort
         } end safe
 
@@ -1474,7 +1582,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function quick_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                quick_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                quick_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function quick_sort
         } end safe
 
@@ -1489,7 +1597,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function heap_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                heap_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                heap_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function heap_sort
         } end safe
 
@@ -1504,7 +1612,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function insertion_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                insertion_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                insertion_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function insertion_sort
         } end safe
 
@@ -1512,9 +1620,9 @@ namespace std {
         requires std::concepts::iterator<It>
         function selection_sort(It: first, It: last, std::Compare<E>: comp) -> void {
             const unsigned long int: n = static_cast<unsigned long int>(last - first);
-            for (unsigned long int: i = 0; i + 1 < n; i++) {
+            for (unsigned long int: i = 0; i + 1 < n; ++i) {
                 unsigned long int: best = i;
-                for (unsigned long int: j = i + 1; j < n; j++) {
+                for (unsigned long int: j = i + 1; j < n; ++j) {
                     if (comp(first[j], first[best])) then {
                         best = j;
                     }
@@ -1530,7 +1638,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function selection_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                selection_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                selection_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function selection_sort
         } end safe
 
@@ -1540,7 +1648,7 @@ namespace std {
             unsigned long int: stop = static_cast<unsigned long int>(last - first);
             while (stop > 1) {
                 unsigned long int: last_swap = 0;
-                for (unsigned long int: i = 1; i < stop; i++) {
+                for (unsigned long int: i = 1; i < stop; ++i) {
                     if (comp(first[i], first[i - 1])) then {
                         detail::swap_values(first[i], first[i - 1]);
                         last_swap = i;
@@ -1555,7 +1663,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function bubble_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                bubble_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                bubble_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function bubble_sort
         } end safe
 
@@ -1570,7 +1678,7 @@ namespace std {
             unsigned long int: hi = n - 1;
             while (lo < hi) {
                 unsigned long int: moved = lo;
-                for (unsigned long int: i = lo; i < hi; i++) {
+                for (unsigned long int: i = lo; i < hi; ++i) {
                     if (comp(first[i + 1], first[i])) then {
                         detail::swap_values(first[i], first[i + 1]);
                         moved = i;
@@ -1581,7 +1689,7 @@ namespace std {
                     break;
                 }
                 moved = hi;
-                for (unsigned long int: i = hi; i > lo; i--) {
+                for (unsigned long int: i = hi; i > lo; --i) {
                     if (comp(first[i], first[i - 1])) then {
                         detail::swap_values(first[i], first[i - 1]);
                         moved = i;
@@ -1596,7 +1704,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function cocktail_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                cocktail_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                cocktail_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function cocktail_sort
         } end safe
 
@@ -1607,10 +1715,10 @@ namespace std {
             unsigned long int: i = 1;
             while (i < n) {
                 if (i == 0 || !comp(first[i], first[i - 1])) then {
-                    i += 1;
+                    ++i;
                 } else then {
                     detail::swap_values(first[i], first[i - 1]);
-                    i -= 1;
+                    --i;
                 }
             }
         } end function gnome_sort
@@ -1620,7 +1728,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function gnome_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                gnome_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                gnome_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function gnome_sort
         } end safe
 
@@ -1633,7 +1741,7 @@ namespace std {
                 gap = gap * 3 + 1;
             }
             while (gap >= 1) {
-                for (unsigned long int: i = gap; i < n; i++) {
+                for (unsigned long int: i = gap; i < n; ++i) {
                     auto: held = std::move(first[i]);
                     unsigned long int: j = i;
                     while (j >= gap && comp(held, first[j - gap])) {
@@ -1651,7 +1759,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function shell_sort(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                shell_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                shell_sort(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function shell_sort
         } end safe
 
@@ -1676,13 +1784,13 @@ namespace std {
                 return;
             }
             detail::heapify(first, k, comp);
-            for (unsigned long int: i = k; i < n; i++) {
+            for (unsigned long int: i = k; i < n; ++i) {
                 if (comp(first[i], first[0])) then {
                     detail::swap_values(first[i], first[0]);
                     detail::sift_down(first, 0, k, comp);
                 }
             }
-            for (unsigned long int: end_index = k - 1; end_index > 0; end_index--) {
+            for (unsigned long int: end_index = k - 1; end_index > 0; --end_index) {
                 detail::swap_values(first[0], first[end_index]);
                 detail::sift_down(first, 0, end_index, comp);
             }
@@ -1693,7 +1801,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function partial_sort(It: first, It: middle, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                partial_sort(first, middle, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                partial_sort(first, middle, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function partial_sort
         } end safe
 
@@ -1713,7 +1821,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function nth_element(It: first, It: nth, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                nth_element(first, nth, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                nth_element(first, nth, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function nth_element
         } end safe
 
@@ -1728,7 +1836,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function make_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                make_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                make_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function make_heap
         } end safe
 
@@ -1746,7 +1854,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function push_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                push_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                push_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function push_heap
         } end safe
 
@@ -1765,14 +1873,14 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function pop_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                pop_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                pop_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function pop_heap
         } end safe
 
         template <typename It, typename E>
         requires std::concepts::iterator<It>
         function sort_heap(It: first, It: last, std::Compare<E>: comp) -> void {
-            for (unsigned long int: n = static_cast<unsigned long int>(last - first); n > 1; n--) {
+            for (unsigned long int: n = static_cast<unsigned long int>(last - first); n > 1; --n) {
                 detail::swap_values(first[0], first[n - 1]);
                 detail::sift_down(first, 0, n - 1, comp);
             }
@@ -1783,7 +1891,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function sort_heap(It: first, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                sort_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                sort_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function sort_heap
         } end safe
 
@@ -1791,7 +1899,7 @@ namespace std {
         requires std::concepts::iterator<It>
         function is_heap(It: first, It: last, std::Compare<E>: comp) -> bool {
             const unsigned long int: n = static_cast<unsigned long int>(last - first);
-            for (unsigned long int: i = 1; i < n; i++) {
+            for (unsigned long int: i = 1; i < n; ++i) {
                 if (comp(first[(i - 1) / 2], first[i])) then {
                     return false;
                 }
@@ -1804,7 +1912,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_heap(It: first, It: last) -> bool {
                 using V = std::traits::decay<typeof(*first)>;
-                return is_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                return is_heap(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function is_heap
         } end safe
 
@@ -1829,7 +1937,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function lower_bound(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return lower_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                return lower_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function lower_bound
         } end safe
 
@@ -1854,7 +1962,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function upper_bound(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return upper_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                return upper_bound(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function upper_bound
 
             template <typename It, typename T, typename E>
@@ -1880,7 +1988,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function binary_search(It: first, It: last, const T&: value) -> bool {
                 It: it = lower_bound(first, last, value);
-                return it != last && !(value < *it);
+                return it != last && *it <= value;
             } end function binary_search
 
             template <typename It, typename T, typename E>
@@ -1897,7 +2005,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function binary_find(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return binary_find(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                return binary_find(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function binary_find
         } end safe
 
@@ -1926,7 +2034,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function exponential_search(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return exponential_search(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                return exponential_search(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function exponential_search
         } end safe
 
@@ -1939,7 +2047,7 @@ namespace std {
             }
             unsigned long int: lo = 0;
             unsigned long int: hi = n - 1;
-            while (lo <= hi && !(value < first[lo]) && !(first[hi] < value)) {
+            while (lo <= hi && first[lo] <= value && value <= first[hi]) {
                 if (first[hi] == first[lo]) then {
                     if (first[lo] == value) then {
                         return first + lo;
@@ -2012,7 +2120,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a, const T&: v) { *a < v; v < *a; })
             function fibonacci_search(It: first, It: last, const T&: value) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                return fibonacci_search(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                return fibonacci_search(first, last, value, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function fibonacci_search
         } end safe
 
@@ -2073,7 +2181,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function inplace_merge(It: first, It: middle, It: last) -> void {
                 using V = std::traits::decay<typeof(*first)>;
-                inplace_merge(first, middle, last, [](const V&: a, const V&: b) -> bool { return detail::Native<V>::ordered_less(a, b); });
+                inplace_merge(first, middle, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
             } end function inplace_merge
         } end safe
 
@@ -2174,6 +2282,30 @@ namespace std {
             function sort(C&&: items, std::Compare<E>: comp) -> void {
                 sort(items.begin(), items.end(), comp);
             } end function sort
+
+            template <typename C>
+            requires std::concepts::iterable<C>
+            function sort_unstable(C&&: items) -> void {
+                sort_unstable(items.begin(), items.end());
+            } end function sort_unstable
+
+            template <typename C, typename E>
+            requires std::concepts::iterable<C>
+            function sort_unstable(C&&: items, std::Compare<E>: comp) -> void {
+                sort_unstable(items.begin(), items.end(), comp);
+            } end function sort_unstable
+
+            template <typename C>
+            requires std::concepts::iterable<C>
+            function auto_sort(C&&: items) -> void {
+                auto_sort(items.begin(), items.end());
+            } end function auto_sort
+
+            template <typename C, typename E>
+            requires std::concepts::iterable<C>
+            function auto_sort(C&&: items, std::Compare<E>: comp) -> void {
+                auto_sort(items.begin(), items.end(), comp);
+            } end function auto_sort
 
             template <typename C>
             requires std::concepts::iterable<C>

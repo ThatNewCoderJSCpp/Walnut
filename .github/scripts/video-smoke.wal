@@ -8,7 +8,7 @@ function main() -> int {
     std::video::Demuxer: d = std::video::Demuxer::open("video-smoke.mp4");
     long int: packets = 0;
     while (d.read().has_value()) {
-        packets += 1;
+        ++packets;
     }
     std::video::Player: player;
     player.open("video-smoke.mp4");

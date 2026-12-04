@@ -1,0 +1,24 @@
+## std::errors
+combinatorics_error	Thrown for an impossible count or a probability outside 0 to 1, or when a probability would need dividing by 0
+## std::combinatorics
+Count	True for the built-in integer types, which every counting function takes
+Probability	True for the built-in float types, which every probability function takes
+factorial	`n!`, the number of orderings of `n` things
+ncr	The number of ways to choose `r` of `n` things when order doesn't matter. Same as `combinations`
+npr	The number of ways to choose `r` of `n` things in order. Same as `permutations`
+combinations	The number of ways to choose `r` of `n` things when order doesn't matter
+permutations	The number of ways to choose `r` of `n` things in order
+integer_power	`base` to the power `exponent`
+lock_combinations	The number of codes for a lock with `positions` places and `symbols` choices each, when order doesn't matter
+lock_permutations	The number of codes when order matters: `symbols` to the power `positions`
+combinations_with_repetition	The number of ways to choose `r` of `n` kinds when a kind can be chosen more than once and order doesn't matter
+permutations_with_repetition	The number of ordered picks of `r` from `n` kinds with repeats allowed: `n` to the power `r`
+multinomial	The number of ways to split `groups[0] + groups[1] + ...` things into groups of those sizes
+derangements	The number of orderings of `n` things that leave none in its place
+binomial_coefficient	"`n` choose `k`", the same as `ncr`
+probability_of_all	The chance that every one of several independent events happens
+probability_of_any	The chance that at least one of several independent events happens
+probability_of_union	P(A or B), from P(A), P(B) and P(A and B)
+conditional_probability	P(A given B), from P(A and B) and P(B)
+bayes	P(A given B) by Bayes' theorem, from P(B given A), P(A) and P(B)
+complement	1 − `p`, the chance it doesn't happen

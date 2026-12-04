@@ -2,12 +2,13 @@
 #include "Semantics/modifier_rules.hpp"
 
 #include <algorithm>
+#include <sstream>
 
 namespace walnut {
 namespace semantics {
 
 bool DefinitionValidator::SigKey::operator==(const SigKey& o) const {
-    return op == o.op && is_const == o.is_const && ref_qual == o.ref_qual && params == o.params && conversion == o.conversion;
+    return op == o.op && is_const == o.is_const && ref_qual == o.ref_qual && params == o.params && conversion == o.conversion && requires_text == o.requires_text;
 }
 
 const nodes::FunctionParameters* DefinitionValidator::params_of(const nodes::ASTNode* decl, nodes::OverloadableOperator& op_out) {
@@ -53,6 +54,15 @@ auto DefinitionValidator::key_of(Symbol* s) -> SigKey {
     if (s->decl && s->decl->kind == K::OperatorFunctionDeclaration) {
         auto* od = static_cast<const nodes::OperatorFunctionDeclaration*>(s->decl);
         if (od->is_conversion()) k.conversion = m_types.strip_cv(m_types.canonicalize(od->get_conversion_type()));
+    }
+
+    const nodes::ASTNode* clause = nullptr;
+    if (s->decl && s->decl->kind == K::FunctionDeclaration) clause = static_cast<const nodes::FunctionDeclaration*>(s->decl)->member_requires;
+    else if (s->decl && s->decl->kind == K::OperatorFunctionDeclaration) clause = static_cast<const nodes::OperatorFunctionDeclaration*>(s->decl)->member_requires;
+    if (clause) {
+        std::ostringstream os;
+        nodes::print_node(clause, os, 0);
+        k.requires_text = os.str();
     }
 
     if (const modifiers::FunctionQualifiers* q = quals_of(s->decl)) {

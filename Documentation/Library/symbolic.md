@@ -171,3 +171,161 @@ A string passed to `number` that is not an exact number stops the program with a
 - C++ has no computer algebra in its standard library.
 - Numbers are exact fractions, and `pi` and `e` are symbols, instead of being rounded to `double`.
 - `**` is the power operator, and `==` compares mathematically rather than by how the expression is written.
+
+## Reference
+
+Every public name in `symbolic`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::symbolic_error` (class)
+
+Thrown for text that isn't a number, an expression that can't be evaluated, or a symbol left without a value.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `symbolic_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::symbolic`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Real<T>` (concept) | | `bool` | True for the built-in float types and `BigFloat`, which `evaluate` can give |
+| `Scalar<T>` (concept) | | `bool` | True for the number types that mix with expressions in arithmetic |
+| `symbol` | `(const string&: name)` | `Expression` | The symbol `name`, such as `symbol("x")` |
+| `number<T>` | `(const T&: value)`<br>`(const std::math::BigFloat&: value)`<br>`(const string&: digits)` | `Expression` | A number from any integer or float type or a `BigFloat`, or an exact number from text such as `"0.1"` or `"1/3"` |
+| `rational` | `(long int: numerator, unsigned long int: denominator)` | `Expression` | The exact fraction `numerator / denominator` |
+| `pi` | `()` | `Expression` | π, kept as a symbol rather than rounded |
+| `e` | `()` | `Expression` | e, kept as a symbol rather than rounded |
+| `positive_infinity` | `()` | `Expression` | ∞ |
+| `operator+` | `(const Expression&: a, const T&: b)`<br>`(const T&: a, const Expression&: b)` | `Expression` | An expression plus a number, either way round |
+| `operator-` | `(const Expression&: a, const T&: b)`<br>`(const T&: a, const Expression&: b)` | `Expression` | An expression minus a number, either way round |
+| `operator*` | `(const Expression&: a, const T&: b)`<br>`(const T&: a, const Expression&: b)` | `Expression` | An expression times a number, either way round |
+| `operator/` | `(const Expression&: a, const T&: b)`<br>`(const T&: a, const Expression&: b)` | `Expression` | An expression divided by a number, either way round |
+| `operator**` | `(const Expression&: a, const T&: b)`<br>`(const T&: a, const Expression&: b)` | `Expression` | An expression to a number's power, or a number to an expression's power |
+| `pow` | `(const Expression&: base, const Expression&: exponent)` | `Expression` | `base` to the power `exponent` |
+| `root` | `(const Expression&: x, const Expression&: n)` | `Expression` | The `n`th root |
+| `log` | `(const Expression&: x, const Expression&: base)` | `Expression` | The log of `x` in base `base` |
+| `log2` | `(const Expression&: x)` | `Expression` | The base-2 log |
+| `log10` | `(const Expression&: x)` | `Expression` | The base-10 log |
+| `beta` | `(const Expression&: a, const Expression&: b)` | `Expression` | The beta function B(a, b) |
+| `polygamma` | `(const Expression&: n, const Expression&: x)` | `Expression` | The `n`th derivative of digamma |
+| `lambert_w` | `(const Expression&: x)`<br>`(const Expression&: x, long int: branch)` | `Expression` | The Lambert W function, on the principal branch or `branch` |
+| `polylog` | `(const Expression&: s, const Expression&: x)` | `Expression` | The polylogarithm Liₛ(x) |
+| `combination` | `(const Expression&: n, const Expression&: k)` | `Expression` | n choose k |
+| `permutation` | `(const Expression&: n, const Expression&: k)` | `Expression` | The number of ordered picks of k from n |
+| `abs` | `(const Expression&: x)` | `Expression` | The absolute value |
+| `floor` | `(const Expression&: x)` | `Expression` | Rounded down |
+| `ceiling` | `(const Expression&: x)` | `Expression` | Rounded up |
+| `round` | `(const Expression&: x)` | `Expression` | Rounded to the nearest whole number |
+| `trunc` | `(const Expression&: x)` | `Expression` | Rounded toward zero |
+| `fractional_part` | `(const Expression&: x)` | `Expression` | x minus its floor |
+| `sign` | `(const Expression&: x)` | `Expression` | −1, 0 or 1 |
+| `unit_step` | `(const Expression&: x)` | `Expression` | The Heaviside step: 0 below zero, 1 from zero on |
+| `sqrt` | `(const Expression&: x)` | `Expression` | √x |
+| `cbrt` | `(const Expression&: x)` | `Expression` | The cube root |
+| `exp` | `(const Expression&: x)` | `Expression` | eˣ |
+| `ln` | `(const Expression&: x)` | `Expression` | The natural log |
+| `sin` | `(const Expression&: x)` | `Expression` | Sine |
+| `cos` | `(const Expression&: x)` | `Expression` | Cosine |
+| `tan` | `(const Expression&: x)` | `Expression` | Tangent |
+| `csc` | `(const Expression&: x)` | `Expression` | Cosecant |
+| `sec` | `(const Expression&: x)` | `Expression` | Secant |
+| `cot` | `(const Expression&: x)` | `Expression` | Cotangent |
+| `arcsin` | `(const Expression&: x)` | `Expression` | Inverse sine |
+| `arccos` | `(const Expression&: x)` | `Expression` | Inverse cosine |
+| `arctan` | `(const Expression&: x)` | `Expression` | Inverse tangent |
+| `arccsc` | `(const Expression&: x)` | `Expression` | Inverse cosecant |
+| `arcsec` | `(const Expression&: x)` | `Expression` | Inverse secant |
+| `arccot` | `(const Expression&: x)` | `Expression` | Inverse cotangent |
+| `sinh` | `(const Expression&: x)` | `Expression` | Hyperbolic sine |
+| `cosh` | `(const Expression&: x)` | `Expression` | Hyperbolic cosine |
+| `tanh` | `(const Expression&: x)` | `Expression` | Hyperbolic tangent |
+| `csch` | `(const Expression&: x)` | `Expression` | Hyperbolic cosecant |
+| `sech` | `(const Expression&: x)` | `Expression` | Hyperbolic secant |
+| `coth` | `(const Expression&: x)` | `Expression` | Hyperbolic cotangent |
+| `arcsinh` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic sine |
+| `arccosh` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic cosine |
+| `arctanh` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic tangent |
+| `arccsch` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic cosecant |
+| `arcsech` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic secant |
+| `arccoth` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic cotangent |
+| `sinc` | `(const Expression&: x)` | `Expression` | sin(x) / x |
+| `normalized_sinc` | `(const Expression&: x)` | `Expression` | sin(πx) / (πx) |
+| `erf` | `(const Expression&: x)` | `Expression` | The error function |
+| `erfc` | `(const Expression&: x)` | `Expression` | The complementary error function, 1 − erf |
+| `erfi` | `(const Expression&: x)` | `Expression` | The imaginary error function |
+| `inv_erf` | `(const Expression&: x)` | `Expression` | The inverse error function |
+| `inv_erfc` | `(const Expression&: x)` | `Expression` | The inverse of erfc |
+| `inv_erfi` | `(const Expression&: x)` | `Expression` | The inverse of erfi |
+| `gamma` | `(const Expression&: x)` | `Expression` | The gamma function Γ |
+| `factorial` | `(const Expression&: x)` | `Expression` | x!, which is Γ(x + 1) |
+| `digamma` | `(const Expression&: x)` | `Expression` | ψ, the derivative of ln Γ |
+| `trigamma` | `(const Expression&: x)` | `Expression` | ψ′, the derivative of digamma |
+| `riemann_zeta` | `(const Expression&: x)` | `Expression` | The Riemann zeta function ζ |
+| `dilogarithm` | `(const Expression&: x)` | `Expression` | Li₂ |
+| `trilogarithm` | `(const Expression&: x)` | `Expression` | Li₃ |
+| `exp_integral` | `(const Expression&: x)` | `Expression` | The exponential integral Ei |
+| `log_integral` | `(const Expression&: x)` | `Expression` | The logarithmic integral li |
+| `sin_integral` | `(const Expression&: x)` | `Expression` | The sine integral Si |
+| `cos_integral` | `(const Expression&: x)` | `Expression` | The cosine integral Ci |
+| `sinh_integral` | `(const Expression&: x)` | `Expression` | The hyperbolic sine integral Shi |
+| `cosh_integral` | `(const Expression&: x)` | `Expression` | The hyperbolic cosine integral Chi |
+| `fresnel_s` | `(const Expression&: x)` | `Expression` | The Fresnel integral S |
+| `fresnel_c` | `(const Expression&: x)` | `Expression` | The Fresnel integral C |
+| `gudermannian` | `(const Expression&: x)` | `Expression` | The Gudermannian function |
+| `inv_gudermannian` | `(const Expression&: x)` | `Expression` | The inverse Gudermannian function |
+
+### `std::symbolic::Values<T>` (class)
+
+A value for each symbol, for `evaluate`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Values(...)` | `()` | — | No values |
+| `set` | `(const string&: name, const T&: value)` | `void` | Gives the symbol `name` a value |
+| `has` | `(const string&: name)` | `bool` | Whether `name` has a value |
+| `clear` | `()` | `void` | Forgets every value |
+| `size` | `()` | `unsigned long int` | How many symbols have values |
+
+### `std::symbolic::Expression` (class)
+
+A symbolic math expression that can be simplified, differentiated, substituted into and evaluated.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Expression(...)` | `()`<br>`(const detail::Node&: n)` | — | An empty, invalid expression |
+| `node` | `()` | `const detail::Node&` | The expression's internal tree, for the library's own use |
+| `is_valid` | `()` | `bool` | False only for an empty `Expression()` |
+| `is_number` | `()` | `bool` | Whether it's an exact number |
+| `is_integer` | `()` | `bool` | Whether it's an exact whole number |
+| `is_variable` | `()` | `bool` | Whether it's a single symbol |
+| `is_constant` | `()` | `bool` | Whether it has no symbols, such as `pi() / 2` |
+| `is_zero` | `()` | `bool` | Whether it simplifies to 0 |
+| `identical` | `(const Expression&: other)` | `bool` | Whether two expressions are written the same way (`==` checks whether they're equal after simplifying) |
+| `depends_on` | `(const string&: name)` | `bool` | Whether the symbol `name` appears in it |
+| `variable_count` | `()` | `unsigned long int` | How many different symbols it uses |
+| `variable_name` | `(unsigned long int: index)` | `string` | The name of symbol `index` |
+| `numerator` | `()` | `string` | An exact number's numerator, as digits |
+| `denominator` | `()` | `string` | An exact number's denominator, as digits |
+| `to_string` | `()` | `string` | A readable form such as `x^2 * sin(x) + 3 * x - 5/2` |
+| `to_text` | `()` | `text` | The same as `to_string()`, as a `text` |
+| `to_mathtext` | `()` | `string` | The expression in MathText's brace form, for typesetting |
+| `to_mathtext_infix` | `()` | `string` | The expression in MathText's infix form |
+| `simplify` | `()` | `Expression` | Numbers folded and like terms combined |
+| `full_simplify` | `()` | `Expression` | A stronger, slower simplification that also uses identities |
+| `derivative` | `(const string&: name)`<br>`(const string&: name, unsigned long int: order)` | `Expression` | The derivative with respect to `name`, or the `order`th one |
+| `substitute` | `(const string&: name, const Expression&: replacement)`<br>`(const string&: name, const T&: value)` | `Expression` | The symbol `name` replaced by another expression or a number |
+| `evaluate<T>` | `(const Values<T>&: values)`<br>`()`<br>`(const string&: name, const T&: value)` | `T` | The value in `T`: of an expression with no symbols, with one symbol set, or with symbols from a `Values<T>` |
+| `operator-` | `()`<br>`(const Expression&: o)` | `Expression` | The negation, or the difference |
+| `operator+` | `(const Expression&: o)` | `Expression` | The sum |
+| `operator*` | `(const Expression&: o)` | `Expression` | The product |
+| `operator/` | `(const Expression&: o)` | `Expression` | The quotient |
+| `operator**` | `(const Expression&: o)` | `Expression` | This to the power `o` |
+| `operator%` | `(const Expression&: o)` | `Expression` | The remainder after dividing by `o` |
+| `operator+=` | `(const Expression&: o)` | `Expression&` | `a += b` is `a = a + b` |
+| `operator-=` | `(const Expression&: o)` | `Expression&` | `a -= b` is `a = a - b` |
+| `operator*=` | `(const Expression&: o)` | `Expression&` | `a *= b` is `a = a * b` |
+| `operator/=` | `(const Expression&: o)` | `Expression&` | `a /= b` is `a = a / b` |
+| `operator==` | `(const Expression&: o)` | `bool` | True when the difference simplifies to 0 |
+| `operator!=` | `(const Expression&: o)` | `bool` | True when the difference doesn't simplify to 0 |

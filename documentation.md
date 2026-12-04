@@ -200,7 +200,7 @@ function main() -> int {
     short float: exact = area;
     std::hardware_float: back = static_cast<std::hardware_float>(exact);
     std::hardware_int: total = 0;
-    for (std::hardware_int: i = 0; i < 10; i++) {
+    for (std::hardware_int: i = 0; i < 10; ++i) {
         total += i * 2;
     }
     std::hardware_uint8: level = 250;
@@ -553,6 +553,7 @@ Modifiers go before the type.
 | Modifier | Meaning |
 |---|---|
 | `const` | Can't be assigned after initialization |
+| `final` | The name can't be assigned again, but the value can still change through its methods and fields; see [Final variables](#final-variables) |
 | `constexpr` | A compile-time constant; the initializer must be constant |
 | `constinit` | Initialized at compile time; needs `static` or `thread_local` |
 | `static` | One copy that lives for the whole program (a local keeps its value between calls) |
@@ -578,7 +579,7 @@ Walnut rejects combinations that contradict each other:
 ```walnut
 function next_id() -> int {
     static int: counter = 0;
-    counter++;
+    ++counter;
     return counter;
 } end function next_id
 
@@ -592,6 +593,30 @@ function main() -> int {
 ```
 
 Here `first` is `1` and `second` is `2`: the `static` counter keeps its value between calls.
+
+### Final variables
+
+`final` stops a name from being assigned again while leaving the value free to change, like `const` in JavaScript or `final` in Java. `const` makes the whole value read-only, so only `const` methods can be called on it; `final` only rules out the assignment operators on the name itself: `=`, every compound assignment (`+=`, `-=`, `*=`, `<<=` and the rest), `++` and `--`.
+
+```walnut
+function main() -> int {
+    final std::collections::Vector<int>: scores;
+    scores.push_back(90);
+    scores[0] = 95;
+    scores = std::collections::Vector<int>();
+    return 0;
+} end function main
+```
+
+`push_back` and `scores[0] = 95` change the vector and are fine; the last line assigns `scores` itself and is an error. On a number, `char`, `bool` or pointer, `final` works like `const`, since assigning is the only way to change one.
+
+- **Parameters** can be `final` too, by value or by reference. `final int: n` means the function can't reassign its own copy; `final Vector<int>&: items` means it can add to and change `items` but can't replace it with `items = other`.
+- **The receiver** can be `final self&`: the method can change fields (`self.value += 1`) and call any method, but not `self = Counter()`. `final self` does the same for the method's own copy.
+- **The type doesn't change.** A `final Vector<int>` is still a `Vector<int>`: `typeof`, templates, traits and overloads all see the plain type, so `push_back` picks the same overload it always does, and a copy of a `final` variable isn't `final`.
+- **Moving out is allowed.** `std::move(scores)` leaves the name in place and only empties it, so it isn't an assignment.
+- **It applies to the name.** A reference or pointer to the same object can still assign it, and so can a method like `swap`. `final` promises that this name is never assigned, not that the object can never be replaced.
+- **Lambdas** that capture a `final` variable by reference can't assign it either.
+- `final` with `const`, `constexpr` or `constinit` (or `final const self&`) is a warning, because the value is already constant. A `final` counter in a `for` loop is a warning, because the loop can't step it. `final` on a class field, a function, a class or an enum is an error; use `const` for a field that never changes.
 
 ### Visibility
 
@@ -698,7 +723,7 @@ import module.io
 int: runs = 0;
 
 function load_table() -> int {
-    runs++;
+    ++runs;
     return 42;
 } end function load_table
 
@@ -1501,22 +1526,22 @@ Here `result` is `11`: `lookup(0)` is 0, which tests as false.
 ```walnut
 function main() -> int {
     int: sum = 0;
-    for (int: i = 0; i < 3; i++) {
+    for (int: i = 0; i < 3; ++i) {
         sum += i;
     }
     for (int: j = 0, j < 2, j++) sum += 10;
 
     int: k = 0;
     while (k < 3) {
-        k++;
+        ++k;
     }
     do {
-        k--;
+        --k;
     } while (k > 0);
 
     int: count = 0;
     for (char: c in "ab") {
-        count++;
+        ++count;
     }
     return 0;
 } end function main
@@ -1531,8 +1556,8 @@ Here `sum` is `23`, `k` ends at `0`, and `count` is `2`.
 - `for (T: x in {1, 2, 3})` loops over a brace list. With `auto`, the elements must share a common type.
 - `for (auto: [a, b] in pairs)` unpacks each element as it goes.
 - When the loop variable is a copy or a `const` reference (`for (T: x in items)`, `for (const T&: x in items)`, `for (auto: [a, b] in pairs)`), the loop reads the container through `const`, so it uses `const` versions of `begin()` and `end()` when the class has them. That keeps the container's [known order](Documentation/Library/collections.md#known-order). A loop whose variable is a non-`const` reference uses the non-`const` versions.
-- A counting loop such as `for (unsigned long int: i = 0; i < n; i++)` whose body never changes `i` (no assignment, `++`, `&i`, non-`const` reference to it, or lambda capturing everything by reference) steps `i` without the overflow and special-value checks a general `++` makes, since `i < n` already proves the next value fits. Nothing changes in what the loop does.
-- When that loop is `for (unsigned long int: i = 0; i < c.size(); i++)` over a `Vector`, `DynamicArray` or `SmallVector` of numbers, characters, `bool`, enums, pointers or `string`, and the body makes no calls and only uses `c` as `c[...]`, then `c[i]` skips its bounds check (the condition just made it) and the size is read straight from the container. With any call in the body, `c[i]` stays checked, because the call could shrink `c`.
+- A counting loop such as `for (unsigned long int: i = 0; i < n; ++i)` whose body never changes `i` (no assignment, `++`, `&i`, non-`const` reference to it, or lambda capturing everything by reference) steps `i` without the overflow and special-value checks a general `++` makes, since `i < n` already proves the next value fits. Nothing changes in what the loop does.
+- When that loop is `for (unsigned long int: i = 0; i < c.size(); ++i)` over a `Vector`, `DynamicArray` or `SmallVector` of numbers, characters, `bool`, enums, pointers or `string`, and the body makes no calls and only uses `c` as `c[...]`, then `c[i]` skips its bounds check (the condition just made it) and the size is read straight from the container. With any call in the body, `c[i]` stays checked, because the call could shrink `c`.
 
 **Loop bodies.** `while`, `do ... while` and `for` can take a single statement instead of a block.
 
@@ -1545,8 +1570,8 @@ Here `sum` is `23`, `k` ends at `0`, and `count` is `2`.
 function main() -> int {
     int: tries = 0;
     int: last = 0;
-    for (int: i = 0; i < 2; i++) {
-        tries++;
+    for (int: i = 0; i < 2; ++i) {
+        ++tries;
         last = i;
         if (tries < 3) then {
             repeat;
@@ -1561,8 +1586,8 @@ Here the body runs 4 times (three times with `i` at 0, once with `i` at 1), so `
 ```walnut
 function main() -> int {
     int: found = -1;
-    rows: for (int: r = 0; r < 5; r++) {
-        for (int: c = 0; c < 5; c++) {
+    rows: for (int: r = 0; r < 5; ++r) {
+        for (int: c = 0; c < 5; ++c) {
             if (c > r) then {
                 continue rows;
             }
@@ -1591,7 +1616,7 @@ The compiler looks for loops and recursion that can't stop. When it's certain, t
 | A condition that's always true (`while (true)`, `for (;;)`, an unsigned value `>= 0`) and nothing in the loop that leaves it: no `break`, `return`, `throw` or `goto`, and no calls | Error: the loop never ends |
 | The same, but the loop calls something | Warning: it can only stop if something it calls throws or ends the program |
 | A condition that only reads local variables, none of which the loop changes, and nothing that leaves the loop | Error once the loop starts, or a warning when the loop calls something |
-| A `for` loop whose step moves its variable away from the bound, such as `for (int: i = 0; i < n; i--)` | Error, or a warning when the loop calls something |
+| A `for` loop whose step moves its variable away from the bound, such as `for (int: i = 0; i < n; --i)` | Error, or a warning when the loop calls something |
 | A function whose every call reaches a call to itself before it can return, such as one with no base case | Error |
 
 ```walnut
@@ -1640,8 +1665,8 @@ Here `squares` holds `1, 4, 9, 16, 25, 36`, `even_squares` holds `4, 16, 36`, `p
 ```walnut
 function find(int: target) -> int {
     int: found = -1;
-    for (int: a = 0; a < 10; a++) {
-        for (int: b = 0; b < 10; b++) {
+    for (int: a = 0; a < 10; ++a) {
+        for (int: b = 0; b < 10; ++b) {
             if (a * b == target) then {
                 found = a * 10 + b;
                 goto done;
@@ -1693,7 +1718,7 @@ public:
             return n != other.n;
         }
         operator(++) function() -> Step& {
-            n -= 1;
+            --n;
             return *this;
         }
         operator(*) function() const -> int {
@@ -1952,7 +1977,7 @@ function add(string: a, string: b) -> string {
 } end function add
 
 function increment(int&: value) -> void {
-    value++;
+    ++value;
 } end function increment
 
 function twice(int: x) -> {
@@ -2259,7 +2284,7 @@ import module.io
 unsigned long int: runs = 0;
 
 function fib(unsigned long int: n) memo -> unsigned long int {
-    runs++;
+    ++runs;
     if (n < 2) then { return n; }
     return fib(n - 1) + fib(n - 2);
 } end function fib
@@ -2300,7 +2325,7 @@ public:
     constructor(float: a, float: b) : w = a, h = b { }
 
     function area() const memo -> float {
-        runs++;
+        ++runs;
         return w * h;
     } end function area
 } end class Rect
@@ -2352,7 +2377,7 @@ function risky(int: kind) -> int {
 
 function main() -> int {
     int: total = 0;
-    for (int: k = 1; k <= 3; k++) {
+    for (int: k = 1; k <= 3; ++k) {
         try {
             risky(k);
         } catch (int: e) {
@@ -2405,7 +2430,7 @@ function load(int: id) -> int {
 function main() -> int {
     int: total = load(5) + load(-1);
     try {
-        total += 1;
+        ++total;
     } finally {
         std::io::println("done");
     }
@@ -2770,6 +2795,18 @@ Here `a` is `42`, `b` is `"abab"` and `c` is `4`.
 - Template parameters can have defaults: `template <typename A, typename B = A> concept AddableTo = requires (A: a, B: b) { a + b; }` makes `AddableTo<int>` mean `AddableTo<int, int>`.
 - A concept definition has no `;` after it.
 - Calling a constrained template with a type that doesn't qualify names what failed, such as `Addable<P> is not satisfied` or `std::traits::is_integer<float> is not satisfied`.
+- **The more constrained template wins.** When two templates fit a call equally well, the one whose constraints include all of the other's, and more, is picked, as in C++20:
+
+  ```walnut
+  template <typename T>
+  function describe(T: v) -> string { return "anything"; } end function describe
+
+  template <typename T>
+  requires std::traits::is_integer<T>
+  function describe(T: v) -> string { return "integer"; } end function describe
+  ```
+
+  `describe(3)` is `"integer"` and `describe(2.5)` is `"anything"`. A constraint counts as included when it's the same expression with the template parameters in the same positions (so `requires std::traits::is_integer<T>` in one template and `requires std::traits::is_integer<U>` in another, where `T` and `U` are each the first parameter, are the same), or when it comes from the same concept: `template <Whole U>`, where `concept Whole = Number<T> && std::traits::is_integer<T>`, beats `template <Number T>`. Walnut doesn't work out that one trait implies another, so `requires std::traits::is_integer<T>` and `requires std::traits::is_arithmetic<T>` are still an ambiguous call for an `int`; write the second as `requires std::traits::is_arithmetic<T> && !std::traits::is_integer<T>`, or build one from the other with a concept. A function that isn't a template still beats any template that fits as well. The same rule picks between operators, and between methods with `requires` lines (see [Constrained methods](#constrained-methods)).
 - Ready-made concepts are in `std::concepts`, which every program has: `integer_type`, `floating_point`, `same_as`, `totally_ordered` and [others](Documentation/Library/core.md#stdconcepts). `template <std::concepts::integer_type T>` and `requires std::concepts::integer_type<T>` both work.
 
 #### Constrained methods
@@ -2795,6 +2832,27 @@ public:
 `Bag<Point>` works even when `Point` has no `<`, as long as `smallest` is never called. Calling it gives an error at your call, such as `constraints not satisfied for 'smallest': std::traits::has_operator<less, Point> is not satisfied`, instead of an error inside the class.
 
 The `requires` line goes right before the method or operator it constrains, and can use the class's template parameters and anything a `requires` clause can. The standard library uses this throughout, so a missing operator or a wrong type is reported where you used it.
+
+Two methods or operators can have the same parameters if their `requires` lines differ. Each type gets the ones whose conditions hold, and when several fit, the [more constrained](#concepts) one is called:
+
+```walnut
+template <typename T>
+class Box {
+public:
+    T: item;
+
+    function describe(const self&) -> string {
+        return "a box";
+    } end function describe
+
+    requires std::traits::is_integer<T>
+    function describe(const self&) -> string {
+        return "a box of whole numbers";
+    } end function describe
+} end class Box
+```
+
+`Box<int>().describe()` is `"a box of whole numbers"`; for any other type it's `"a box"`.
 
 ## Lambdas
 
@@ -2846,7 +2904,7 @@ A function that returns `generator<T>` produces values one at a time with `co_yi
 
 ```walnut
 function count_to(int: n) -> generator<int> {
-    for (int: i = 1; i <= n; i++) {
+    for (int: i = 1; i <= n; ++i) {
         co_yield i;
     }
 } end function count_to
@@ -2892,11 +2950,11 @@ public:
         instances = instances + 1;
     }
     function get() const -> int {
-        reads++;
+        ++reads;
         return this->value + secret;
     } end function get
     function bump() -> Counter& {
-        value += 1;
+        ++value;
         return *this;
     } end function bump
     static function count() -> int {
@@ -2964,7 +3022,7 @@ public:
     } end function bump
 
     function plus_one(self) -> Counter {
-        self.value += 1;
+        ++self.value;
         return self;
     } end function plus_one
 
@@ -2992,6 +3050,7 @@ Here `c.get()` is `16`, `d.get()` is `17` while `k` stays `16`, and `taken` is `
 | `self` | Its own copy of the object, which it can change freely; the caller's object is left as it was | `self` (but copied, not moved) | Any object |
 | `const self` | Its own read-only copy | | Any object |
 | `self&&` | The object, only when it's about to go away: a temporary such as `Counter()`, or `std::move(c)`. It can take the object's parts | `self` | Temporaries and moved objects |
+| `final self&` | The object, and it can change its fields and call any method, but can't assign `self` as a whole; see [Final variables](#final-variables) | | Objects that aren't `const` |
 
 - Inside a method with a receiver, the object's fields and methods are always reached through `self` (or `this->`): `self.value`, `self.helper()`. A bare `value` or `helper()` is an error that says what to write instead. `static` members are still written on their own or as `Counter::name`.
 - A receiver says everything `const`, `&` and `&&` after the parameters would, so a method can't have both.
@@ -3013,7 +3072,7 @@ class Mesh {
     int: computed = 0;
 
     function compute_area() -> float {
-        computed++;
+        ++computed;
         return width * height;
     } end function compute_area
 
@@ -3500,7 +3559,7 @@ function main() -> int {
     struct Counter {
         int: n = 0;
         friend function bump(Counter&: c) -> int {
-            c.n += 1;
+            ++c.n;
             return c.n;
         } end function bump
     } end struct Counter
@@ -3673,11 +3732,11 @@ public:
     static int: live = 0;
     constructor(int: v) : value = v { }
     static operator(new) function(long int: bytes) -> void* {
-        live++;
+        ++live;
         return reinterpret_cast<void*>(&storage[0]);
     }
     static operator(delete) function(void*: memory) -> void {
-        live--;
+        --live;
     }
 } end class Pooled
 
@@ -3800,11 +3859,11 @@ Here `i`, `d` and `s` are all `42`.
 ### Generated comparisons
 
 You rarely need to write every comparison operator:
-- `!=` comes from `==`.
+- `==` and `!=` come from each other, so writing either one gives both.
 - `<`, `>`, `<=` and `>=` come from each other, so writing only `<` gives all four.
 - `==` is tried in both operand orders.
 
-If a class has no `==`, Walnut generates one that compares the base classes and every non-static field in order. That needs every field to be comparable itself. If one isn't, the error says which field and why:
+If a class has neither `==` nor `!=`, Walnut generates an `==` that compares the base classes and every non-static field in order. That needs every field to be comparable itself. If one isn't, the error says which field and why:
 
 ```
 'Outer' has no '==' operator, and one cannot be generated: member 'h' of type 'HasU' cannot be compared with '==', because member 'u' of type 'U' cannot be compared with '==', because unions cannot be compared member by member
@@ -4834,7 +4893,7 @@ The files can be `.wal` files, C and C++ source files (`.c`, `.cpp`, `.cc`, `.cx
 | `--asm-function <name>` | Only the assembly or IR of the functions with this name (repeatable) |
 | `-u`, `--unbuffered` | Makes the program flush `cout` and `clog` after every write, like `python -u` (setting `WALNUT_UNBUFFERED=1` when it runs does the same) |
 | `--no-cache` | Builds from scratch in a temporary folder, without the build cache |
-| `--bake-constants <bits>` | Works out the `std::constants` values for `std::math::BigFloat` (pi, e, ln2, catalan and the rest) while compiling, to `<bits>` bits, and puts them in the program, so it doesn't compute them while running. A value asked for at more precision than was baked is still computed. Off unless asked, since it makes the program bigger; the digits are kept in the build cache, so only the first build at a precision pays for them. See [constants](Documentation/Library/constants.md#baking-bigfloat-constants) |
+| `--bake-constants <bits>` | Works out the `std::constants` values for `std::math::BigFloat` (pi, e, ln2, catalan and the rest) while compiling, to `<bits>` bits, and puts them in the program, so neither they nor the math functions that use them inside (`sin`, `exp`, `log` and the rest) compute them while running. A value asked for at more precision than was baked is still computed. Off unless asked, since it makes the program bigger; the digits are kept in the build cache, so only the first build at a precision pays for them. See [constants](Documentation/Library/constants.md#baking-bigfloat-constants) |
 | `--bake-constants-digits <n>` | The same, with the precision given in decimal digits |
 | `--random-seed <text>` | Makes `std::random` calls in `constexpr` code give the same values every build (also `WALNUT_RANDOM_SEED`); without it they're new each build, from the operating system's secure random source. See [random](Documentation/Library/random.md#while-compiling) |
 | `-g` | Builds for a debugger, which then shows `.wal` lines (defaults to `-O0`) |
@@ -4846,7 +4905,7 @@ The files can be `.wal` files, C and C++ source files (`.c`, `.cpp`, `.cc`, `.cx
 | `--tokens <file.txt>`, `--ast <file.txt>` | Writes the token list or syntax tree |
 | `--time` | Shows how long each stage takes |
 | `-v`, `--verbose` | Prints the C++ compiler command |
-| `--check-bounds`, `--check-null`, `--check-overflow`, `--check-dangling`, `--checks` | Runtime safety checks; see [Safety checks](#safety-checks) |
+| `--check-bounds`, `--check-null`, `--check-overflow`, `--check-dangling`, `--check-parallel`, `--checks` | Runtime safety checks; see [Safety checks](#safety-checks) |
 | `--check-loops[=n]`, `--check-recursion[=n]` | Stop a loop that goes round more than `n` times, or calls nested more than `n` deep; see [Safety checks](#safety-checks) |
 | `--leak-check[=warn\|error]` | Lists memory from `new` that was never deleted when the program ends |
 | `--gc` | Turns on the garbage collector |
@@ -4878,11 +4937,12 @@ Walnut programs are as fast as C++ by default, which also means a wrong index, a
 
 | Flag | What it does | Cost |
 |---|---|---|
-| `--check-bounds` | Stops the program when an index reaches outside memory made with `new T[n]`, or into memory that was already deleted | Every `new` is recorded, and pointer indexing looks it up |
+| `--check-bounds` | Stops the program when an index reaches outside memory made with `new T[n]`, or into memory that was already deleted, or when `v[i]` on a `Vector`, `DynamicArray` or `SmallVector` is past the end. `[]` on those is the fast, unchecked, `noexcept` accessor, so this can't be caught; `at(i)` always checks and throws | Every `new` is recorded, and pointer indexing looks it up; a container `v[i]` compares the index with the size, once before a simple `for` loop instead of on every access |
 | `--check-null` | Stops the program when `*p`, `p->` or `p[i]` uses a null or deleted pointer, and when something is deleted twice or wasn't made with `new` | Every `new` is recorded, and each dereference checks the pointer |
 | `--check-overflow` | Stops the program when `+`, `-`, `*` or negation of fixed-width integers doesn't fit, or a cast clamps; constants that overflow or clamp become compile errors instead of warnings | A check after each of those operations and casts |
 | `--check-dangling` | Stops the program when `*p`, `p->` or `p[i]` uses a pointer to a local variable of a function that has already returned | Each dereference compares the pointer with the stack |
-| `--checks` | All four above | |
+| `--check-parallel` | Stops the program when `v[i]`, `v.data()` or a `for` loop reaches a collection's elements while a [parallel method](Documentation/Library/collections.md#parallel-methods) is changing them | Each `v[i]` reads the collection's busy flag |
+| `--checks` | All five above | |
 | `--check-loops[=n]` | Stops the program when one run of a loop goes round more than `n` times (100000000 if `n` is left out), since that usually means it's stuck. Each time the loop starts again the count starts again, so nested loops are fine. Setting `WALNUT_LOOP_LIMIT` when the program runs overrides `n` | A counter in each loop |
 | `--check-recursion[=n]` | Stops the program when calls are nested more than `n` deep (10000 if `n` is left out), before the stack runs out; that's usually recursion that never reaches its base case. Setting `WALNUT_DEPTH_LIMIT` when the program runs overrides `n` | A counter in each function call |
 | `--leak-check` | When the program ends, lists the memory from `new` that was never deleted, grouped by the line that made it. `--leak-check=error` also makes the program exit with code 3. Setting `WALNUT_LEAKS` to `off`, `warn` or `error` when the program runs overrides it | Every `new` is recorded |
@@ -4892,7 +4952,7 @@ Walnut programs are as fast as C++ by default, which also means a wrong index, a
 
 `--check-loops` and `--check-recursion` aren't part of `--checks` or `--safe`, because a program that really does loop for a long time or recurse deeply would be stopped. Turn them on when something seems to hang.
 
-A runtime check stops the program with the `.wal` file and line, the way an uncaught exception does, and exit code 70. A crash such as a segmentation fault also prints the last `.wal` line that ran when any check is on:
+A runtime check stops the program with the `.wal` file and line, the way an uncaught exception does, and exit code 70. Every check except `--check-bounds` also records each line as it runs, which is what lets a crash such as a segmentation fault print the last `.wal` line that ran; `--check-bounds` on its own skips that, so it stays fast, and its errors still name their line:
 
 ```
 walnut runtime error: shop.wal:7: index 5 is outside the 3 ints made with new (made at shop.wal:4)
@@ -5132,7 +5192,7 @@ When the two disagree, a line says which one grows faster; the measurement is th
 function main() -> int {
     long int: total = 0;
     std::benchmark("sum to 1000", [&]() -> void {
-        for (long int: i = 0; i < 1000; i += 1) { total += i; }
+        for (long int: i = 0; i < 1000; ++i) { total += i; }
     });
     return 0;
 } end function main

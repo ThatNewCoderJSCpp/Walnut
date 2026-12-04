@@ -1,0 +1,332 @@
+## std::errors
+video_error	Thrown when a file can't be read, a codec isn't supported, or a decoder gets bad data
+## std::video
+probe	Reads a file's headers, without decoding, and gives a `MediaInfo`. Throws a `video_error` when it can't be read
+extract_frame	The frame showing at `seconds` in a file
+read_file	A whole file's bytes
+codec_supported	Whether a video or audio codec decodes
+video_codec_supported	Whether a video codec decodes
+audio_codec_supported	Whether an audio codec decodes
+codec_name	A name to show people, such as `"H.264 (AVC)"`
+supported_video_codecs	Every video codec that decodes
+container_of	The container format the bytes look like, such as `"mp4"`
+is_annexb	Whether the data starts with an H.264 start code
+MediaType	`video`, `audio`, `subtitle` or `other`
+PixelFormat	How a decoded frame's samples are laid out, such as `yuv420p` or `yuv420p10`
+Deinterlace	When to deinterlace: `when_interlaced` (the default), `on` or `off`
+DeinterlaceMode	How to deinterlace: `weave`, `bob`, `linear`, `yadif` or `yadif_spatial`
+PlayerState	`closed`, `paused`, `playing`, `ended` or `error`
+EventType	What a `PlayerEvent` reports, such as `seeked`, `ended` or `error`
+PlayerOptions	Settings for opening a `Player`
+Track	One track of a media file: video, audio or subtitles
+VideoFrame	A decoded video frame in its own pixel format
+Picture	A video frame converted to RGBA
+Packet	One compressed piece of a track, as a `Demuxer` reads it
+MediaInfo	What `probe` finds in a file: its container, tracks and tags
+Demuxer	Reads the packets of a media file's tracks. It can be moved, not copied
+VideoDecoder	Decodes a track's packets into frames. It can be moved, not copied
+H264Decoder	Decodes H.264 video
+H264Reader	Splits an H.264 Annex B file into access units, one picture each
+PlayerEvent	Something a `Player` reports, such as reaching the end
+PlayerStats	Counts and timings from a `Player`
+Player	Plays a video file: decodes on its own threads, keeps time with the sound, and hands out the frame to show
+## std::video::PlayerOptions
+video	Whether to decode video
+audio	Whether to play sound
+rgba	Converts each frame to RGBA ahead of time, so `frame_rgba()` is only a copy
+autoplay	Starts playing as soon as it opens
+loop	Starts over at the end
+preserve_pitch	Keeps the pitch when the rate changes
+volume	The volume, 1 being normal
+muted	Starts muted
+rate	The playback speed, 1 being normal
+max_queued_frames	How many decoded frames to keep ready (0 picks)
+presentation_offset	Seconds to show frames earlier (positive) or later
+audio_buffer_seconds	How much sound to buffer
+sample_rate	The sound output's sample rate
+channels	The sound output's channels
+device	The sound device, empty for the default
+latency_ms	The sound output's latency
+deinterlace	When to deinterlace
+deinterlace_mode	How to deinterlace
+deinterlace_field_rate	Makes each field its own frame, doubling the frame rate
+constructor	The default options
+## std::video::Track
+constructor	No track
+valid	Whether it's a real track
+index	Its position among the file's tracks
+id	The container's id for it
+kind	Video, audio, subtitle or other
+kind_name	The kind's name
+codec	The codec's short name
+codec_name	The codec's longer name
+supported	Whether it decodes
+language	The language tag
+name	The track's title
+is_default	Whether it's marked as the default
+width	The coded width
+height	The coded height
+display_width	The width to show it at
+display_height	The height to show it at
+rotation	How many degrees to turn it when showing it
+frame_rate	Frames per second
+sample_rate	For audio, samples per second
+channels	For audio, how many channels
+bits_per_sample	For audio, bits per sample
+bitrate	Bits per second
+duration	The length in seconds
+frame_count	How many frames, when known
+codec_config	The codec's setup bytes, such as H.264's avcC
+to_string	The track as text
+## std::video::VideoFrame
+constructor	An empty frame
+empty	Whether it has no picture
+width	The width
+height	The height
+pts	When it's shown, in seconds
+keyframe	Whether it can be decoded on its own
+serial	Its number, for frames from a `Player`
+format	The pixel format
+format_name	The pixel format's name
+bit_depth	Bits per sample
+plane_count	How many planes
+bytes_per_sample	Bytes per sample (2 for more than 8 bits, low byte first)
+plane_width	Plane `index`'s width
+plane_height	Plane `index`'s height
+sar_num	The sample aspect ratio's numerator
+sar_den	The sample aspect ratio's denominator
+display_aspect	The shape to show it at, width over height
+full_range	Whether samples use the full range rather than TV range
+color_matrix	The color matrix, such as `"bt709"`
+chroma_shift_x	How many times the color planes are halved across
+chroma_shift_y	How many times the color planes are halved down
+max_sample_value	The largest sample value
+interlaced	Whether the frame holds two fields
+top_field_first	Which field comes first
+structure_name	How it was coded: `"frame"`, `"mbaff_frame"`, `"field_pair"`, `"top_field"` or `"bottom_field"`
+repeat_fields	How many extra fields it's shown for
+plane	Plane `index`'s bytes
+sample	One sample of a plane, as a number
+pixel	The color at (x, y)
+rgba	The frame as RGBA bytes
+to_picture	The frame converted to a `Picture`
+save	Saves the frame as an image file
+to_string	The frame as text
+## std::video::Picture
+constructor	An empty picture
+empty	Whether it has no pixels
+width	The width
+height	The height
+serial	Its frame number
+time	Its time in seconds
+pixels	The RGBA bytes
+pixel	The color at (x, y)
+save	Saves it as an image file
+to_string	The picture as text
+## std::video::Packet
+constructor	An empty packet
+valid	Whether it holds data
+track	The track's index
+pts	When it's shown, in seconds
+dts	When it's decoded, in seconds
+duration	How long it lasts
+keyframe	Whether it can be decoded on its own
+position	Where it is in the file
+size	How many bytes
+data	Its bytes
+discard_padding	How much decoded sound at the end to throw away
+to_string	The packet as text
+## std::video::MediaInfo
+constructor	An empty result
+probe	The same as `std::video::probe`
+valid	Whether the file could be read
+error	Why it couldn't
+container	The container format
+duration	The length in seconds
+tracks	Every track
+track_count	How many tracks
+track	Track `index`
+tag	A metadata tag, such as `"title"`
+tag_keys	Every tag name
+video_track	The main video track's index, or `std::npos`
+audio_track	The main audio track's index, or `std::npos`
+has_video	Whether there's video
+has_audio	Whether there's sound
+video_supported	Whether the video decodes
+audio_supported	Whether the sound decodes
+video_codec	The video codec
+audio_codec	The audio codec
+video_error	Why the video won't decode
+audio_error	Why the sound won't decode
+width	The video's width
+height	The video's height
+display_width	The width to show it at
+display_height	The height to show it at
+display_aspect	The shape to show it at
+rotation	How many degrees to turn it
+frame_rate	Frames per second
+sample_rate	The sound's sample rate
+channels	The sound's channels
+to_string	A summary
+## std::video::Demuxer
+constructor	A closed demuxer. It can be moved, not copied
+operator=	Takes over another demuxer
+open	Opens a file or bytes in memory
+close	Closes it
+is_open	Whether it's open
+tracks	Every track
+track_count	How many tracks
+track	Track `index`
+duration	The length in seconds
+format_name	The container format
+tag	A metadata tag
+tag_keys	Every tag name
+best_track	The main track of a kind, or `std::npos`
+select	Sets whether `read` gives a track's packets (all at first)
+select_only	Makes `read` give only one track's packets
+selected	Whether a track is selected
+read	The next packet, or an empty `Optional` at the end
+seek	Jumps to `seconds`, to the keyframe before by default
+rewind	Goes back to the start
+## std::video::VideoDecoder
+constructor	No decoder. It can be moved, not copied
+operator=	Takes over another decoder
+for_track	A decoder for a track's codec
+valid	Whether it can decode
+decode	Feeds it a packet, or raw bytes with a time
+receive	The next decoded frame, or an empty `Optional`
+flush	Decodes whatever is still held, at the end
+reset	Forgets held data, after a seek
+codec	The codec
+width	The frames' width
+height	The frames' height
+frames_decoded	How many frames it has given
+error_count	How many bad packets it skipped
+## std::video::H264Decoder
+constructor	A closed decoder. It can be moved, not copied
+operator=	Takes over another decoder
+open	Opens it with avcC setup bytes, as in MP4 files
+open_annexb	Opens it for Annex B data, with start codes
+decode	Feeds it an access unit
+receive	The next decoded frame, or an empty `Optional`
+flush	Decodes whatever is still held
+reset	Forgets held data
+close	Closes it
+is_open	Whether it's open
+profile	The H.264 profile number
+level	The H.264 level number
+chroma_format	The chroma format: 0 gray, 1 4:2:0, 2 4:2:2, 3 4:4:4
+bit_depth	Bits per sample
+width	The picture's width
+height	The picture's height
+coded_width	The width before cropping
+coded_height	The height before cropping
+progressive	Whether it's not interlaced
+cabac	Whether it uses CABAC entropy coding
+frame_rate	Frames per second, when the stream says
+frames_decoded	How many frames it has given
+error_count	How many bad units it skipped
+## std::video::H264Reader
+constructor	A closed reader. It can be moved, not copied
+operator=	Takes over another reader
+open	Opens an Annex B file or bytes
+read	The next access unit, or an empty `Optional` at the end
+rewind	Starts again
+close	Closes it
+is_open	Whether it's open
+## std::video::PlayerEvent
+constructor	An empty event
+type	What happened
+name	The event's name, such as `"seeked"`
+position	Where the player was
+message	The message, for warnings and errors
+to_string	The event as text
+## std::video::PlayerStats
+constructor	All zero
+frames_decoded	Frames decoded
+frames_presented	Frames shown
+frames_dropped	Late frames dropped
+frames_skipped	Frames skipped while seeking
+packets_skipped	Packets skipped
+decode_errors	Packets that failed to decode
+audio_underruns	Times the sound ran dry
+queued_packets	Packets waiting to decode
+queued_frames	Frames waiting to show
+audio_buffered	Seconds of sound buffered
+average_decode_ms	Average milliseconds to decode a frame
+average_convert_ms	Average milliseconds to convert a frame to RGBA
+audio_clock	Whether the sound is the clock
+frames_deinterlaced	Frames deinterlaced
+deinterlacing	Whether it's deinterlacing now
+## std::video::Player
+constructor	A closed player. It can be moved, not copied
+operator=	Takes over another player
+set_options	Options for the next `open`
+open	Opens a file or bytes in memory, with optional options
+close	Closes it
+is_open	Whether a file is open
+info	What `probe` would find
+tracks	Every track
+duration	The length in seconds
+has_video	Whether there's video
+has_audio	Whether there's sound
+width	The video's width
+height	The video's height
+display_width	The width to show it at
+display_height	The height to show it at
+display_aspect	The shape to show it at
+rotation	How many degrees to turn it
+frame_rate	Frames per second
+video_track	The video track playing
+audio_track	The audio track playing
+select_video_track	Switches video track
+select_audio_track	Switches audio track
+video_error	Why the video won't play
+audio_error	Why the sound won't play
+play	Starts or resumes playing
+pause	Pauses
+stop	Stops and goes back to the start
+seek	Jumps to `seconds`, exactly or to the nearest keyframe
+position	Where it is, in seconds
+state	Closed, paused, playing, ended or error
+state_name	The state's name
+playing	Whether it's playing
+paused	Whether it's paused
+seeking	Whether a seek is still running
+buffering	Whether it's waiting for data
+ended	Whether it reached the end
+error	What went wrong
+set_loop	Starts over at the end, or stops doing so
+loop	Whether it loops
+set_rate	The playback speed
+rate	The playback speed
+set_preserve_pitch	Keeps the pitch when the rate changes
+preserve_pitch	Whether the pitch is kept
+set_volume	The volume
+volume	The volume
+set_muted	Mutes or unmutes
+muted	Whether it's muted
+set_deinterlace	When to deinterlace
+deinterlace	When it deinterlaces
+set_deinterlace_mode	How to deinterlace, and whether each field becomes a frame
+deinterlace_mode	How it deinterlaces
+deinterlace_name	`"off"`, `"auto"` or `"on"`
+deinterlace_mode_name	The mode's name
+deinterlace_field_rate	Whether each field becomes a frame
+deinterlacing	Whether it's deinterlacing now
+events	Takes the events since the last call
+on_event	Calls `callback` for each event instead
+clear_on_event	Stops calling the callback
+callback_error	What the callback threw, if anything
+frame	The frame that should show now, but only when it's new since the last call
+current_frame	The frame showing now, new or not, for redrawing
+frame_rgba	The same as `frame()`, as an RGBA `Picture`
+frame_serial	The number of the frame showing now
+frame_time	The time of the frame showing now
+next_frame_delay	Seconds until the next frame is due, 0 when one is due, −1 when unknown
+next_frame_delay_ms	The same in whole milliseconds, with `fallback_ms` for unknown
+stats	Counts and timings
+attach	Plays the sound through an `audio::Mixer` instead of its own output, keeping time with it
+detach	Goes back to its own sound output
+attached	Whether it plays through a mixer
+wait	Waits until the end, or `timeout_ms`; `false` if it gave up, or at once when paused, closed or failed

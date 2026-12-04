@@ -1,0 +1,330 @@
+## std::errors
+statistics_error	Thrown for data that's too small or empty, mismatched lengths, a probability outside 0 to 1, or parameters that don't make a distribution
+## std::statistics
+Real	True for the built-in float types
+sum	The sum
+mean	The arithmetic mean
+average	The same as `mean`
+median	The middle value, or the mean of the two middle values
+mode	The most common value
+minimum	The smallest value
+maximum	The largest value
+range	The largest minus the smallest
+variance	The sample variance, dividing by n − 1
+sample_variance	The sample variance, dividing by n − 1
+population_variance	The population variance, dividing by n
+standard_deviation	The sample standard deviation
+sample_standard_deviation	The sample standard deviation
+population_standard_deviation	The population standard deviation
+standard_error	The standard error of the mean
+interquartile_range	`q3 - q1`
+geometric_mean	The nth root of the product
+harmonic_mean	n over the sum of the reciprocals
+mean_absolute_deviation	The average distance from the mean
+median_absolute_deviation	The median distance from the median
+coefficient_of_variation	The standard deviation divided by the mean
+sum_of_squares	The sum of the squares of the values
+root_mean_square	The square root of the mean of the squares
+modes	Every most-common value
+quantile	The value below which the fraction `p` (0 to 1) of the data lies
+percentile	The value below which `percent` (0 to 100) of the data lies
+quartiles	The first quartile, median and third quartile
+five_number_summary	The minimum, quartiles, median and maximum
+outliers	The values more than `fence` interquartile ranges outside the quartiles
+skewness	How lopsided the data is; sample-adjusted unless `sample` is false
+kurtosis	The Pearson kurtosis, 3 for a normal distribution
+excess_kurtosis	The kurtosis minus 3, so 0 for a normal distribution
+pearson_kurtosis	The same as `kurtosis`
+covariance	The sample covariance, or the population form with `false`
+correlation	Pearson's correlation coefficient, −1 to 1
+z_score	How many standard deviations `x` is from the mean
+z_scores	Every value standardized
+weighted_mean	The mean with each value counted by its weight
+linear_regression	The least-squares line through the points, with its fit statistics
+sample_of	A `Sample` from a list of values
+sample_summary	A `Sample` known only by its mean, standard deviation and size
+differences_of	The paired differences `after - before`, as a `Sample`
+one_mean_t_test	A one-sample t-test of the mean against `null_mean`
+one_mean_z_test	A one-sample z-test of the mean, with the population's `sigma` known
+two_mean_t_test	A two-sample t-test of the difference in means, Welch's by default
+two_mean_z_test	A two-sample z-test with both `sigma`s known
+paired_t_test	A paired t-test on before and after values, or on their differences
+one_proportion_z_test	A z-test of one proportion against `null_proportion`
+two_proportion_z_test	A z-test of the difference between two proportions
+chi_squared_goodness_of_fit_test	A test of whether observed counts fit expected counts or proportions
+chi_squared_independence_test	A test of whether the rows and columns of a table of counts are independent
+chi_squared_homogeneity_test	A test of whether the rows of a table of counts come from the same distribution
+slope_t_test	A t-test of a regression line's slope against `null_slope`
+one_mean_t_interval	A t confidence interval for a mean
+one_mean_z_interval	A z confidence interval for a mean, with `sigma` known
+two_mean_t_interval	A t confidence interval for the difference of two means
+two_mean_z_interval	A z confidence interval for the difference of two means
+paired_t_interval	A t confidence interval for the mean of paired differences
+variance_interval	A chi-squared confidence interval for the variance
+slope_t_interval	A t confidence interval for a regression line's slope
+one_proportion_z_interval	A z confidence interval for a proportion
+two_proportion_z_interval	A z confidence interval for the difference of two proportions
+critical_z	The z value that cuts off `alpha`
+critical_t	The t value that cuts off `alpha`
+critical_chi_squared	The upper-tail chi-squared critical value
+critical_f	The upper-tail F critical value
+z_star	The z critical value for a confidence level
+t_star	The t critical value for a confidence level
+z_statistic	`(estimate - null_value) / standard_error`
+t_statistic	The one-sample t statistic
+welch_degrees_of_freedom	The Welch–Satterthwaite degrees of freedom
+one_mean_z_test_power	The chance a one-mean z-test rejects when the true mean is `true_mean`
+one_mean_t_test_power	The power of a one-mean t-test
+paired_t_test_power	The power of a paired t-test
+two_mean_z_test_power	The power of a two-mean z-test
+two_mean_t_test_power	The power of a two-mean t-test
+one_proportion_z_test_power	The power of a one-proportion z-test
+two_proportion_z_test_power	The power of a two-proportion z-test
+sample_size_for_mean	The smallest sample that gives that margin of error for a mean
+sample_size_for_proportion	The smallest sample that gives that margin of error for a proportion
+probability_of_all	The chance every one of several independent events happens
+probability_of_any	The chance at least one of them happens
+probability_of_union	P(A or B), from P(A), P(B) and P(A and B)
+conditional_probability	P(A given B), from P(A and B) and P(B)
+bayes	P(A given B) by Bayes' theorem
+complement	1 − `p`
+Tail	Which side a test looks at: `lower`, `upper` or `two` (both)
+Variances	Whether a two-sample test pools the variances (`equal`) or uses Welch's method (`unequal`, the default)
+Expected	How a goodness-of-fit test reads its expected values: `infer`, `counts` or `proportions`
+Sample	Summary numbers of a sample, made from data or from its mean, standard deviation and size
+Normal	The normal distribution, standard by default
+Binomial	The number of successes in `trials` independent tries
+Geometric	The number of failures before the first success
+Poisson	The number of events in an interval at an average `rate`
+Hypergeometric	The number of successes in `draws` draws without replacement
+NegativeBinomial	The number of failures before `successes` successes
+StudentT	Student's t distribution
+ChiSquared	The chi-squared distribution
+FisherF	The F distribution
+Exponential	The time between events at a constant `rate`
+Uniform	Every value from `low` to `high` equally likely, 0 to 1 by default
+Gamma	The gamma distribution with a shape and scale
+Beta	The beta distribution on 0 to 1
+NoncentralT	The noncentral t distribution, for the power of t-tests
+Condition	One condition a test or interval relies on, such as a large enough sample
+Quartiles	The first quartile, median and third quartile
+FiveNumberSummary	The minimum, first quartile, median, third quartile and maximum
+LinearRegression	A least-squares line with its fit statistics
+TestResult	What a hypothesis test gives: the statistic, p-value and the conditions it relies on
+ConfidenceInterval	What a confidence interval gives: the bounds, margin of error and conditions
+Proportion	A count of successes in a sample, optionally from a known population
+*	Continuous distributions, each a template on a float type `T`
+## std::statistics::Sample
+of	A sample from a list of values
+from_summary	A sample from its mean, standard deviation and size
+differences	The paired differences `after - before`
+with_population	The same sample, drawn from a population of that size, so tests check the 10% condition
+size	How many values
+population	The population size, if one was given
+degrees_of_freedom	`size() - 1`
+has_population	Whether a population size was given
+mean	The sample mean
+standard_deviation	The sample standard deviation
+standard_error	The standard error of the mean
+## std::statistics::Normal
+constructor	The standard normal, or one with that mean and standard deviation
+mean	The distribution's mean
+variance	The variance
+standard_deviation	The standard deviation
+median	The median
+quantile	The value with probability `p` below it
+upper_quantile	The value with probability `p` above it
+is_valid	Whether the parameters make a real distribution
+cdf	P(X ≤ x)
+survival	P(X > x)
+between	P(low ≤ X ≤ high)
+outside	P(X < low or X > high)
+inverse_cdf	The same as `quantile`
+pdf	The density at `x`
+log_pdf	The log of the density at `x`
+below	P(X < x)
+above	P(X > x)
+z_score	How many standard deviations `x` is from the mean
+value_at	The value `z` standard deviations from the mean
+## std::statistics::*
+mean	The distribution's mean
+variance	The variance
+standard_deviation	The standard deviation
+median	The median
+quantile	The value with probability `p` below it
+upper_quantile	The value with probability `p` above it
+is_valid	Whether the parameters make a real distribution
+cdf	P(X ≤ x)
+survival	P(X > x)
+between	P(low ≤ X ≤ high)
+outside	P(X < low or X > high)
+inverse_cdf	The same as `quantile`
+pdf	The density at `x`
+log_pdf	The log of the density at `x`
+below	P(X < x)
+above	P(X > x)
+## std::statistics::Binomial
+constructor	`trials` tries each succeeding with `probability`
+mean	The distribution's mean
+variance	The variance
+standard_deviation	The standard deviation
+median	The median
+quantile	The value with probability `p` below it
+upper_quantile	The value with probability `p` above it
+is_valid	Whether the parameters make a real distribution
+cdf	P(X ≤ k)
+survival	P(X > k)
+between	P(low ≤ X ≤ high)
+outside	P(X < low or X > high)
+pmf	P(X = k)
+log_pmf	The log of P(X = k)
+exactly	P(X = k)
+at_most	P(X ≤ k)
+less_than	P(X < k)
+at_least	P(X ≥ k)
+greater_than	P(X > k)
+## std::statistics::Geometric
+constructor	Each try succeeding with `probability`
+mean	The distribution's mean
+variance	The variance
+standard_deviation	The standard deviation
+median	The median
+quantile	The value with probability `p` below it
+upper_quantile	The value with probability `p` above it
+is_valid	Whether the parameters make a real distribution
+cdf	P(X ≤ k)
+survival	P(X > k)
+between	P(low ≤ X ≤ high)
+outside	P(X < low or X > high)
+pmf	P(X = k)
+log_pmf	The log of P(X = k)
+exactly	P(X = k)
+at_most	P(X ≤ k)
+less_than	P(X < k)
+at_least	P(X ≥ k)
+greater_than	P(X > k)
+## std::statistics::Poisson
+constructor	An average of `rate` events
+mean	The distribution's mean
+variance	The variance
+standard_deviation	The standard deviation
+median	The median
+quantile	The value with probability `p` below it
+upper_quantile	The value with probability `p` above it
+is_valid	Whether the parameters make a real distribution
+cdf	P(X ≤ k)
+survival	P(X > k)
+between	P(low ≤ X ≤ high)
+outside	P(X < low or X > high)
+pmf	P(X = k)
+log_pmf	The log of P(X = k)
+exactly	P(X = k)
+at_most	P(X ≤ k)
+less_than	P(X < k)
+at_least	P(X ≥ k)
+greater_than	P(X > k)
+## std::statistics::Hypergeometric
+constructor	`draws` draws from a `population` holding `successes` successes
+mean	The distribution's mean
+variance	The variance
+standard_deviation	The standard deviation
+median	The median
+quantile	The value with probability `p` below it
+upper_quantile	The value with probability `p` above it
+is_valid	Whether the parameters make a real distribution
+cdf	P(X ≤ k)
+survival	P(X > k)
+between	P(low ≤ X ≤ high)
+outside	P(X < low or X > high)
+pmf	P(X = k)
+log_pmf	The log of P(X = k)
+exactly	P(X = k)
+at_most	P(X ≤ k)
+less_than	P(X < k)
+at_least	P(X ≥ k)
+greater_than	P(X > k)
+## std::statistics::NegativeBinomial
+constructor	Stopping after `successes` successes, each try succeeding with `probability`
+mean	The distribution's mean
+variance	The variance
+standard_deviation	The standard deviation
+median	The median
+quantile	The value with probability `p` below it
+upper_quantile	The value with probability `p` above it
+is_valid	Whether the parameters make a real distribution
+cdf	P(X ≤ k)
+survival	P(X > k)
+between	P(low ≤ X ≤ high)
+outside	P(X < low or X > high)
+pmf	P(X = k)
+log_pmf	The log of P(X = k)
+exactly	P(X = k)
+at_most	P(X ≤ k)
+less_than	P(X < k)
+at_least	P(X ≥ k)
+greater_than	P(X > k)
+## std::statistics::Condition
+name	What the condition is
+met	Whether it holds
+detail	The numbers behind it
+## std::statistics::Quartiles
+q1	The first quartile
+median	The median
+q3	The third quartile
+interquartile_range	`q3 - q1`
+## std::statistics::FiveNumberSummary
+minimum	The smallest value
+q1	The first quartile
+median	The median
+q3	The third quartile
+maximum	The largest value
+range	`maximum - minimum`
+interquartile_range	`q3 - q1`
+## std::statistics::LinearRegression
+slope	The slope
+intercept	Where the line crosses x = 0
+r	The correlation coefficient
+r_squared	The share of the variation the line explains
+residual_standard_error	The typical size of a residual
+slope_standard_error	The standard error of the slope
+intercept_standard_error	The standard error of the intercept
+size	How many points
+predict	The line's value at `x`
+residual	`y` minus the line's value at `x`
+## std::statistics::TestResult
+name	The test's name, such as `"Two-sample t-test for means"`
+statistic	The test statistic
+p_value	The p-value
+degrees_of_freedom	The degrees of freedom, NaN for z-tests
+estimate	The observed value
+null_value	The hypothesized value
+standard_error	The standard error
+tail	Which side was tested
+conditions	The conditions the test relies on
+reject	Whether `p_value < alpha`
+fail_to_reject	Whether `p_value >= alpha`
+conditions_met	Whether every condition holds
+to_string	A one-line summary
+## std::statistics::ConfidenceInterval
+name	The interval's name
+estimate	The point estimate in the middle
+critical_value	The z or t value used
+standard_error	The standard error
+margin_of_error	`critical_value * standard_error`
+lower	The lower bound
+upper	The upper bound
+confidence	The confidence level, such as 0.95
+degrees_of_freedom	The degrees of freedom, NaN for z-intervals
+conditions	The conditions the interval relies on
+contains	Whether `value` is between the bounds
+width	`upper - lower`
+conditions_met	Whether every condition holds
+to_string	A one-line summary
+## std::statistics::Proportion
+successes	How many successes
+size	The sample size
+population	The population size, or 0 if not given
+constructor	An empty proportion, or `success_count` successes in `sample_size`
+with_population	The same proportion, drawn from a population of that size
+failures	`size - successes`
+value	`successes / size`

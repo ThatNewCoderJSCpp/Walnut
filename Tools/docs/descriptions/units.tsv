@@ -1,0 +1,216 @@
+std::units::operator*	A number times a unit or quantity, or two units or quantities multiplied, giving a composite of `kind::generic`
+std::units::operator/	A unit or quantity divided by a number, or one divided by another, giving a composite
+std::units::prefixed	A scaled unit, the same as `factor * base`
+std::units::kind_cast	A unit or quantity as another kind with the same dimension
+std::units::Dimensioned	True for units and quantities
+std::units::UnitLike	True for unit types
+std::units::same_dimension	Whether two units have the same dimension
+std::units::same_kind	Whether two units could be converted
+std::units::convert	Converts a value between two units of the same dimension and compatible kinds; anything else doesn't compile
+std::units::to_base	A value in `unit` converted to SI base units
+std::units::from_base	A value in SI base units converted to `unit`
+std::units::scale_ratio	How many `to` make one `from`
+std::units::quantity	A quantity of `value` in `u`, kept in SI base units
+std::units::value_in	A quantity's value in a compatible unit
+std::units::operator+	The sum of two quantities of the same dimension and compatible kinds
+std::units::operator-	The difference of two quantities; two temperature points give an interval
+std::units::reciprocal	A unit or quantity with the opposite powers
+std::units::KindUnit	The unit type for a kind
+std::units::KindReciprocalUnit	The reciprocal unit type for a kind
+std::units::KindQuantity	The quantity type for a kind
+std::units::QuantityOf	The quantity type for a unit type
+std::units::DimensionlessUnit	A unit of no dimension
+std::units::LengthUnit	A unit of length
+std::units::MassUnit	A unit of mass
+std::units::TimeUnit	A unit of time
+std::units::CurrentUnit	A unit of current
+std::units::TemperatureUnit	A unit of temperature
+std::units::TemperatureIntervalUnit	A unit of temperature interval
+std::units::TemperaturePointUnit	A unit of temperature point
+std::units::AmountUnit	A unit of amount
+std::units::LuminousUnit	A unit of luminous
+std::units::AngleUnit	A unit of angle
+std::units::FrequencyUnit	A unit of frequency
+std::units::ActivityUnit	A unit of activity
+std::units::VelocityUnit	A unit of velocity
+std::units::AccelerationUnit	A unit of acceleration
+std::units::AngularVelocityUnit	A unit of angular velocity
+std::units::AreaUnit	A unit of area
+std::units::VolumeUnit	A unit of volume
+std::units::Density2DUnit	A unit of density2D
+std::units::Density3DUnit	A unit of density3D
+std::units::MomentumUnit	A unit of momentum
+std::units::ImpulseUnit	A unit of impulse
+std::units::ForceUnit	A unit of force
+std::units::EnergyUnit	A unit of energy
+std::units::TorqueUnit	A unit of torque
+std::units::PowerUnit	A unit of power
+std::units::PressureUnit	A unit of pressure
+std::units::AbsorbedDoseUnit	A unit of absorbed dose
+std::units::EquivalentDoseUnit	A unit of equivalent dose
+std::units::ChargeUnit	A unit of charge
+std::units::VoltageUnit	A unit of voltage
+std::units::ResistanceUnit	A unit of resistance
+std::units::ConductanceUnit	A unit of conductance
+std::units::CapacitanceUnit	A unit of capacitance
+std::units::InductanceUnit	A unit of inductance
+std::units::MagneticFluxUnit	A unit of magnetic flux
+std::units::MassFlowRateUnit	A unit of mass flow rate
+std::units::VolumeFlowRateUnit	A unit of volume flow rate
+std::units::AreaFlowRateUnit	A unit of area flow rate
+std::units::MolarFlowRateUnit	A unit of molar flow rate
+std::units::MolarityVolumeUnit	A unit of molarity volume
+std::units::MolarityMassUnit	A unit of molarity mass
+std::units::SpecificAreaUnit	A unit of specific area
+std::units::SpecificVolumeUnit	A unit of specific volume
+std::units::DimensionlessQuantity	A quantity of no dimension
+std::units::LengthQuantity	A quantity of length
+std::units::MassQuantity	A quantity of mass
+std::units::TimeQuantity	A quantity of time
+std::units::CurrentQuantity	A quantity of current
+std::units::TemperatureQuantity	A quantity of temperature
+std::units::TemperatureIntervalQuantity	A quantity of temperature interval
+std::units::TemperaturePointQuantity	A quantity of temperature point
+std::units::AmountQuantity	A quantity of amount
+std::units::LuminousQuantity	A quantity of luminous
+std::units::AngleQuantity	A quantity of angle
+std::units::FrequencyQuantity	A quantity of frequency
+std::units::ActivityQuantity	A quantity of activity
+std::units::VelocityQuantity	A quantity of velocity
+std::units::AccelerationQuantity	A quantity of acceleration
+std::units::AngularVelocityQuantity	A quantity of angular velocity
+std::units::AreaQuantity	A quantity of area
+std::units::VolumeQuantity	A quantity of volume
+std::units::Density2DQuantity	A quantity of density2D
+std::units::Density3DQuantity	A quantity of density3D
+std::units::MomentumQuantity	A quantity of momentum
+std::units::ImpulseQuantity	A quantity of impulse
+std::units::ForceQuantity	A quantity of force
+std::units::EnergyQuantity	A quantity of energy
+std::units::TorqueQuantity	A quantity of torque
+std::units::PowerQuantity	A quantity of power
+std::units::PressureQuantity	A quantity of pressure
+std::units::AbsorbedDoseQuantity	A quantity of absorbed dose
+std::units::EquivalentDoseQuantity	A quantity of equivalent dose
+std::units::ChargeQuantity	A quantity of charge
+std::units::VoltageQuantity	A quantity of voltage
+std::units::ResistanceQuantity	A quantity of resistance
+std::units::ConductanceQuantity	A quantity of conductance
+std::units::CapacitanceQuantity	A quantity of capacitance
+std::units::InductanceQuantity	A quantity of inductance
+std::units::MagneticFluxQuantity	A quantity of magnetic flux
+std::units::MassFlowRateQuantity	A quantity of mass flow rate
+std::units::VolumeFlowRateQuantity	A quantity of volume flow rate
+std::units::AreaFlowRateQuantity	A quantity of area flow rate
+std::units::MolarFlowRateQuantity	A quantity of molar flow rate
+std::units::MolarityVolumeQuantity	A quantity of molarity volume
+std::units::MolarityMassQuantity	A quantity of molarity mass
+std::units::SpecificAreaQuantity	A quantity of specific area
+std::units::SpecificVolumeQuantity	A quantity of specific volume
+std::units::Dims	The eight powers of length, mass, time, current, temperature, amount, luminous intensity and angle
+std::units::kind::*	The kinds of quantity. Two different named kinds can't be converted into each other, except through `kind_cast`
+std::units::kind::generic	Quantities of generic
+std::units::kind::none	Quantities of none
+std::units::kind::dimensionless	Quantities of dimensionless
+std::units::kind::length	Quantities of length
+std::units::kind::mass	Quantities of mass
+std::units::kind::time	Quantities of time
+std::units::kind::current	Quantities of current
+std::units::kind::temperature	Quantities of temperature
+std::units::kind::temperature_interval	Quantities of temperature interval
+std::units::kind::temperature_point	Quantities of temperature point
+std::units::kind::amount	Quantities of amount
+std::units::kind::luminous	Quantities of luminous
+std::units::kind::angle	Quantities of angle
+std::units::kind::frequency	Quantities of frequency
+std::units::kind::activity	Quantities of activity
+std::units::kind::velocity	Quantities of velocity
+std::units::kind::acceleration	Quantities of acceleration
+std::units::kind::angular_velocity	Quantities of angular velocity
+std::units::kind::area	Quantities of area
+std::units::kind::volume	Quantities of volume
+std::units::kind::density_2d	Quantities of mass per area
+std::units::kind::density_3d	Quantities of mass per volume
+std::units::kind::momentum	Quantities of momentum
+std::units::kind::impulse	Quantities of impulse
+std::units::kind::force	Quantities of force
+std::units::kind::energy	Quantities of energy
+std::units::kind::torque	Quantities of torque
+std::units::kind::power	Quantities of power
+std::units::kind::pressure	Quantities of pressure
+std::units::kind::absorbed_dose	Quantities of absorbed dose
+std::units::kind::equivalent_dose	Quantities of equivalent dose
+std::units::kind::charge	Quantities of charge
+std::units::kind::voltage	Quantities of voltage
+std::units::kind::resistance	Quantities of resistance
+std::units::kind::conductance	Quantities of conductance
+std::units::kind::capacitance	Quantities of capacitance
+std::units::kind::inductance	Quantities of inductance
+std::units::kind::magnetic_flux	Quantities of magnetic flux
+std::units::kind::mass_flow_rate	Quantities of mass flow rate
+std::units::kind::volume_flow_rate	Quantities of volume flow rate
+std::units::kind::area_flow_rate	Quantities of area flow rate
+std::units::kind::molar_flow_rate	Quantities of molar flow rate
+std::units::kind::molarity_volume	Quantities of molarity volume
+std::units::kind::molarity_mass	Quantities of molarity mass
+std::units::kind::specific_area	Quantities of specific area
+std::units::kind::specific_volume	Quantities of specific volume
+std::units::kind::*::is_generic	Whether it's the generic kind, which mixes with everything
+std::units::kind::*::is_affine	Whether values have their own zero point, as temperature points do
+std::units::kind::*::dims	Its dimension
+std::units::kind::*::parent	The kind it's a sub-kind of, or itself
+std::units::kind::*::interval	The kind of the difference between two of these
+std::units::Unit	A unit: a scale and offset to SI base units, with its dimension and kind checked while compiling
+std::units::Unit::kind_type	The unit's kind
+std::units::Unit::dims	The unit's dimension
+std::units::Unit::scale	How many SI base units one of these is
+std::units::Unit::offset	The zero-point offset, for temperature points
+std::units::Unit::to_base	A value in this unit in SI base units
+std::units::Unit::from_base	A value in SI base units in this unit
+std::units::Unit::has_offset	Whether it has a zero-point offset
+std::units::Unit::as_generic	The unit with its kind dropped
+std::units::Unit::pow	The unit to a power; 2 of a length is an area
+std::units::Unit::dimension_text	The dimension in SI symbols, such as `m^2·kg·s^-2`
+std::units::Unit::operator Unit<L, M, T, I, K, N, J, A, Q2>	Converts a generic unit to a named kind of the same dimension
+std::units::ReciprocalUnit	A unit with the opposite powers of another, such as hertz from seconds
+std::units::ReciprocalUnit::kind_type	The unit's kind
+std::units::ReciprocalUnit::dims	The unit's dimension
+std::units::ReciprocalUnit::scale	How many SI base units one of these is
+std::units::ReciprocalUnit::to_base	A value in this unit in SI base units
+std::units::ReciprocalUnit::from_base	A value in SI base units in this unit
+std::units::ReciprocalUnit::has_offset	Always false
+std::units::ReciprocalUnit::dimension_text	The dimension in SI symbols
+std::units::ReciprocalUnit::operator ReciprocalUnit<L, M, T, I, K, N, J, A, Q2>	Converts a generic reciprocal unit to a named kind
+std::units::Quantity	A value with a unit, stored in SI base units
+std::units::Quantity::kind_type	The quantity's kind
+std::units::Quantity::dims	Its dimension
+std::units::Quantity::base	The value in SI base units
+std::units::Quantity::value_in	The value in a compatible unit
+std::units::Quantity::as_generic	The quantity with its kind dropped
+std::units::Quantity::dimension_text	The dimension in SI symbols
+std::units::Quantity::to_string	The base value and its dimension, such as `20 m^2·kg·s^-2`
+std::units::Quantity::operator Quantity<L, M, T, I, K, N, J, A, Q2>	Converts a generic quantity to a named kind of the same dimension
+std::units::kind_of	A base for your own kind with a given dimension
+std::units::kind_of::is_generic	Whether it's the generic kind, which mixes with everything
+std::units::kind_of::is_affine	Whether values have their own zero point, as temperature points do
+std::units::kind_of::dims	Its dimension
+std::units::kind_of::parent	The kind it's a sub-kind of, or itself
+std::units::kind_of::interval	The kind of the difference between two of these
+std::units::kind_like	A base for your own kind with another kind's dimension
+std::units::kind_like::is_generic	Whether it's the generic kind, which mixes with everything
+std::units::kind_like::is_affine	Whether values have their own zero point, as temperature points do
+std::units::kind_like::dims	Its dimension
+std::units::kind_like::parent	The kind it's a sub-kind of, or itself
+std::units::kind_like::interval	The kind of the difference between two of these
+std::units::subkind_of	A base for your own kind that mixes with a parent kind
+std::units::subkind_of::is_generic	Whether it's the generic kind, which mixes with everything
+std::units::subkind_of::is_affine	Whether values have their own zero point, as temperature points do
+std::units::subkind_of::dims	Its dimension
+std::units::subkind_of::parent	The kind it's a sub-kind of, or itself
+std::units::subkind_of::interval	The kind of the difference between two of these
+std::units::distance::light_time	The distance light travels in a time unit, such as a light-year
+std::units::acceleration::g_force	Standard gravity, 9.80665 m/s²
+std::units::frequency::period_second	Once per second, a frequency written as its period
+std::units::frequency::period_minute	Once per minute
+std::units::frequency::period_hour	Once per hour
+std::units::frequency::period_day	Once per day

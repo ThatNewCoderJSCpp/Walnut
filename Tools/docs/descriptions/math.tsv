@@ -1,0 +1,252 @@
+## std::errors
+math_error	Thrown for an invalid precision or a value outside a function's domain
+## std::math
+sin	Sine
+cos	Cosine
+tan	Tangent
+csc	Cosecant, 1 / sin
+sec	Secant, 1 / cos
+cot	Cotangent, 1 / tan
+sinh	Hyperbolic sine
+cosh	Hyperbolic cosine
+tanh	Hyperbolic tangent
+csch	Hyperbolic cosecant
+sech	Hyperbolic secant
+coth	Hyperbolic cotangent
+arcsin	Inverse sine
+arccos	Inverse cosine
+arctan	Inverse tangent
+arccot	Inverse cotangent
+arcsec	Inverse secant
+arccsc	Inverse cosecant
+arcsinh	Inverse hyperbolic sine
+arccosh	Inverse hyperbolic cosine
+arctanh	Inverse hyperbolic tangent
+arccoth	Inverse hyperbolic cotangent
+arcsech	Inverse hyperbolic secant
+arccsch	Inverse hyperbolic cosecant
+exp	eˣ
+ln	The natural log
+log2	The base-2 log
+log10	The base-10 log
+sqrt	The square root
+cbrt	The cube root
+pow2	2ˣ
+pow10	10ˣ
+log1p	ln(1 + x), accurate for small `x`
+expm1	eˣ − 1, accurate for small `x`
+sinc	sin(x) / x
+normalized_sinc	sin(πx) / (πx)
+gudermannian	The Gudermannian function
+inv_gudermannian	The inverse Gudermannian function
+erf	The error function
+erfc	1 − erf(x)
+erfi	The imaginary error function
+inv_erf	The inverse of erf
+inv_erfc	The inverse of erfc
+inv_erfi	The inverse of erfi
+gamma	The gamma function Γ(x)
+log_gamma	ln Γ(x)
+log_abs_gamma	ln |Γ(x)|
+factorial	x! = Γ(x + 1)
+digamma	ψ(x), the derivative of ln Γ
+trigamma	ψ′(x)
+harmonic	The harmonic number Hₓ
+riemann_zeta	The Riemann zeta function ζ(s)
+riemann_xi	The Riemann ξ function
+riemann_chi	The factor χ(s) in the functional equation ζ(s) = χ(s) ζ(1 − s)
+dirichlet_eta	The Dirichlet eta function η(s)
+dirichlet_lambda	The Dirichlet lambda function λ(s)
+dirichlet_beta	The Dirichlet beta function β(s)
+dilogarithm	Li₂(x)
+trilogarithm	Li₃(x)
+rogers_l	Rogers' dilogarithm L(x)
+rogers_l_normalized	Rogers' dilogarithm scaled so L(1) = 1
+spence_function	Spence's function
+spence_integral	Spence's integral
+airy_ai	The Airy function Ai
+airy_bi	The Airy function Bi
+scorer_gi	Scorer's function Gi
+scorer_hi	Scorer's function Hi
+elliptic_k	The complete elliptic integral of the first kind K(k)
+elliptic_e	The complete elliptic integral of the second kind E(k)
+lambert_w	The Lambert W function
+lambert_w0	The principal branch W₀
+lambert_wm1	The lower branch W₋₁
+fresnel_c	The Fresnel integral C
+fresnel_s	The Fresnel integral S
+sin_integral	The sine integral Si
+cos_integral	The cosine integral Ci
+sinh_integral	The hyperbolic sine integral Shi
+cosh_integral	The hyperbolic cosine integral Chi
+exp_integral	The exponential integral Ei
+log_integral	The logarithmic integral li
+clausen_integral	The Clausen function Cl₂
+floor	Rounded down
+ceiling	Rounded up
+round	Rounded to the nearest whole number
+trunc	Rounded toward zero
+fractional_part	x − floor(x)
+log	The natural log, or the log in `base`
+asin	The same as `arcsin`
+acos	The same as `arccos`
+atan	The same as `arctan`; with two arguments, the same as `atan2`
+asinh	The same as `arcsinh`
+acosh	The same as `arccosh`
+atanh	The same as `arctanh`
+ceil	The same as `ceiling`
+atan2	The angle of the point (x, y), from −π to π
+pow	`x` to the power `y`
+nth_root	The `n`th root
+fmod	The remainder of x / y, with the sign of `x`
+remainder	`x` minus the nearest multiple of `y`
+mod_floor	The remainder with the sign of `y`
+mod_euclid	The remainder that is never negative
+generalized_erf	erf(x) − erf(base), accurate even when the two are close
+generalized_erfc	erfc(x) − erfc(base), the same as −generalized_erf
+beta	The beta function B(a, b)
+log_beta	ln B(a, b)
+log_abs_beta	ln |B(a, b)|
+legendre_chi	Legendre's chi function χₛ(x)
+hurwitz_zeta	The Hurwitz zeta function ζ(s, a)
+polylog	The polylogarithm Liₛ(x)
+carlson_rc	Carlson's elliptic integral R_C(x, y)
+elliptic_f	The incomplete elliptic integral of the first kind F(φ, k)
+elliptic_pi	The elliptic integral of the third kind Π
+jacobi_am	The Jacobi amplitude am(u, k)
+jacobi_sn	The Jacobi elliptic function sn
+jacobi_cn	The Jacobi elliptic function cn
+jacobi_dn	The Jacobi elliptic function dn
+jacobi_ns	1 / sn
+jacobi_nc	1 / cn
+jacobi_nd	1 / dn
+jacobi_sc	sn / cn
+jacobi_sd	sn / dn
+jacobi_cs	cn / sn
+jacobi_cd	cn / dn
+jacobi_ds	dn / sn
+jacobi_dc	dn / cn
+generalized_gaussian_integral	∫₀^∞ exp(−rate · tˢʰᵃᵖᵉ) dt, the zeroth moment
+regularized_gamma_p	The regularized lower incomplete gamma function P(a, x)
+regularized_gamma_q	The regularized upper incomplete gamma function Q(a, x) = 1 − P
+lower_incomplete_gamma	γ(a, x)
+upper_incomplete_gamma	Γ(a, x)
+inverse_regularized_gamma_p	The `x` with P(a, x) = p
+inverse_regularized_gamma_q	The `x` with Q(a, x) = q
+rising_pochhammer	The rising factorial x(x + 1)…(x + n − 1)
+falling_pochhammer	The falling factorial x(x − 1)…(x − n + 1)
+permutation	The number of ordered picks of k from n
+combination	n choose k
+polygamma	The `n`th derivative of digamma
+chebyshev_t	The Chebyshev polynomial of the first kind Tₙ(x)
+chebyshev_u	The Chebyshev polynomial of the second kind Uₙ(x)
+chebyshev_v	The Chebyshev polynomial of the third kind Vₙ(x)
+chebyshev_w	The Chebyshev polynomial of the fourth kind Wₙ(x)
+fibonacci	The Fibonacci number Fₓ, for real `x` too
+lucas	The Lucas number Lₓ
+fibonacci_polynomial	The Fibonacci polynomial Fₙ(x)
+lucas_polynomial	The Lucas polynomial Lₙ(x)
+legendre_p	The Legendre function of the first kind Pₙ(x)
+legendre_q	The Legendre function of the second kind Qₙ(x)
+exp_integral_generalized	The generalized exponential integral Eₙ(x)
+log_integral_generalized	The generalized logarithmic integral
+clausen	The Clausen function Clₙ(x)
+debye	The Debye function Dₙ(x)
+debye_integral	The integral in the Debye function, from 0 to x
+debye_tail	The integral in the Debye function, from x to ∞
+lerch_transcendent	The Lerch transcendent Φ(z, s, a)
+carlson_rf	Carlson's elliptic integral R_F(x, y, z)
+carlson_rd	Carlson's elliptic integral R_D(x, y, z)
+carlson_rg	Carlson's elliptic integral R_G(x, y, z)
+carlson_rj	Carlson's elliptic integral R_J(x, y, z, p)
+generalized_gaussian_moment	∫₀^∞ tᵖᵒʷᵉʳ exp(−rate · tˢʰᵃᵖᵉ) dt
+regularized_beta	The regularized incomplete beta function Iₓ(a, b)
+regularized_beta_complement	1 − Iₓ(a, b)
+incomplete_beta	The incomplete beta function Bₓ(a, b)
+inverse_regularized_beta	The `x` with Iₓ(a, b) = p
+inverse_regularized_beta_complement	The `x` with 1 − Iₓ(a, b) = q
+abs	The absolute value; for a complex number, its magnitude
+arg	A complex number's angle
+conj	A complex number's conjugate
+min	The smaller
+max	The larger
+clamp	`x` moved into the range `lo` to `hi`
+gcd	The greatest common divisor
+lcm	The least common multiple
+sign	−1, 0 or 1
+hypot	√(x² + y²), without overflowing
+lerp	`a + (b - a) * t`
+radians	Degrees as radians
+degrees	Radians as degrees
+set_precision	Sets this thread's `BigFloat` precision in bits, at least 2 (53 to begin with)
+precision	This thread's `BigFloat` precision in bits
+set_digits	Sets the precision to enough bits for that many decimal digits
+digits	The precision in decimal digits
+operator+	A number plus a `BigFloat` or `BigComplex`, either way round
+operator-	A number minus a `BigFloat` or `BigComplex`, either way round
+operator*	A number times a `BigFloat` or `BigComplex`, either way round
+operator/	A number divided by a `BigFloat` or `BigComplex`, either way round
+BigFloat	A float with as many bits as the current precision; every calculation is rounded to it
+BigComplex	A complex number with `BigFloat` parts
+Complex	A complex number with parts of float type `T`
+## std::math::BigFloat
+constructor	Zero, or a number of any type, or one read from text such as `"1e-45"`
+to_string	The digits as text, or `digits` of them
+is_zero	Whether it's 0
+is_negative	Whether it's below 0
+is_positive	Whether it's above 0
+is_integer	Whether it's a whole number
+is_finite	Whether it isn't infinite or NaN
+is_infinite	Whether it's ±∞
+is_nan	Whether it's NaN
+sign	−1, 0 or 1
+abs	The absolute value
+operator-	The negation, or the difference
+operator+	The sum
+operator*	The product
+operator/	The quotient
+operator short short float	Rounded to a `short short float`
+operator short float	Rounded to a `short float`
+operator float	Rounded to a `float`
+operator long float	Rounded to a `long float`
+operator long long float	Rounded to a `long long float`
+operator long double	Rounded to a `long double`
+operator long long double	Rounded to a `long long double`
+## std::math::BigComplex
+constructor	0, or a real part and an optional imaginary part
+i	The imaginary unit
+polar	The number with that magnitude and angle
+real	The real part
+imaginary	The imaginary part
+magnitude	The distance from 0
+argument	The angle, from −π to π
+conjugate	The same number with the imaginary part negated
+to_string	Text such as `1 + 2i`
+is_zero	Whether it's 0
+is_real	Whether the imaginary part is 0
+is_imaginary	Whether the real part is 0
+is_finite	Whether both parts are finite
+operator-	The negation, or the difference
+operator+	The sum
+operator*	The product
+operator/	The quotient
+## std::math::Complex
+constructor	0, or a real part and an optional imaginary part
+i	The imaginary unit
+polar	The number with that magnitude and angle
+real	The real part
+imaginary	The imaginary part
+magnitude	The distance from 0
+argument	The angle, from −π to π
+conjugate	The same number with the imaginary part negated
+to_string	Text such as `1 + 2i`
+is_zero	Whether it's 0
+is_real	Whether the imaginary part is 0
+is_imaginary	Whether the real part is 0
+is_finite	Whether both parts are finite
+operator-	The negation, or the difference
+operator+	The sum
+operator*	The product
+operator/	The quotient
+magnitude_squared	The magnitude squared, without a square root
+reciprocal	1 / z

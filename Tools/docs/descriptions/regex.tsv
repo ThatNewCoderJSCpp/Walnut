@@ -1,0 +1,172 @@
+## std::regex
+ignore_case	Flag `i`: letters match either case, including outside ASCII
+multiline	Flag `m`: `^` and `$` match at every line
+dot_all	Flag `s`: `.` matches line breaks too
+extended	Flag `x`: spaces and `# comments` in the pattern are ignored
+unicode_classes	Flag `u`: `\d`, `\w`, `\s` and `\b` understand every script
+matches	Whether the whole of `subject` fits `pattern`
+search	The first match of `pattern` in `subject`
+replace	`subject` with every match of `pattern` replaced; `replacement` can use `$1`, `$<name>`, `$&` and the rest
+explain	The pattern described in plain English
+Match	One match: the matched text, its groups and where they are
+Regex	A compiled regular expression with flags. A bad pattern doesn't throw; `ok()` is false and `error()` says why
+CharSet	A set of characters built by allowing and disabling kinds, such as for blocking keys in a text box
+Pattern	A regex built from named pieces that chain, with `to_regex()` showing the classic form
+## std::regex::Match
+constructor	No match
+found	Whether there was a match
+value	The matched text
+group	Group `index`'s text, or `""` if it didn't take part
+named	A named group's text, or `""` if it didn't take part
+has_group	Whether group `index` took part
+has_named	Whether a named group took part
+group_count	How many groups, counting the whole match as group 0
+start	Where the match starts, in characters
+stop	Where the match ends, in characters
+length	The match's length, in characters
+group_start	Where group `index` starts, or `-1`
+group_stop	Where group `index` ends, or `-1`
+before	The text before the match
+after	The text after the match
+operator bool	The same as `found()`
+## std::regex::Regex
+constructor	An empty regex, or `pattern` with optional flags added together
+ok	Whether the pattern made sense
+error	What's wrong with the pattern, such as `"this ( is never closed"`
+error_position	Where in the pattern the error is
+pattern	The pattern text
+group_count	How many groups it has, counting the whole match
+gave_up	Whether the last search hit the step limit and stopped
+set_step_limit	How many steps a search may take before it gives up (20 million by default)
+matches	Whether the whole text fits
+contains	Whether it fits anywhere in the text
+whole	The match of the whole text
+search	The first match
+search_from	The first match at or after `start`
+match_at	A match that starts exactly at `position`
+count	How many matches there are
+replace	The text with every match replaced; `replacement` can use `$1`, `$<name>`, `$&`, `` $` ``, `$'` and `$$`
+replace_first	The text with the first match replaced
+replace_count	The text with at most `limit` matches replaced
+explain	The pattern described in plain English
+escape	`literal` with every special character escaped, to match it exactly
+find_all	Every match
+split	The pieces between matches; captured groups are kept between them
+## std::regex::CharSet
+constructor	An empty set
+everything	Every character
+nothing	No characters
+of	Exactly the characters in `chars`
+between	The characters from `first` to `last`
+digits	Decimal digits in any script
+numbers	Digits plus other number characters such as `½`, `²` and Roman numerals
+letters	Letters in any script
+uppercase	Uppercase letters
+lowercase	Lowercase letters
+spaces	All whitespace, including line breaks
+punctuation	Punctuation
+symbols	Symbols such as `$`, `+` and `©`
+special_characters	Punctuation and symbols together
+emoji	Pictographs and flags (not `#`, `*` or digits)
+hex_digits	`0`-`9`, `a`-`f` and `A`-`F`
+word_characters	Letters, digits and `_`
+ascii	The 128 ASCII characters
+allow	Adds the characters in `chars`
+disable	Takes away the characters in `chars`
+allow_char	Adds one character
+disable_char	Takes away one character
+allow_range	Adds a range
+disable_range	Takes away a range
+allow_set	Adds every character of another set
+disable_set	Takes away every character of another set
+allow_digits	Adds digits
+disable_digits	Takes away digits
+allow_numbers	Adds number characters
+disable_numbers	Takes away number characters
+allow_letters	Adds letters
+disable_letters	Takes away letters
+allow_uppercase	Adds uppercase letters
+disable_uppercase	Takes away uppercase letters
+allow_lowercase	Adds lowercase letters
+disable_lowercase	Takes away lowercase letters
+allow_spaces	Adds whitespace
+disable_spaces	Takes away whitespace
+allow_newlines	Adds line breaks
+disable_newlines	Takes away line breaks
+allow_punctuation	Adds punctuation
+disable_punctuation	Takes away punctuation
+disable_punctuation_except	Takes away punctuation except the characters in `keep`
+allow_symbols	Adds symbols
+disable_symbols	Takes away symbols
+disable_symbols_except	Takes away symbols except the characters in `keep`
+allow_special	Adds punctuation and symbols
+disable_special	Takes away punctuation and symbols, but keeps `.` so decimals still work
+disable_special_except	Takes away punctuation and symbols except exactly the characters in `keep`
+allow_emoji	Adds emoji
+disable_emoji	Takes away emoji
+allow_control	Adds control characters
+disable_control	Takes away control characters
+only_ascii	Takes away everything outside ASCII
+allow_hex_digits	Adds hex digits
+contains	Whether `c` is in the set
+accepts	Whether every character of `subject` is in the set
+first_rejected	Where the first character not in the set is, or `-1`
+filter	`subject` with the characters not in the set taken out
+inverted	Everything the set doesn't contain
+to_regex	The set as a regex class
+describe	The set described in plain English
+## std::regex::Pattern
+constructor	A pattern that matches the empty text
+literal	That text, exactly
+one_of	One character from a `CharSet`
+one_of_chars	One of the characters in `chars`
+not_one_of	One character that isn't in `chars`
+any_character	Any one character, including line breaks
+any_except_newline	Any one character except a line break
+digit	One digit
+letter	One letter
+whitespace	One whitespace character
+word_character	One letter, digit or `_`
+start_of_text	The start of the text
+end_of_text	The end of the text
+start_of_line	The start of a line
+end_of_line	The end of a line
+word_boundary	A place between a word character and something else
+either	`a` or `b`
+same_as	The same text a named group matched
+same_as_group	The same text group `number` matched
+raw	Classic regex syntax, to mix in
+digits	At least `at_least` digits
+integer_number	An integer with an optional sign
+unsigned_integer	An integer with no sign
+decimal_number	A number with an optional sign and fraction
+identifier	A letter or `_` followed by letters, digits and `_`
+hex_number	A hexadecimal number
+hex_color	A CSS hex color such as `#ff8000`
+email	An email address
+word	One or more word characters
+and_then	This pattern followed by `next`
+and_then_literal	This pattern followed by exact text
+or_else	This pattern or `other`
+optional	This pattern zero or one time
+one_or_more	This pattern one or more times
+zero_or_more	This pattern zero or more times
+times	This pattern exactly `n` times
+times_between	This pattern from `min` to `max` times
+at_least	This pattern `n` or more times
+at_most	This pattern up to `n` times
+as_few_as_possible	The repeat takes as little as it can
+no_backtracking	The repeat takes as much as it can and never gives any back
+capture	A numbered group around this pattern
+capture_as	A named group around this pattern
+group	A group that doesn't capture
+followed_by	Matches only when `next` comes after, without taking it
+not_followed_by	Matches only when `next` doesn't come after
+preceded_by	Matches only when `before` comes just before
+not_preceded_by	Matches only when `before` doesn't come just before
+whole	The entire text has to match
+to_regex	The classic regex text
+compile	The pattern as a `Regex`
+compile_with	The pattern as a `Regex` with flags
+matches	Whether the whole text fits
+explain	The pattern described in plain English

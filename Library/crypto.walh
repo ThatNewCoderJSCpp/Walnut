@@ -73,6 +73,15 @@ safe(compile) {
                     static function derive_key_unsigned(const string&: password, const string&: salt, unsigned long int: memory_kib, unsigned long int: iterations, unsigned long int: parallelism) -> string as "walnut_rt::crypt::derive_key_unsigned";
                     static function encrypt_with_password_unsigned(const string&: password, const string&: plaintext, unsigned long int: memory_kib, unsigned long int: iterations, unsigned long int: parallelism, const string&: associated) -> string as "walnut_rt::crypt::encrypt_with_password_unsigned";
                     static function decrypt_with_password_into(const string&: password, const string&: sealed, const string&: associated, string&: out) -> bool as "walnut_rt::crypt::decrypt_with_password_into";
+                    static function bcrypt_hash(const string&: password, unsigned long int: cost) -> string as "walnut_rt::crypt::bcrypt_hash";
+                    static function bcrypt_verify(const string&: password, const string&: encoded) -> bool as "walnut_rt::crypt::bcrypt_verify";
+                    static function is_bcrypt_hash(const string&: encoded) -> bool as "walnut_rt::crypt::is_bcrypt_hash";
+                    static function bcrypt_needs_rehash(const string&: encoded, unsigned long int: cost) -> bool as "walnut_rt::crypt::bcrypt_needs_rehash";
+                    static function scrypt(const string&: password, const string&: salt, unsigned long int: log_n, unsigned long int: block_size, unsigned long int: parallelism, unsigned long int: length) -> string as "walnut_rt::crypt::scrypt";
+                    static function scrypt_hash(const string&: password, unsigned long int: log_n, unsigned long int: block_size, unsigned long int: parallelism, unsigned long int: hash_length, unsigned long int: salt_length) -> string as "walnut_rt::crypt::scrypt_hash";
+                    static function scrypt_verify(const string&: password, const string&: encoded) -> bool as "walnut_rt::crypt::scrypt_verify";
+                    static function is_scrypt_hash(const string&: encoded) -> bool as "walnut_rt::crypt::is_scrypt_hash";
+                    static function scrypt_needs_rehash(const string&: encoded, unsigned long int: log_n, unsigned long int: block_size, unsigned long int: parallelism, unsigned long int: hash_length, unsigned long int: salt_length) -> bool as "walnut_rt::crypt::scrypt_needs_rehash";
                 } end class Native
 
                 class Hasher as "walnut_rt::crypt::hasher" {
@@ -348,6 +357,60 @@ safe(compile) {
             function password_needs_rehash(const string&: password_hash, Strength: strength = Strength::interactive) -> bool {
                 return password_needs_rehash(password_hash, PasswordSettings::of(strength));
             } end function password_needs_rehash
+
+            function bcrypt_hash(const string&: password, unsigned long int: cost = 12) -> string {
+                return Native::bcrypt_hash(password, cost);
+            } end function bcrypt_hash
+
+            function bcrypt_verify(const string&: password, const string&: password_hash) -> bool {
+                return Native::bcrypt_verify(password, password_hash);
+            } end function bcrypt_verify
+
+            function is_bcrypt_hash(const string&: candidate) -> bool {
+                return Native::is_bcrypt_hash(candidate);
+            } end function is_bcrypt_hash
+
+            function bcrypt_needs_rehash(const string&: password_hash, unsigned long int: cost = 12) -> bool {
+                return Native::bcrypt_needs_rehash(password_hash, cost);
+            } end function bcrypt_needs_rehash
+
+            struct ScryptSettings {
+                unsigned long int: log_n = 17;
+                unsigned long int: block_size = 8;
+                unsigned long int: parallelism = 1;
+                unsigned long int: hash_length = 32;
+                unsigned long int: salt_length = 16;
+            } end struct ScryptSettings
+
+            function scrypt(const string&: password, const string&: salt, const ScryptSettings&: settings, unsigned long int: length = 32) -> string {
+                return Native::scrypt(password, salt, settings.log_n, settings.block_size, settings.parallelism, length);
+            } end function scrypt
+
+            function scrypt_hash(const string&: password, const ScryptSettings&: settings) -> string {
+                return Native::scrypt_hash(password, settings.log_n, settings.block_size, settings.parallelism, settings.hash_length, settings.salt_length);
+            } end function scrypt_hash
+
+            function scrypt_hash(const string&: password) -> string {
+                ScryptSettings: settings;
+                return scrypt_hash(password, settings);
+            } end function scrypt_hash
+
+            function scrypt_verify(const string&: password, const string&: password_hash) -> bool {
+                return Native::scrypt_verify(password, password_hash);
+            } end function scrypt_verify
+
+            function is_scrypt_hash(const string&: candidate) -> bool {
+                return Native::is_scrypt_hash(candidate);
+            } end function is_scrypt_hash
+
+            function scrypt_needs_rehash(const string&: password_hash, const ScryptSettings&: settings) -> bool {
+                return Native::scrypt_needs_rehash(password_hash, settings.log_n, settings.block_size, settings.parallelism, settings.hash_length, settings.salt_length);
+            } end function scrypt_needs_rehash
+
+            function scrypt_needs_rehash(const string&: password_hash) -> bool {
+                ScryptSettings: settings;
+                return scrypt_needs_rehash(password_hash, settings);
+            } end function scrypt_needs_rehash
 
             function argon2id(const string&: password, const string&: salt, const PasswordSettings&: settings, unsigned long int: length = 32) -> string {
                 return Native::argon2id_secret(password, salt, "", settings.memory_kib, settings.iterations, settings.parallelism, length);

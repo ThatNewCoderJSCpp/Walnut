@@ -1,0 +1,559 @@
+## std::errors
+graphics_error	Thrown when a renderer can't start, a file can't be loaded, or a resource is used after it's gone
+## std::graphics
+Backend	`best` (the default), `gpu`, `software`, `vulkan` or `opengl`
+BlendMode	`normal`, `add`, `multiply` or `screen`
+PaintStyle	`fill`, `stroke` or `fill_and_stroke`
+LineCap	`flat`, `round` or `square` line ends
+LineJoin	`miter`, `round` or `bevel` corners
+Origin	Which point of a rectangle or sprite `x` and `y` give, such as `top_left` or `center`
+Filter	How a texture is sampled: `nearest` (pixel art) or `linear`
+Wrap	What a texture does past its edges: `clamp`, `repeat` or `mirror`
+Spread	What a gradient does past its ends: `pad`, `tile` or `mirror`
+Cull	Which triangle faces are skipped: `back`, `none` or `front`
+Blend	How a material blends: `opaque`, `alpha` or `additive`
+Shadow	Whether a material casts shadows: `cast`, `no_shadow` or `cast_only`
+MaterialPreset	A ready-made material, such as `metal`, `wood` or `glossy_plastic`
+LightingPreset	A ready-made lighting setup: `off`, `daylight`, `golden_hour`, `overcast`, `night`, `indoor` or `studio`
+Point	A 2D point
+Camera	A 2D camera: where it looks, how far it's zoomed and its rotation
+Vec3	A 3D vector
+Transform3D	Places a mesh or model: position, rotation in degrees and scale
+ScreenPoint	Where a 3D point lands on screen, from `Camera3D::to_screen`
+TileMove	What `TileMap::move` gives: the new position and which sides hit something
+TileHit	What `TileMap::raycast` gives
+Gradient	A linear or radial color gradient for a `Paint`
+Paint	How a shape is drawn: fill, stroke, line style, opacity and gradient
+Path	A shape made of lines and curves
+Texture	An image on the graphics card, for fast drawing
+Sprite	A texture placed in the world, with position, rotation, scale, tint and animation frames
+RenderTarget	An off-screen picture to draw into and then draw like an image
+Camera3D	A 3D camera with perspective or orthographic projection
+Mesh	3D geometry: vertices and triangles
+Material	How a mesh's surface looks: color, textures, metal and roughness, lighting and blending
+Lighting	A full 3D lighting setup: sun, sky, shadows, point lights, fog and effects
+Visibility	Decides what's worth drawing each frame: frustum and occlusion culling, levels of detail and shadow levels
+LodGrid	A quadtree of ground tiles, fine near the camera and coarse far away, for streaming terrain
+Model	A 3D model loaded from a file, with its animations
+Animator	Plays a model's animation
+TileMap	A 2D tile map with layers, collision and Tiled loading
+Renderer	Draws into a window: shapes, images, text, sprites, 3D and tile maps, on the best backend it can
+Particles	Fizmo's particle system: emitters with budgets, culling, threads and pooled one-shot effects
+## std::graphics::Point
+x	The x coordinate
+y	The y coordinate
+constructor	(0, 0), or (x, y)
+operator+	The sum
+operator-	The difference
+operator*	Scaled by a number
+to_string	Text such as `(3, 4)`
+## std::graphics::Camera
+x	The point at the center of the view, x
+y	The point at the center of the view, y
+zoom	How far it's zoomed in, 1 being normal
+rotation	Its rotation in degrees
+constructor	A camera at the origin, or at (x, y)
+move	Moves it by (dx, dy)
+zoom_by	Multiplies the zoom
+## std::graphics::Vec3
+x	The x part
+y	The y part
+z	The z part
+constructor	(0, 0, 0), or (x, y, z)
+operator+	The sum
+operator-	The difference
+operator*	Scaled by a number
+dot	The dot product
+cross	The cross product
+length	The length
+normalized	The same direction with length 1
+to_string	Text such as `(1, 2, 3)`
+## std::graphics::Transform3D
+position	Where it is
+rotation	Degrees around x, y and z
+scale	The scale on each axis
+constructor	At the origin, unrotated, at scale 1
+at	A transform at a position
+scaled	A copy scaled by `k`
+rotated	A copy rotated by these degrees
+## std::graphics::ScreenPoint
+x	The screen x
+y	The screen y
+depth	How far away it is
+in_front	Whether it's in front of the camera
+on_screen	Whether it's in the view
+constructor	An empty point
+## std::graphics::TileMove
+x	The new x
+y	The new y
+hit_x	Whether it hit something sideways
+hit_y	Whether it hit something up or down
+on_ground	Whether it's standing on a solid tile
+on_ceiling	Whether it hit a ceiling
+on_left	Whether it hit something on the left
+on_right	Whether it hit something on the right
+constructor	No move
+## std::graphics::TileHit
+hit	Whether the ray hit a solid tile
+tile_x	The tile's column
+tile_y	The tile's row
+gid	The tile's id
+distance	How far along the ray
+x	The hit point's x
+y	The hit point's y
+normal_x	The surface normal's x
+normal_y	The surface normal's y
+constructor	No hit
+## std::graphics::Gradient
+constructor	An empty gradient
+linear	A gradient along a line, with optional end colors
+radial	A gradient out from a center, with optional end colors
+add_stop	A color at a position from 0 to 1
+set_spread	What happens past the ends
+set_focal	Moves a radial gradient's focus
+stop_count	How many stops
+color_at	The color at a position
+## std::graphics::Paint
+constructor	A white fill
+fill	A solid fill
+stroke	An outline only
+fill_and_stroke	Both a fill and an outline
+gradient	A fill with a gradient
+set_fill_color	The fill color
+set_stroke	The outline color and width
+set_style	Fill, stroke or both
+set_line_cap	How lines end
+set_line_join	How lines meet
+set_origin	Which point of a rectangle `x` and `y` give
+set_opacity	How opaque it is, 0 to 1
+set_angles	The start and sweep of an arc, in degrees
+set_stroke_gradient	A gradient for the outline
+stroke_width	The outline width
+fill_color	The fill color
+stroke_color	The outline color
+style	Fill, stroke or both
+## std::graphics::Path
+constructor	An empty path
+circle	A circle path
+ellipse	An ellipse path
+rounded_rect	A rectangle with round corners
+move_to	Starts a new piece at a point
+line_to	A straight line to a point
+quad_to	A quadratic curve to a point
+cubic_to	A cubic curve to a point
+arc_to	An arc to a point
+close	Joins back to the piece's start
+clear	Empties it
+empty	Whether it's empty
+## std::graphics::Texture
+constructor	No texture
+from_image	A texture from an image, in sRGB
+load	A texture from an image file, in sRGB
+valid	Whether it holds a picture
+width	The width
+height	The height
+to_image	The picture as an `Image`
+set_filter	How it's sampled
+filter	How it's sampled
+set_wrap	What happens past its edges
+set_role	What it's for, such as `"normal"`, so data maps are read as linear
+set_color_space	sRGB or linear
+color_space	sRGB or linear
+set_mipmaps	Makes smaller copies for distant drawing
+mipmaps	Whether it has mipmaps
+load_as	Loads a file for a role, such as a normal or ORM map
+from_image_as	Makes a texture from an image for a role
+## std::graphics::Sprite
+constructor	An empty sprite, or one showing a texture
+at	A sprite showing a texture at (x, y)
+x	Its x
+y	Its y
+set_position	Moves it to (x, y)
+move	Moves it by (dx, dy)
+move_forward	Moves it along the way it faces
+rotation	Its rotation in degrees
+set_rotation	Sets its rotation
+rotate	Turns it by degrees
+look_at	Turns it to face a point
+scale_x	Its horizontal scale
+scale_y	Its vertical scale
+set_scale	Sets its scale
+set_size	Scales it to a size in pixels
+fit_size	Scales it to fit inside a size, keeping its shape
+width	Its drawn width
+height	Its drawn height
+set_flip	Mirrors it horizontally or vertically
+flipped_h	Whether it's mirrored horizontally
+flipped_v	Whether it's mirrored vertically
+set_pivot	The point it turns and scales around, 0 to 1 across its size
+set_opacity	How opaque it is
+opacity	How opaque it is
+set_visible	Shows or hides it
+visible	Whether it's shown
+set_z_order	Its draw order
+z_order	Its draw order
+clear_tint	Removes the tint
+set_texture	Shows another texture
+set_source_rect	Shows only part of the texture
+reset_source_rect	Shows the whole texture
+set_frame	Shows one frame of a sprite sheet
+contains	Whether a point is inside it
+overlaps	Whether it overlaps another sprite
+bounds_x	Its bounding box's left edge
+bounds_y	Its bounding box's top edge
+bounds_width	Its bounding box's width
+bounds_height	Its bounding box's height
+set_origin	Which point `x` and `y` give
+set_tint	Multiplies its colors by a color
+tint	The tint
+set_blend_mode	How it blends with what's behind
+## std::graphics::RenderTarget
+constructor	No target
+make	A target of a size
+valid	Whether it can be drawn into
+width	The width
+height	The height
+resize	Changes the size
+## std::graphics::Camera3D
+constructor	A camera at the origin
+at	A camera at a position
+set_viewport	The screen size it draws to
+set_position	Moves it
+x	Its x
+y	Its y
+z	Its z
+move	Moves it in world space
+move_local	Moves it along its own axes
+move_flat	Moves it along its own axes, staying level
+set_rotation	Sets yaw, pitch and roll in degrees
+yaw	The turn left and right
+pitch	The tilt up and down
+roll	The tilt sideways
+turn	Turns it by yaw and pitch
+set_pitch_limit	How far it may look up and down
+look_at	Turns it to face a point
+set_perspective	Perspective projection with a field of view and near and far planes
+set_orthographic	Orthographic projection
+fov	The field of view
+set_fov	Sets the field of view
+near_plane	The nearest distance drawn
+far_plane	The farthest distance drawn
+visible_point	Whether a point is in view
+visible_sphere	Whether a sphere is in view
+position	Where it is
+forward	The way it faces
+right	Its right direction
+up	Its up direction
+to_screen	Where a 3D point lands on screen
+## std::graphics::Mesh
+constructor	An empty mesh
+box	A box
+cube	A cube
+plane	A flat rectangle
+sphere	A sphere
+cylinder	A cylinder
+add_vertex	Adds a vertex with a normal, color and optional texture coordinates, and gives its number
+add_triangle	Adds a triangle of three vertices
+add_quad	Adds a quad of four vertices as two triangles
+clear	Empties it
+vertex_count	How many vertices
+triangle_count	How many triangles
+empty	Whether it's empty
+## std::graphics::Material
+constructor	A plain white material
+make	A material from a preset
+glowing	A material that glows with a color
+physical	A material with a color, metalness and roughness
+textured	A material showing a texture
+set_texture	The color texture
+clear_texture	Removes the color texture
+has_texture	Whether it has a color texture
+set_lit	Sets whether lighting affects it
+lit	Whether lighting affects it
+set_depth	Sets whether it tests and writes depth
+set_fog	Sets whether fog affects it
+set_pbr	Metalness and roughness
+set_occlusion	How much ambient occlusion darkens it
+native_set_layer	Sets a blend layer through the native call; `set_layer` is the usual way
+set_layer_normal_map	Gives a blend layer bumps
+set_splat_map	The weight texture for layers 0 to 3
+set_second_splat_map	The weight texture for layers 4 to 7
+set_height_blend	Blends layers by height for sharper edges
+set_splat_triplanar	Maps the layers from the three axes
+clear_layers	Removes every blend layer
+layer_count	How many blend layers
+set_soft	Softens where it meets other surfaces
+set_layer	Sets a blend layer's texture, tiling and tint
+metallic	How metallic it is
+roughness	How rough it is
+set_cull	Which faces are skipped
+set_blend	How it blends
+set_shadow	Sets whether it casts shadows
+set_emissive	A glow color and strength
+set_reflectivity	How much it reflects
+reflectivity	How much it reflects
+set_normal_map	Surface detail from a normal map
+set_orm_map	Occlusion, roughness and metal from one texture
+set_emissive_map	Where it glows
+set_opacity_map	Where it's see-through
+has_normal_map	Whether it has a normal map
+has_orm_map	Whether it has an ORM map
+has_emissive_map	Whether it has an emissive map
+has_opacity_map	Whether it has an opacity map
+clear_maps	Removes every map but the color texture
+set_alpha_cutoff	Pixels less opaque than this aren't drawn
+set_tiling	Repeats the textures
+set_offset	Slides the textures
+set_uv_rotation	Turns the textures
+set_triplanar	Maps textures from the three axes, for meshes with no texture coordinates
+set_triplanar_sharpness	How sharply triplanar mapping switches axes
+## std::graphics::Lighting
+constructor	No lighting
+make	Lighting from a preset
+quality	Lighting built like Voxelspire's `"low"`, `"medium"`, `"high"` or `"ultra"` presets
+set_ambient_occlusion	Turns ambient occlusion on or off
+set_light_shafts	Turns light shafts on or off
+set_volumetric_light	Turns volumetric light on or off
+set_point_shadows	Turns point-light shadows on or off
+set_screen_reflections	Turns screen-space reflections on or off
+set_fog	Distance fog
+set_saturation	Color saturation
+set_max_light	The brightest the image may get
+clear_capsule_shadows	Removes every capsule shadow
+native_add_capsule	Adds a capsule shadow through the native call
+native_move_capsule	Moves a capsule shadow through the native call
+add_capsule_shadow	Adds a cheap soft shadow for a character, giving its index
+move_capsule_shadow	Moves a capsule shadow
+set_enabled	Turns lighting on or off
+enabled	Whether it's on
+set_ambient	The ambient light
+set_shadows	Turns sun shadows on or off
+set_shadow_distance	How far real shadows reach
+set_shadow_resolution	The shadow map size
+set_layered_shadows	Caches shadows of still things
+set_soft_shadows	Softens shadow edges
+set_atmosphere	Turns the sky's atmosphere on or off
+set_exposure	How bright the image is
+clear_point_lights	Removes every point light
+point_light_count	How many point lights
+set_sun	The sun's direction, color and strength
+set_sky	The sky's colors
+add_point_light	Adds a point light (up to 64), giving its number
+move_point_light	Moves a point light
+set_point_light_falloff	How a point light fades: `"blob"` or `"natural"`, with spill and a reference distance
+point_light_falloff	A point light's falloff
+point_light_spill	A point light's spill
+point_light_reference	A point light's reference distance
+## std::graphics::Visibility
+constructor	No objects
+add	Adds an object's box, optionally as an occluder or shadow caster, giving its number
+update	Moves an object's box
+remove	Removes an object
+set_lods	The distances where an object switches detail levels
+set_always	Keeps an object drawn whatever the tests say
+set_occlusion	Turns occlusion culling on or off
+set_max_distance	The farthest anything is drawn
+set_min_pixels	The smallest size on screen still drawn
+set_shadow_distances	Where shadows switch from real to blob to none
+set_up_axis	Which axis is up for blobs
+cull	Works out what's visible from a camera
+visible	Whether an object should be drawn
+occluded	Whether something in front hides it
+lod	The detail level to draw it at (0 is the most detailed)
+shadow	0 for a real shadow, 1 for a blob, 2 for none
+visible_count	How many are visible
+occluded_count	How many are hidden behind others
+culled_count	How many are out of view
+blob_count	How many blob shadows to draw
+blob_x	Blob `i`'s x
+blob_y	Blob `i`'s y
+blob_z	Blob `i`'s z
+blob_radius	Blob `i`'s radius
+blob_opacity	Blob `i`'s opacity
+## std::graphics::LodGrid
+constructor	An empty grid
+setup	The world size, base distance, number of levels and up axis
+set_origin	The grid's origin
+update	Updates the tiles for a camera position; `true` when they changed
+tile_count	How many tiles
+tile_x	Tile `i`'s x
+tile_y	Tile `i`'s y
+tile_z	Tile `i`'s z
+tile_size	Tile `i`'s size
+tile_level	Tile `i`'s level
+tile_key	Tile `i`'s key
+added_count	How many tiles were added
+added_key	Added tile `i`'s key
+removed_count	How many tiles were removed
+removed_key	Removed tile `i`'s key
+level_at	The tile level under a point
+## std::graphics::Model
+constructor	No model
+load	Loads a model file such as glTF
+valid	Whether it loaded
+vertex_count	How many vertices
+find_animation	An animation's index by name, or `std::npos`
+bounds_min	The low corner of its bounding box
+bounds_max	The high corner of its bounding box
+## std::graphics::Animator
+constructor	No animator
+play	Plays one of a model's animations, looping or once
+valid	Whether it's playing a model
+stop	Stops
+set_speed	The playback speed
+set_time	Jumps to a time
+time	Where it is
+duration	The animation's length
+finished	Whether a non-looping animation has ended
+current	The animation playing
+update	Moves the animation on by `dt` seconds
+## std::graphics::TileMap
+constructor	An empty map with a tile size
+load_tiled	Loads a Tiled `.json` map
+tile_width	A tile's width
+tile_height	A tile's height
+tileset_count	How many tilesets
+layer_count	How many layers
+layer_index	A layer's number by name
+layer_name	A layer's name
+layer_width	A layer's width in tiles
+layer_height	A layer's height in tiles
+add_layer	Adds a layer and gives its number
+set_layer_visible	Shows or hides a layer
+set_layer_collides	Sets whether a layer's tiles can be solid
+set_layer_opacity	A layer's opacity
+set_layer_offset	A layer's offset in pixels
+set_layer_parallax	How fast a layer scrolls with the camera
+set_solid	Sets whether a tile id is solid
+solid	Whether a tile id is solid
+update	Advances tile animations
+world_to_tile_x	A pixel x as a column
+world_to_tile_y	A pixel y as a row
+tile_to_world_x	A column as a pixel x
+tile_to_world_y	A row as a pixel y
+solid_at_tile	Whether a tile is solid
+solid_at	Whether the tile at a pixel is solid
+overlaps_solid	Whether a box touches a solid tile
+pixel_width	The map's width in pixels
+pixel_height	The map's height in pixels
+get	A tile's id
+set	Sets a tile's id
+fill	Sets every tile of a layer
+fill_rect	Sets a rectangle of tiles
+add_tileset	Adds a tileset texture
+add_layer_csv	Adds a layer from CSV tile ids
+tile	A tile's id
+set_tile	Sets a tile's id
+fill_layer	Sets every tile of a layer
+set_layer_tint	A layer's tint
+set_animation	Makes a tile cycle through other tiles
+move	Moves a box as far as the solid tiles allow
+raycast	Casts a ray against the solid tiles
+## std::graphics::Renderer
+constructor	No renderer
+make	Starts drawing into a window, with an optional backend and vsync. Throws a `graphics_error` when it can't
+is_ready	Whether it can draw
+backend_name	The backend in use
+is_gpu	Whether it's using the graphics card
+set_vsync	Waits for the display before showing a frame
+vsync	Whether vsync is on
+width	The drawing area's width
+height	The drawing area's height
+frame_ms	How long the last frame took
+begin_frame	Starts a frame
+present	Shows the frame
+capture	The last frame shown, as an `Image` (empty on the software backend)
+push	Saves the transform
+pop	Restores the transform
+reset_transform	Goes back to no transform
+translate	Moves later drawing
+rotate	Turns later drawing
+scale	Scales later drawing
+set_clip	Limits drawing to a rectangle
+reset_clip	Removes the clip
+end_camera	Stops drawing through a camera
+end_target	Goes back to drawing into the window
+read_target	A target's picture as an `Image`
+clear	Fills the frame with one color
+set_blend_mode	How drawing blends
+blend_mode	How drawing blends
+begin_camera	Draws a 2D world through a `Camera`
+draw_pixel	One pixel
+draw_line	A line
+draw_rect	A rectangle with a paint
+fill_rect	A filled rectangle
+stroke_rect	A rectangle outline
+draw_rounded_rect	A rectangle with round corners
+draw_circle	A circle with a paint
+fill_circle	A filled circle
+stroke_circle	A circle outline
+draw_ellipse	An ellipse
+draw_arc	Part of an ellipse, from the paint's angles
+draw_triangle	A triangle
+draw_polygon	A closed shape through points
+draw_polyline	Lines through points
+draw_path	A `Path`
+draw_image	An `Image`, at its size or stretched
+draw_texture	A `Texture`
+draw_texture_part	Part of a texture, tinted
+draw_sprite	A `Sprite`
+draw_text	Text at a point, or wrapped and aligned in a box
+measure_text	The size text would take
+load_font	Makes a font file available by its name
+begin_target	Sends drawing into a render target, clearing it if a color is given
+draw_target	Draws a render target like an image
+begin_3d	Starts drawing 3D through a `Camera3D`
+end_3d	Goes back to 2D
+set_light	A simple sun light
+set_lighting	A full `Lighting` setup
+draw_mesh	A mesh, with a transform and material
+draw_model	A `Model`, or an `Animator` playing one
+draw_line_3d	A line between two points
+draw_box_3d	The edges of a box
+draw_tilemap	A `TileMap`, through the current camera
+## std::graphics::Particles
+constructor	Room for 100,000 particles, or for `budget`
+add_emitter	An emitter from a preset such as `fire` or `rain`, in 3D or 2D, giving its number
+add_emitter_text	An emitter from `key: value` settings text
+settings_text	An emitter's settings as `key: value` lines
+set_setting	Changes one setting
+setting	Reads one setting
+set_position	Moves an emitter, leaving a trail
+teleport	Moves an emitter without a trail
+set_direction	Turns the emission axis
+set_orientation	Sets the forward and up axes
+set_angle	Turns a 2D emitter
+set_velocity	The speed handed to new particles
+clear_velocity	Stops handing on a speed
+set_texture	The particles' texture
+play	Starts an emitter
+stop	Stops an emitter; live particles finish
+pause	Pauses or resumes an emitter
+restart	Starts an emitter over
+burst	Releases `count` particles at once, giving how many fit
+remove	Removes an emitter
+exists	Whether an emitter exists
+playing	Whether an emitter is playing
+finished	Whether an emitter and its particles are done
+count	How many particles live, for one emitter or all
+emitter_count	How many emitters
+clear	Removes an emitter's particles
+add_effect	A pooled one-shot effect from a preset
+add_effect_text	A one-shot effect from settings text
+spawn	Fires a one-shot effect in 3D
+spawn_2d	Fires a one-shot effect in 2D
+set_budget	The most particles
+set_threads	How many threads to use (0 uses every core)
+set_origin	Shifts the origin for large worlds
+add_ground	A ground plane particles bounce off
+add_plane	A plane particles bounce off
+add_box	A box particles bounce off
+add_sphere	A sphere particles bounce off
+clear_colliders	Removes every collider
+step	Moves everything on, culling against a 3D camera
+step_2d	Moves everything on, culling against a visible rectangle
+draw	Draws the particles in 3D
+draw_2d	Draws the particles in 2D
+spawned	How many particles were made in the last step
+limited	How many spawns the budget refused in the last step
+step_ms	How long the last step took

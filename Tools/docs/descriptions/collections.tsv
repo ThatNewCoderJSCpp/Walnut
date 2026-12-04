@@ -1,0 +1,1334 @@
+## std::errors
+collection_error	Thrown for an index out of range, an empty container where an element was needed, or a missing key
+## std::collections
+set_parallel_threads	How many threads the `parallel_` methods use by default (0 means one per core)
+parallel_threads	How many threads the `parallel_` methods use by default
+make_tuple	A `Tuple` of the values
+hash_address	A hash of a pointer's address
+hash_text	A hash of text
+hash_of	The hash an unordered map or set uses for a value
+HashKey	True for types that can be keys of unordered maps and sets
+hash_combine	Mixes another hash into a seed
+TrieSet	The same as `Trie`
+Pair	Two values: `first` and `second`
+Tuple	A fixed list of values of different types
+WhereQuery	A view of the elements that pass a test, to count, read or change in place
+Vector	A growable array
+Span	A view of elements stored one after another, without owning them
+DynamicArray	Fizmo's growable array: `Vector`'s methods plus front operations, unordered removal and many extras
+SmallVector	A growable array that keeps its first few elements inside the object
+LinkedList	A doubly linked list
+Deque	A double-ended queue: fast at both ends
+Stack	Last in, first out
+Queue	First in, first out
+PriorityQueue	Always gives the largest element first, or the smallest with `Largest = false`
+UnorderedMap	Keys to values, found by hash
+UnorderedSet	A set found by hash
+Map	Keys to values, kept sorted by key
+Set	A sorted set
+TrieMap	String keys to values, stored by prefix for prefix search and suggestions
+Trie	A set of strings stored by prefix
+Cache	A fixed-size map that forgets the least recently used entries
+OrderedMap	Keys to values, kept in the order they were added
+OrderedSet	A set kept in the order values were added
+Counter	Counts how many times each value appears
+DefaultMap	A map that makes a default value for a missing key
+Bitset	A fixed-size set of bits
+## std::collections::Pair
+first	The first value
+second	The second value
+constructor	Default values, or the two given
+## std::collections::Tuple
+size	How many values
+## std::collections::Vector
+constructor	Empty, `count` default elements, or `count` copies of `value`
+filled	`n` copies of `value`
+of	An array of the given elements
+size	How many elements
+capacity	How many elements fit before it has to grow
+empty	Whether it has no elements
+is_inline	Whether the elements still fit inside the object
+data	A pointer to the first element
+begin	The first element, for `for` loops
+end	Just past the last element
+rbegin	An iterator at the last element, going backwards
+rend	An iterator just before the first element
+backwards	A range that walks from the back
+check_bounds	Stops the program with an error if `index` is out of range
+operator[]	Element `index`, unchecked and fast. Use `at` for a checked read
+hardware_size	The size as a hardware integer
+at	Element `index`, checked
+front	The first element
+back	The last element
+reserve	Makes room for `wanted` elements
+push_back	Adds an element at the end
+emplace_back	Builds an element at the end from constructor arguments
+push_front	Adds an element at the front
+pop_back	Removes and gives back the last element
+pop_front	Removes and gives back the first element
+insert	Puts `value` in at `index`
+erase	Removes and gives back element `index`
+remove	Removes every element equal to `value`; gives how many
+resize	Changes the size, filling new elements with `T()` or `value`
+fill	Sets every element to `value`
+clear	Removes every element
+shrink_to_fit	Gives back unused capacity
+find	The index of the first element equal to `value`, or `std::npos`
+contains	Whether an element equals `value`
+extend	Adds every element of another vector
+reverse	Reverses the order in place
+as_span	A `Span` over the elements
+sort	Sorts smallest first (or by `comp`), keeping equal elements in order, picking the fastest method for the type
+sort_descending	Sorts largest first
+sort_by	Sorts by `key(x)`, keeping equal keys in order
+sort_by_descending	Sorts by `key(x)`, largest first
+stable_sort	Sorts, keeping equal elements in order
+sort_unstable	Sorts without keeping equal elements in order, at the same speed on every input
+sort_unstable_descending	Sorts largest first without keeping equal elements in order
+unstable_sort	The same as `sort_unstable`
+auto_sort	The fastest sort: returns at once when known sorted, and uses any order already there
+auto_sort_descending	The fastest sort, largest first
+stable_sort_by	The same as `sort_by`
+heap_sort	Sorts with heapsort
+quick_sort	Sorts with quicksort
+merge_sort	Sorts with merge sort
+insertion_sort	Sorts with insertion sort
+selection_sort	Sorts with selection sort
+bubble_sort	Sorts with bubble sort
+shell_sort	Sorts with Shell sort
+counting_sort	Sorts integers or characters by counting, largest first with `true`
+radix_sort	Sorts integers digit by digit
+partial_sort	Puts the `count` smallest elements, in order, at the front
+nth_element	Puts the element that belongs at `index` there, smaller before and larger after
+is_sorted	Whether it's in order
+is_sorted_descending	Whether it's in order from largest to smallest
+known_sorted	Whether it already knows it's sorted, without looking
+known_sorted_descending	Whether it already knows it's sorted largest first
+forget_sorted	Makes it forget its known order
+sorted	A sorted copy
+reversed	A reversed copy
+binary_search	Whether a sorted container has `value`
+lower_bound	The first index where `value` could go in a sorted container
+upper_bound	The last index where `value` could go
+binary_find	The index of `value` in a sorted container, or `std::npos`
+insert_sorted	Inserts into a sorted container, keeping it sorted; gives the index
+find_if	The index of the first element that passes `pred`, or `std::npos`
+find_last	The index of the last element equal to `value`, or `std::npos`
+find_last_if	The index of the last element that passes `pred`, or `std::npos`
+find_all	Every index holding `value`
+count	How many elements equal `value`
+count_if	How many pass `pred`
+contains_if	Whether an element passes `pred`
+all_of	Whether every element passes `pred`
+any_of	Whether some element passes `pred`
+none_of	Whether no element passes `pred`
+min_index	The index of the smallest element, or `std::npos`
+max_index	The index of the largest element, or `std::npos`
+min	The smallest element
+max	The largest element
+sum	The elements added up
+accumulate	`init` combined with every element by `op`
+for_each	Calls `func` on every element, which it may change
+for_each_indexed	Calls `func(index, element)` on every element
+transform	Replaces each element with `func(x)`
+map	A `Vector` of `func(x)` for each element
+filter	A copy with only the elements that pass `pred`
+remove_if	Removes the elements that pass `pred`; gives how many
+retain_if	Keeps only the elements that pass `pred`; gives how many were removed
+remove_at	Removes and gives back element `index`
+remove_unordered	Removes element `index` by moving the last element into its place, and gives it back
+swap_remove	The same as `remove_unordered`
+erase_unordered	The same as `remove_unordered`
+take_at_unordered	The same as `remove_unordered`
+remove_at_unordered	The same as `remove_unordered`
+remove_first_unordered	Removes the first element equal to `value` by filling from the end; gives whether there was one
+remove_all_unordered	Removes every element equal to `value`, filling from the end; gives how many
+remove_if_unordered	Removes the elements that pass `drop`, filling from the end; gives how many
+retain_if_unordered	Keeps the elements that pass `keep`, filling from the end; gives how many were removed
+remove_range_unordered	Removes a range by filling the hole from the end
+take_front_unordered	Removes the first element by moving the last into its place, and gives it back
+pop_front_unordered	The same as `take_front_unordered`
+remove_first	Removes the first element equal to `value`; gives whether there was one
+unique	Removes repeats that are next to each other; gives how many
+deduplicate	Removes every repeat, keeping the first of each value; gives how many
+distinct	A copy with every repeat removed
+replace	Replaces every `old_value` with `new_value`; gives how many
+replace_if	Replaces every element that passes `pred`; gives how many
+rotate_left	Rotates towards the front by `steps`
+rotate_right	Rotates towards the back by `steps`
+shuffle	Puts the elements in a random order
+swap_items	Swaps two elements
+partition	Moves the elements that pass `pred` to the front; gives how many
+stable_partition	The same, keeping each group's order
+append	Adds an element at the end
+prepend	Adds an element at the front
+insert_n	Inserts `count` copies of `value` at `index`
+insert_all	Inserts every element of another container at `index`
+append_n	Adds `count` copies of `value` at the end
+insert_unordered	Puts `value` at `index` and moves the old element there to the end
+take	A copy of the first `count` elements
+skip	A copy without the first `count` elements
+slice	A copy of the elements from `start` up to `stop`
+sliced	What a `[start:stop:step]` slice calls; a `step` of 0 throws a `collection_error`
+starts_with	Whether it begins with another container's elements
+ends_with	Whether it ends with another container's elements
+where	A `WhereQuery` over the elements equal to `value` or passing `pred`
+where_indices	A `WhereQuery` over the elements at `indices`
+all	A `WhereQuery` over every element
+swap	Exchanges contents with another
+remaining_capacity	`capacity() - size()`
+memory_usage	Bytes used, capacity included
+max_size	The most elements it could ever hold
+needs_reallocation	Whether adding one (or `count`) more would make it grow
+is_valid_index	Whether `index` is in range
+middle_index	`size() / 2`
+try_reserve	Reserves room, giving `false` instead of an error when memory runs out
+ensure_capacity	Makes sure there's room for `wanted` elements
+shrink	Gives back unused capacity
+deallocate	Frees the storage, leaving it empty
+release	Hands the elements over as a plain array the caller must `delete[]`, leaving it empty
+assign	Replaces the contents with `count` copies of `value`
+with_capacity	An empty array with room for `wanted` elements
+resize_uninit	Resizes without filling new elements (hardware types only)
+get	Element `index`, checked
+checked	Element `index`, checked
+get_or	Element `index`, or `fallback` when out of range
+middle	The element at `size() / 2`
+cbegin	A read-only pointer to the first element
+cend	A read-only pointer just past the last element
+crbegin	A read-only iterator at the last element, going backwards
+crend	A read-only iterator before the first element
+span	A `Span` over the elements, or over `start` to `stop`
+to_array	A copy
+copy	A copy
+copy_from	Replaces the contents with a copy of another's
+move_from	Takes another's contents, leaving it empty
+emplace	Builds an element at `index` from constructor arguments
+emplace_front	Builds an element at the front
+pop_back_count	Removes the last `count` elements and gives them back
+pop_front_count	Removes the first `count` elements and gives them back
+remove_back	Removes the last element, or the last `count`
+remove_front	Removes the first element, or the first `count`
+pop	Removes and gives back element `index`
+pop_at	The same as `pop`
+pop_unordered	Removes element `index` (or a range) by filling from the end, and gives it back
+pop_at_unordered	The same as `pop_unordered`
+pop_if	Removes every element that passes `pred` and gives them back, keeping order
+pop_if_unordered	The same, filling from the end
+pop_by_value	Removes every element equal to `value` and gives them back
+pop_by_value_unordered	The same, filling from the end
+remove_by_value	Removes every element equal to `value`; gives how many
+remove_by_value_unordered	The same, filling from the end
+take_range	Moves elements `start` to `stop` out of `source` onto the end of this one
+replace_at	Sets the elements at `indices` to `value`
+replace_by_value	Replaces every `old_value` with `new_value`; gives how many
+copy_within	Copies `count` elements from `source` to `target` inside the array
+move_within	Moves `count` elements from `source` to `target` inside the array
+swap_ranges	Swaps two runs of `count` elements
+reset	Sets every element to `T()`
+deep_reset	Sets every element to `T()`
+generate	Sets every element (or a range) to `make()`
+iota	Sets the elements to `start`, `start + step`, and so on
+transform_in_place	Replaces each element (or a range) with `func(x)`
+partition_in_place	The same as `partition`
+stable_partition_in_place	The same as `stable_partition`
+unsecure_shuffle	The same as `shuffle`
+count_value	How many elements equal `value`, in all or a range
+index_of	The index of the first element equal to `value`, or `std::npos`
+find_indices	Every index holding `value`
+find_indices_if	Every index whose element passes `pred`
+find_subsequence	Where another array first appears as a run, or `std::npos`
+find_last_subsequence	Where another array last appears as a run, or `std::npos`
+contains_subsequence	Whether another array appears as a run
+count_subsequence	How many times another array appears as a run
+min_max	The smallest and largest elements
+min_max_index	The indexes of the smallest and largest elements
+min_element_index	The index of the smallest element
+max_element_index	The index of the largest element
+equal_range	In a sorted array, the run of indexes holding `value`
+exponential_search	Finds `value` in a sorted array by doubling steps
+fibonacci_search	Finds `value` in a sorted array with Fibonacci steps
+mean	The average
+product	The elements multiplied
+frequency	Each distinct element with how often it appears, in order of first appearance
+hash	A hash of the elements
+equals	Whether two arrays hold equal elements (by `same` if given)
+compare	Negative, zero or positive as this sorts before, with or after `other`
+accumulate_if	`init` combined by `op` with the elements that pass `pred`
+reduce	The elements combined by `op`, from the left
+fold_right	The elements combined by `op`, from the right
+scan	Every running result of combining the elements by `op`
+prefix_sum	The running totals
+map_indexed	A `Vector` of `func(index, x)`
+filter_indexed	A copy with only the elements where `pred(index, x)` is true
+flat_map	Every `func(x)` joined into one `Vector`
+zip_with	A `Vector` of `func(a, b)` for pairs from both arrays
+take_while	A copy of the elements before the first one that fails `pred`
+drop_while	A copy from the first element that fails `pred` on
+group_by	The elements grouped by `key(x)`
+chunks	Spans of `chunk_size` elements (the last may be shorter)
+windows	Every run of `window_size` elements, as spans
+split	The pieces between each `delimiter`
+split_if	The pieces between the elements that pass `is_delimiter`
+concat	A copy with another array's elements added
+union_with	The elements in either array, without repeats
+intersect	The elements in both arrays
+difference	The elements not in `other`
+stable_sorted	A sorted copy, keeping equal elements in order
+counting_sort_desc	Counting sort, largest first
+radix_sort_lsd	Radix sort from the least significant digit
+radix_sort_msd	Radix sort from the most significant digit
+radix_sort_lsd_desc	LSD radix sort, largest first
+radix_sort_msd_desc	MSD radix sort, largest first
+parallel_for_each	`for_each` split over `threads` threads (0 means one per core)
+parallel_for_each_indexed	`for_each_indexed` split over threads
+parallel_transform	`transform` split over threads
+parallel_count_if	`count_if` split over threads
+parallel_find_if	`find_if` split over threads
+parallel_any_of	`any_of` split over threads
+parallel_all_of	`all_of` split over threads
+parallel_none_of	`none_of` split over threads
+parallel_reduce	The elements combined by `combine` from `init`, split over threads; `combine` must not care about order
+parallel_sort	`sort_unstable` split over threads
+parallel_stable_sort	`stable_sort` split over threads
+parallel_count	`count` split over threads
+parallel_find	`find` split over threads
+parallel_contains	`contains` split over threads
+parallel_min_index	`min_index` split over threads
+parallel_max_index	`max_index` split over threads
+parallel_sum	`sum` split over threads
+parallel_min	`min` split over threads
+parallel_max	`max` split over threads
+## std::collections::DynamicArray
+constructor	Empty, `count` default elements, or `count` copies of `value`
+filled	`n` copies of `value`
+of	An array of the given elements
+size	How many elements
+capacity	How many elements fit before it has to grow
+empty	Whether it has no elements
+is_inline	Whether the elements still fit inside the object
+data	A pointer to the first element
+begin	The first element, for `for` loops
+end	Just past the last element
+rbegin	An iterator at the last element, going backwards
+rend	An iterator just before the first element
+backwards	A range that walks from the back
+check_bounds	Stops the program with an error if `index` is out of range
+operator[]	Element `index`, unchecked and fast. Use `at` for a checked read
+hardware_size	The size as a hardware integer
+at	Element `index`, checked
+front	The first element
+back	The last element
+reserve	Makes room for `wanted` elements
+push_back	Adds an element at the end
+emplace_back	Builds an element at the end from constructor arguments
+push_front	Adds an element at the front
+pop_back	Removes and gives back the last element
+pop_front	Removes and gives back the first element
+insert	Puts `value` in at `index`
+erase	Removes and gives back element `index`
+remove	Removes every element equal to `value`; gives how many
+resize	Changes the size, filling new elements with `T()` or `value`
+fill	Sets every element to `value`
+clear	Removes every element
+shrink_to_fit	Gives back unused capacity
+find	The index of the first element equal to `value`, or `std::npos`
+contains	Whether an element equals `value`
+extend	Adds every element of another vector
+reverse	Reverses the order in place
+as_span	A `Span` over the elements
+sort	Sorts smallest first (or by `comp`), keeping equal elements in order, picking the fastest method for the type
+sort_descending	Sorts largest first
+sort_by	Sorts by `key(x)`, keeping equal keys in order
+sort_by_descending	Sorts by `key(x)`, largest first
+stable_sort	Sorts, keeping equal elements in order
+sort_unstable	Sorts without keeping equal elements in order, at the same speed on every input
+sort_unstable_descending	Sorts largest first without keeping equal elements in order
+unstable_sort	The same as `sort_unstable`
+auto_sort	The fastest sort: returns at once when known sorted, and uses any order already there
+auto_sort_descending	The fastest sort, largest first
+stable_sort_by	The same as `sort_by`
+heap_sort	Sorts with heapsort
+quick_sort	Sorts with quicksort
+merge_sort	Sorts with merge sort
+insertion_sort	Sorts with insertion sort
+selection_sort	Sorts with selection sort
+bubble_sort	Sorts with bubble sort
+shell_sort	Sorts with Shell sort
+counting_sort	Sorts integers or characters by counting, largest first with `true`
+radix_sort	Sorts integers digit by digit
+partial_sort	Puts the `count` smallest elements, in order, at the front
+nth_element	Puts the element that belongs at `index` there, smaller before and larger after
+is_sorted	Whether it's in order
+is_sorted_descending	Whether it's in order from largest to smallest
+known_sorted	Whether it already knows it's sorted, without looking
+known_sorted_descending	Whether it already knows it's sorted largest first
+forget_sorted	Makes it forget its known order
+sorted	A sorted copy
+reversed	A reversed copy
+binary_search	Whether a sorted container has `value`
+lower_bound	The first index where `value` could go in a sorted container
+upper_bound	The last index where `value` could go
+binary_find	The index of `value` in a sorted container, or `std::npos`
+insert_sorted	Inserts into a sorted container, keeping it sorted; gives the index
+find_if	The index of the first element that passes `pred`, or `std::npos`
+find_last	The index of the last element equal to `value`, or `std::npos`
+find_last_if	The index of the last element that passes `pred`, or `std::npos`
+find_all	Every index holding `value`
+count	How many elements equal `value`
+count_if	How many pass `pred`
+contains_if	Whether an element passes `pred`
+all_of	Whether every element passes `pred`
+any_of	Whether some element passes `pred`
+none_of	Whether no element passes `pred`
+min_index	The index of the smallest element, or `std::npos`
+max_index	The index of the largest element, or `std::npos`
+min	The smallest element
+max	The largest element
+sum	The elements added up
+accumulate	`init` combined with every element by `op`
+for_each	Calls `func` on every element, which it may change
+for_each_indexed	Calls `func(index, element)` on every element
+transform	Replaces each element with `func(x)`
+map	A `Vector` of `func(x)` for each element
+filter	A copy with only the elements that pass `pred`
+remove_if	Removes the elements that pass `pred`; gives how many
+retain_if	Keeps only the elements that pass `pred`; gives how many were removed
+remove_at	Removes and gives back element `index`
+remove_unordered	Removes element `index` by moving the last element into its place, and gives it back
+swap_remove	The same as `remove_unordered`
+erase_unordered	The same as `remove_unordered`
+take_at_unordered	The same as `remove_unordered`
+remove_at_unordered	The same as `remove_unordered`
+remove_first_unordered	Removes the first element equal to `value` by filling from the end; gives whether there was one
+remove_all_unordered	Removes every element equal to `value`, filling from the end; gives how many
+remove_if_unordered	Removes the elements that pass `drop`, filling from the end; gives how many
+retain_if_unordered	Keeps the elements that pass `keep`, filling from the end; gives how many were removed
+remove_range_unordered	Removes a range by filling the hole from the end
+take_front_unordered	Removes the first element by moving the last into its place, and gives it back
+pop_front_unordered	The same as `take_front_unordered`
+remove_first	Removes the first element equal to `value`; gives whether there was one
+unique	Removes repeats that are next to each other; gives how many
+deduplicate	Removes every repeat, keeping the first of each value; gives how many
+distinct	A copy with every repeat removed
+replace	Replaces every `old_value` with `new_value`; gives how many
+replace_if	Replaces every element that passes `pred`; gives how many
+rotate_left	Rotates towards the front by `steps`
+rotate_right	Rotates towards the back by `steps`
+shuffle	Puts the elements in a random order
+swap_items	Swaps two elements
+partition	Moves the elements that pass `pred` to the front; gives how many
+stable_partition	The same, keeping each group's order
+append	Adds an element at the end
+prepend	Adds an element at the front
+insert_n	Inserts `count` copies of `value` at `index`
+insert_all	Inserts every element of another container at `index`
+append_n	Adds `count` copies of `value` at the end
+insert_unordered	Puts `value` at `index` and moves the old element there to the end
+take	A copy of the first `count` elements
+skip	A copy without the first `count` elements
+slice	A copy of the elements from `start` up to `stop`
+sliced	What a `[start:stop:step]` slice calls; a `step` of 0 throws a `collection_error`
+starts_with	Whether it begins with another container's elements
+ends_with	Whether it ends with another container's elements
+where	A `WhereQuery` over the elements equal to `value` or passing `pred`
+where_indices	A `WhereQuery` over the elements at `indices`
+all	A `WhereQuery` over every element
+swap	Exchanges contents with another
+remaining_capacity	`capacity() - size()`
+memory_usage	Bytes used, capacity included
+max_size	The most elements it could ever hold
+needs_reallocation	Whether adding one (or `count`) more would make it grow
+is_valid_index	Whether `index` is in range
+middle_index	`size() / 2`
+try_reserve	Reserves room, giving `false` instead of an error when memory runs out
+ensure_capacity	Makes sure there's room for `wanted` elements
+shrink	Gives back unused capacity
+deallocate	Frees the storage, leaving it empty
+release	Hands the elements over as a plain array the caller must `delete[]`, leaving it empty
+assign	Replaces the contents with `count` copies of `value`
+with_capacity	An empty array with room for `wanted` elements
+resize_uninit	Resizes without filling new elements (hardware types only)
+get	Element `index`, checked
+checked	Element `index`, checked
+get_or	Element `index`, or `fallback` when out of range
+middle	The element at `size() / 2`
+cbegin	A read-only pointer to the first element
+cend	A read-only pointer just past the last element
+crbegin	A read-only iterator at the last element, going backwards
+crend	A read-only iterator before the first element
+span	A `Span` over the elements, or over `start` to `stop`
+to_array	A copy
+copy	A copy
+copy_from	Replaces the contents with a copy of another's
+move_from	Takes another's contents, leaving it empty
+emplace	Builds an element at `index` from constructor arguments
+emplace_front	Builds an element at the front
+pop_back_count	Removes the last `count` elements and gives them back
+pop_front_count	Removes the first `count` elements and gives them back
+remove_back	Removes the last element, or the last `count`
+remove_front	Removes the first element, or the first `count`
+pop	Removes and gives back element `index`
+pop_at	The same as `pop`
+pop_unordered	Removes element `index` (or a range) by filling from the end, and gives it back
+pop_at_unordered	The same as `pop_unordered`
+pop_if	Removes every element that passes `pred` and gives them back, keeping order
+pop_if_unordered	The same, filling from the end
+pop_by_value	Removes every element equal to `value` and gives them back
+pop_by_value_unordered	The same, filling from the end
+remove_by_value	Removes every element equal to `value`; gives how many
+remove_by_value_unordered	The same, filling from the end
+take_range	Moves elements `start` to `stop` out of `source` onto the end of this one
+replace_at	Sets the elements at `indices` to `value`
+replace_by_value	Replaces every `old_value` with `new_value`; gives how many
+copy_within	Copies `count` elements from `source` to `target` inside the array
+move_within	Moves `count` elements from `source` to `target` inside the array
+swap_ranges	Swaps two runs of `count` elements
+reset	Sets every element to `T()`
+deep_reset	Sets every element to `T()`
+generate	Sets every element (or a range) to `make()`
+iota	Sets the elements to `start`, `start + step`, and so on
+transform_in_place	Replaces each element (or a range) with `func(x)`
+partition_in_place	The same as `partition`
+stable_partition_in_place	The same as `stable_partition`
+unsecure_shuffle	The same as `shuffle`
+count_value	How many elements equal `value`, in all or a range
+index_of	The index of the first element equal to `value`, or `std::npos`
+find_indices	Every index holding `value`
+find_indices_if	Every index whose element passes `pred`
+find_subsequence	Where another array first appears as a run, or `std::npos`
+find_last_subsequence	Where another array last appears as a run, or `std::npos`
+contains_subsequence	Whether another array appears as a run
+count_subsequence	How many times another array appears as a run
+min_max	The smallest and largest elements
+min_max_index	The indexes of the smallest and largest elements
+min_element_index	The index of the smallest element
+max_element_index	The index of the largest element
+equal_range	In a sorted array, the run of indexes holding `value`
+exponential_search	Finds `value` in a sorted array by doubling steps
+fibonacci_search	Finds `value` in a sorted array with Fibonacci steps
+mean	The average
+product	The elements multiplied
+frequency	Each distinct element with how often it appears, in order of first appearance
+hash	A hash of the elements
+equals	Whether two arrays hold equal elements (by `same` if given)
+compare	Negative, zero or positive as this sorts before, with or after `other`
+accumulate_if	`init` combined by `op` with the elements that pass `pred`
+reduce	The elements combined by `op`, from the left
+fold_right	The elements combined by `op`, from the right
+scan	Every running result of combining the elements by `op`
+prefix_sum	The running totals
+map_indexed	A `Vector` of `func(index, x)`
+filter_indexed	A copy with only the elements where `pred(index, x)` is true
+flat_map	Every `func(x)` joined into one `Vector`
+zip_with	A `Vector` of `func(a, b)` for pairs from both arrays
+take_while	A copy of the elements before the first one that fails `pred`
+drop_while	A copy from the first element that fails `pred` on
+group_by	The elements grouped by `key(x)`
+chunks	Spans of `chunk_size` elements (the last may be shorter)
+windows	Every run of `window_size` elements, as spans
+split	The pieces between each `delimiter`
+split_if	The pieces between the elements that pass `is_delimiter`
+concat	A copy with another array's elements added
+union_with	The elements in either array, without repeats
+intersect	The elements in both arrays
+difference	The elements not in `other`
+stable_sorted	A sorted copy, keeping equal elements in order
+counting_sort_desc	Counting sort, largest first
+radix_sort_lsd	Radix sort from the least significant digit
+radix_sort_msd	Radix sort from the most significant digit
+radix_sort_lsd_desc	LSD radix sort, largest first
+radix_sort_msd_desc	MSD radix sort, largest first
+parallel_for_each	`for_each` split over `threads` threads (0 means one per core)
+parallel_for_each_indexed	`for_each_indexed` split over threads
+parallel_transform	`transform` split over threads
+parallel_count_if	`count_if` split over threads
+parallel_find_if	`find_if` split over threads
+parallel_any_of	`any_of` split over threads
+parallel_all_of	`all_of` split over threads
+parallel_none_of	`none_of` split over threads
+parallel_reduce	The elements combined by `combine` from `init`, split over threads; `combine` must not care about order
+parallel_sort	`sort_unstable` split over threads
+parallel_stable_sort	`stable_sort` split over threads
+parallel_count	`count` split over threads
+parallel_find	`find` split over threads
+parallel_contains	`contains` split over threads
+parallel_min_index	`min_index` split over threads
+parallel_max_index	`max_index` split over threads
+parallel_sum	`sum` split over threads
+parallel_min	`min` split over threads
+parallel_max	`max` split over threads
+## std::collections::SmallVector
+constructor	Empty, `count` default elements, or `count` copies of `value`
+filled	`n` copies of `value`
+of	An array of the given elements
+size	How many elements
+capacity	How many elements fit before it has to grow
+empty	Whether it has no elements
+is_inline	Whether the elements still fit inside the object
+data	A pointer to the first element
+begin	The first element, for `for` loops
+end	Just past the last element
+rbegin	An iterator at the last element, going backwards
+rend	An iterator just before the first element
+backwards	A range that walks from the back
+check_bounds	Stops the program with an error if `index` is out of range
+operator[]	Element `index`, unchecked and fast. Use `at` for a checked read
+hardware_size	The size as a hardware integer
+at	Element `index`, checked
+front	The first element
+back	The last element
+reserve	Makes room for `wanted` elements
+push_back	Adds an element at the end
+emplace_back	Builds an element at the end from constructor arguments
+push_front	Adds an element at the front
+pop_back	Removes and gives back the last element
+pop_front	Removes and gives back the first element
+insert	Puts `value` in at `index`
+erase	Removes and gives back element `index`
+remove	Removes every element equal to `value`; gives how many
+resize	Changes the size, filling new elements with `T()` or `value`
+fill	Sets every element to `value`
+clear	Removes every element
+shrink_to_fit	Gives back unused capacity
+find	The index of the first element equal to `value`, or `std::npos`
+contains	Whether an element equals `value`
+extend	Adds every element of another vector
+reverse	Reverses the order in place
+as_span	A `Span` over the elements
+sort	Sorts smallest first (or by `comp`), keeping equal elements in order, picking the fastest method for the type
+sort_descending	Sorts largest first
+sort_by	Sorts by `key(x)`, keeping equal keys in order
+sort_by_descending	Sorts by `key(x)`, largest first
+stable_sort	Sorts, keeping equal elements in order
+sort_unstable	Sorts without keeping equal elements in order, at the same speed on every input
+sort_unstable_descending	Sorts largest first without keeping equal elements in order
+unstable_sort	The same as `sort_unstable`
+auto_sort	The fastest sort: returns at once when known sorted, and uses any order already there
+auto_sort_descending	The fastest sort, largest first
+stable_sort_by	The same as `sort_by`
+heap_sort	Sorts with heapsort
+quick_sort	Sorts with quicksort
+merge_sort	Sorts with merge sort
+insertion_sort	Sorts with insertion sort
+selection_sort	Sorts with selection sort
+bubble_sort	Sorts with bubble sort
+shell_sort	Sorts with Shell sort
+counting_sort	Sorts integers or characters by counting, largest first with `true`
+radix_sort	Sorts integers digit by digit
+partial_sort	Puts the `count` smallest elements, in order, at the front
+nth_element	Puts the element that belongs at `index` there, smaller before and larger after
+is_sorted	Whether it's in order
+is_sorted_descending	Whether it's in order from largest to smallest
+known_sorted	Whether it already knows it's sorted, without looking
+known_sorted_descending	Whether it already knows it's sorted largest first
+forget_sorted	Makes it forget its known order
+sorted	A sorted copy
+reversed	A reversed copy
+binary_search	Whether a sorted container has `value`
+lower_bound	The first index where `value` could go in a sorted container
+upper_bound	The last index where `value` could go
+binary_find	The index of `value` in a sorted container, or `std::npos`
+insert_sorted	Inserts into a sorted container, keeping it sorted; gives the index
+find_if	The index of the first element that passes `pred`, or `std::npos`
+find_last	The index of the last element equal to `value`, or `std::npos`
+find_last_if	The index of the last element that passes `pred`, or `std::npos`
+find_all	Every index holding `value`
+count	How many elements equal `value`
+count_if	How many pass `pred`
+contains_if	Whether an element passes `pred`
+all_of	Whether every element passes `pred`
+any_of	Whether some element passes `pred`
+none_of	Whether no element passes `pred`
+min_index	The index of the smallest element, or `std::npos`
+max_index	The index of the largest element, or `std::npos`
+min	The smallest element
+max	The largest element
+sum	The elements added up
+accumulate	`init` combined with every element by `op`
+for_each	Calls `func` on every element, which it may change
+for_each_indexed	Calls `func(index, element)` on every element
+transform	Replaces each element with `func(x)`
+map	A `Vector` of `func(x)` for each element
+filter	A copy with only the elements that pass `pred`
+remove_if	Removes the elements that pass `pred`; gives how many
+retain_if	Keeps only the elements that pass `pred`; gives how many were removed
+remove_at	Removes and gives back element `index`
+remove_unordered	Removes element `index` by moving the last element into its place, and gives it back
+swap_remove	The same as `remove_unordered`
+erase_unordered	The same as `remove_unordered`
+take_at_unordered	The same as `remove_unordered`
+remove_at_unordered	The same as `remove_unordered`
+remove_first_unordered	Removes the first element equal to `value` by filling from the end; gives whether there was one
+remove_all_unordered	Removes every element equal to `value`, filling from the end; gives how many
+remove_if_unordered	Removes the elements that pass `drop`, filling from the end; gives how many
+retain_if_unordered	Keeps the elements that pass `keep`, filling from the end; gives how many were removed
+remove_range_unordered	Removes a range by filling the hole from the end
+take_front_unordered	Removes the first element by moving the last into its place, and gives it back
+pop_front_unordered	The same as `take_front_unordered`
+remove_first	Removes the first element equal to `value`; gives whether there was one
+unique	Removes repeats that are next to each other; gives how many
+deduplicate	Removes every repeat, keeping the first of each value; gives how many
+distinct	A copy with every repeat removed
+replace	Replaces every `old_value` with `new_value`; gives how many
+replace_if	Replaces every element that passes `pred`; gives how many
+rotate_left	Rotates towards the front by `steps`
+rotate_right	Rotates towards the back by `steps`
+shuffle	Puts the elements in a random order
+swap_items	Swaps two elements
+partition	Moves the elements that pass `pred` to the front; gives how many
+stable_partition	The same, keeping each group's order
+append	Adds an element at the end
+prepend	Adds an element at the front
+insert_n	Inserts `count` copies of `value` at `index`
+insert_all	Inserts every element of another container at `index`
+append_n	Adds `count` copies of `value` at the end
+insert_unordered	Puts `value` at `index` and moves the old element there to the end
+take	A copy of the first `count` elements
+skip	A copy without the first `count` elements
+slice	A copy of the elements from `start` up to `stop`
+sliced	What a `[start:stop:step]` slice calls; a `step` of 0 throws a `collection_error`
+starts_with	Whether it begins with another container's elements
+ends_with	Whether it ends with another container's elements
+where	A `WhereQuery` over the elements equal to `value` or passing `pred`
+where_indices	A `WhereQuery` over the elements at `indices`
+all	A `WhereQuery` over every element
+swap	Exchanges contents with another
+remaining_capacity	`capacity() - size()`
+memory_usage	Bytes used, capacity included
+max_size	The most elements it could ever hold
+needs_reallocation	Whether adding one (or `count`) more would make it grow
+is_valid_index	Whether `index` is in range
+middle_index	`size() / 2`
+try_reserve	Reserves room, giving `false` instead of an error when memory runs out
+ensure_capacity	Makes sure there's room for `wanted` elements
+shrink	Gives back unused capacity
+deallocate	Frees the storage, leaving it empty
+release	Hands the elements over as a plain array the caller must `delete[]`, leaving it empty
+assign	Replaces the contents with `count` copies of `value`
+with_capacity	An empty array with room for `wanted` elements
+resize_uninit	Resizes without filling new elements (hardware types only)
+get	Element `index`, checked
+checked	Element `index`, checked
+get_or	Element `index`, or `fallback` when out of range
+middle	The element at `size() / 2`
+cbegin	A read-only pointer to the first element
+cend	A read-only pointer just past the last element
+crbegin	A read-only iterator at the last element, going backwards
+crend	A read-only iterator before the first element
+span	A `Span` over the elements, or over `start` to `stop`
+to_array	A copy
+copy	A copy
+copy_from	Replaces the contents with a copy of another's
+move_from	Takes another's contents, leaving it empty
+emplace	Builds an element at `index` from constructor arguments
+emplace_front	Builds an element at the front
+pop_back_count	Removes the last `count` elements and gives them back
+pop_front_count	Removes the first `count` elements and gives them back
+remove_back	Removes the last element, or the last `count`
+remove_front	Removes the first element, or the first `count`
+pop	Removes and gives back element `index`
+pop_at	The same as `pop`
+pop_unordered	Removes element `index` (or a range) by filling from the end, and gives it back
+pop_at_unordered	The same as `pop_unordered`
+pop_if	Removes every element that passes `pred` and gives them back, keeping order
+pop_if_unordered	The same, filling from the end
+pop_by_value	Removes every element equal to `value` and gives them back
+pop_by_value_unordered	The same, filling from the end
+remove_by_value	Removes every element equal to `value`; gives how many
+remove_by_value_unordered	The same, filling from the end
+take_range	Moves elements `start` to `stop` out of `source` onto the end of this one
+replace_at	Sets the elements at `indices` to `value`
+replace_by_value	Replaces every `old_value` with `new_value`; gives how many
+copy_within	Copies `count` elements from `source` to `target` inside the array
+move_within	Moves `count` elements from `source` to `target` inside the array
+swap_ranges	Swaps two runs of `count` elements
+reset	Sets every element to `T()`
+deep_reset	Sets every element to `T()`
+generate	Sets every element (or a range) to `make()`
+iota	Sets the elements to `start`, `start + step`, and so on
+transform_in_place	Replaces each element (or a range) with `func(x)`
+partition_in_place	The same as `partition`
+stable_partition_in_place	The same as `stable_partition`
+unsecure_shuffle	The same as `shuffle`
+count_value	How many elements equal `value`, in all or a range
+index_of	The index of the first element equal to `value`, or `std::npos`
+find_indices	Every index holding `value`
+find_indices_if	Every index whose element passes `pred`
+find_subsequence	Where another array first appears as a run, or `std::npos`
+find_last_subsequence	Where another array last appears as a run, or `std::npos`
+contains_subsequence	Whether another array appears as a run
+count_subsequence	How many times another array appears as a run
+min_max	The smallest and largest elements
+min_max_index	The indexes of the smallest and largest elements
+min_element_index	The index of the smallest element
+max_element_index	The index of the largest element
+equal_range	In a sorted array, the run of indexes holding `value`
+exponential_search	Finds `value` in a sorted array by doubling steps
+fibonacci_search	Finds `value` in a sorted array with Fibonacci steps
+mean	The average
+product	The elements multiplied
+frequency	Each distinct element with how often it appears, in order of first appearance
+hash	A hash of the elements
+equals	Whether two arrays hold equal elements (by `same` if given)
+compare	Negative, zero or positive as this sorts before, with or after `other`
+accumulate_if	`init` combined by `op` with the elements that pass `pred`
+reduce	The elements combined by `op`, from the left
+fold_right	The elements combined by `op`, from the right
+scan	Every running result of combining the elements by `op`
+prefix_sum	The running totals
+map_indexed	A `Vector` of `func(index, x)`
+filter_indexed	A copy with only the elements where `pred(index, x)` is true
+flat_map	Every `func(x)` joined into one `Vector`
+zip_with	A `Vector` of `func(a, b)` for pairs from both arrays
+take_while	A copy of the elements before the first one that fails `pred`
+drop_while	A copy from the first element that fails `pred` on
+group_by	The elements grouped by `key(x)`
+chunks	Spans of `chunk_size` elements (the last may be shorter)
+windows	Every run of `window_size` elements, as spans
+split	The pieces between each `delimiter`
+split_if	The pieces between the elements that pass `is_delimiter`
+concat	A copy with another array's elements added
+union_with	The elements in either array, without repeats
+intersect	The elements in both arrays
+difference	The elements not in `other`
+stable_sorted	A sorted copy, keeping equal elements in order
+counting_sort_desc	Counting sort, largest first
+radix_sort_lsd	Radix sort from the least significant digit
+radix_sort_msd	Radix sort from the most significant digit
+radix_sort_lsd_desc	LSD radix sort, largest first
+radix_sort_msd_desc	MSD radix sort, largest first
+parallel_for_each	`for_each` split over `threads` threads (0 means one per core)
+parallel_for_each_indexed	`for_each_indexed` split over threads
+parallel_transform	`transform` split over threads
+parallel_count_if	`count_if` split over threads
+parallel_find_if	`find_if` split over threads
+parallel_any_of	`any_of` split over threads
+parallel_all_of	`all_of` split over threads
+parallel_none_of	`none_of` split over threads
+parallel_reduce	The elements combined by `combine` from `init`, split over threads; `combine` must not care about order
+parallel_sort	`sort_unstable` split over threads
+parallel_stable_sort	`stable_sort` split over threads
+parallel_count	`count` split over threads
+parallel_find	`find` split over threads
+parallel_contains	`contains` split over threads
+parallel_min_index	`min_index` split over threads
+parallel_max_index	`max_index` split over threads
+parallel_sum	`sum` split over threads
+parallel_min	`min` split over threads
+parallel_max	`max` split over threads
+## std::collections::Vector
+constructor	Empty, or from the given elements
+filled	`n` copies of `value`
+## std::collections::Span
+constructor	An empty span, or one over elements
+size	How many elements
+empty	Whether it has none
+data	A pointer to the first
+begin	The first element
+end	Just past the last
+rbegin	An iterator at the last element, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+operator[]	Element `index`
+at	Element `index`, checked
+front	The first element
+back	The last element
+subspan	A span over `count` elements from `start`
+first	A span over the first `count`
+last	A span over the last `count`
+find	The index of `value`, or `std::npos`
+contains	Whether an element equals `value`
+fill	Sets every element
+sort	Sorts the elements in place
+## std::collections::WhereQuery
+constructor	An empty query
+matching	A query of the elements that pass `pred`
+equal_to	A query of the elements equal to `value`
+at_indices	A query of the elements at `indices`
+count	How many elements match
+size	How many elements match
+empty	Whether none match
+index	The index of match `i`
+first_index	The index of the first match, or `std::npos`
+last_index	The index of the last match, or `std::npos`
+contains_index	Whether the element at `index` matches
+indices	Every matching index
+operator[]	Match `i`
+at	Match `i`, checked
+first_value	The first match
+last_value	The last match
+values	Copies of the matches
+to_vector	Copies of the matches
+first	A query of the first `n` matches
+take	A query of the first `n` matches
+last	A query of the last `n` matches
+skip	A query without the first `n` matches
+skip_last	A query without the last `n` matches
+slice	A query of matches `start` to `stop`
+range	A query of the matches between two indexes
+step	Every `n`th match
+even	The matches at even positions
+odd	The matches at odd positions
+where	Also requiring `pred`
+where_not	Also requiring `pred` to fail
+where_indexed	Also requiring `pred(index, x)`
+invert	The elements that don't match
+union_with	The elements in either query
+intersect_with	The elements in both queries
+except	The elements in this query but not `other`
+or_where	Also taking the elements that pass `pred`
+count_if	How many matches pass `pred`
+all_of	Whether every match passes `pred`
+any_of	Whether some match passes `pred`
+none_of	Whether no match passes `pred`
+sum	The matches added up
+min_index	The index of the smallest match
+max_index	The index of the largest match
+min_value	The smallest match
+max_value	The largest match
+for_each	Calls `func` on each match, which it may change
+for_each_indexed	Calls `func(index, x)` on each match
+transform	Replaces each match with `func(x)`
+map	A `Vector` of `func(x)` for each match
+replace	Sets every match to `value`
+fill	Sets every match to `value`
+remove	Removes the matches from the container; gives how many
+pop	Removes the matches and gives them back
+extract	Removes the matches and gives them back
+sort	Sorts the matches among their own positions
+sort_descending	Sorts the matches largest first
+stable_sort	Sorts the matches, keeping equal ones in order
+sort_by	Sorts the matches by `key(x)`
+sort_by_descending	Sorts the matches by `key(x)`, largest first
+reverse	Reverses the matches among their positions
+rotate_left	Rotates the matches towards the front
+rotate_right	Rotates the matches towards the back
+shuffle	Shuffles the matches among their positions
+copy_to	Copies the matches onto the end of another container
+move_to	Moves the matches onto the end of another container
+insert_before	Inserts `value` before each match
+insert_after	Inserts `value` after each match
+## std::collections::LinkedList
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	Empty, or from the given elements
+operator=	Replaces the contents with a copy of another's
+size	How many elements
+empty	Whether it has none
+begin	The first element, for `for` loops
+end	Just past the last
+rbegin	An iterator at the last element, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+front	The first element
+back	The last element
+push_back	Adds at the end
+push_front	Adds at the front
+pop_back	Removes and gives back the last element
+pop_front	Removes and gives back the first element
+operator[]	Element `index`
+at	Element `index`, checked
+insert	Puts `value` in at `index`
+erase	Removes element `index`
+remove	Removes every element equal to `value`; gives how many
+clear	Removes every element
+find	The index of `value`, or `std::npos`
+contains	Whether an element equals `value`
+reverse	Reverses the order
+to_vector	A copy as a `Vector`
+count	How many equal `value`
+count_if	How many pass `pred`
+find_if	The index of the first element that passes `pred`, or `std::npos`
+contains_if	Whether an element passes `pred`
+all_of	Whether every element passes `pred`
+any_of	Whether some element passes `pred`
+none_of	Whether no element passes `pred`
+for_each	Calls `func` on every element
+transform	Replaces each element with `func(x)`
+sort	Sorts in place
+stable_sort	Sorts, keeping equal elements in order
+is_sorted	Whether it's in order
+min	The smallest element
+max	The largest element
+where	A `WhereQuery` over the matching elements
+## std::collections::Deque
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	Empty, or from the given elements
+operator=	Replaces the contents with a copy of another's
+size	How many elements
+empty	Whether it has none
+begin	The first element, for `for` loops
+end	Just past the last
+rbegin	An iterator at the last element, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+front	The first element
+back	The last element
+push_back	Adds at the end
+push_front	Adds at the front
+pop_back	Removes and gives back the last element
+pop_front	Removes and gives back the first element
+operator[]	Element `index`
+at	Element `index`, checked
+insert	Puts `value` in at `index`
+erase	Removes element `index`
+remove	Removes every element equal to `value`; gives how many
+clear	Removes every element
+find	The index of `value`, or `std::npos`
+contains	Whether an element equals `value`
+reverse	Reverses the order
+to_vector	A copy as a `Vector`
+count	How many equal `value`
+count_if	How many pass `pred`
+find_if	The index of the first element that passes `pred`, or `std::npos`
+contains_if	Whether an element passes `pred`
+all_of	Whether every element passes `pred`
+any_of	Whether some element passes `pred`
+none_of	Whether no element passes `pred`
+for_each	Calls `func` on every element
+transform	Replaces each element with `func(x)`
+sort	Sorts in place
+stable_sort	Sorts, keeping equal elements in order
+is_sorted	Whether it's in order
+min	The smallest element
+max	The largest element
+where	A `WhereQuery` over the matching elements
+## std::collections::Stack
+constructor	An empty stack
+push	Adds on top
+pop	Removes and gives back the top
+top	The top element
+size	How many elements
+empty	Whether it's empty
+clear	Removes every element
+## std::collections::Queue
+constructor	An empty queue
+push	Adds at the back
+pop	Removes and gives back the front
+front	The front element
+back	The back element
+size	How many elements
+empty	Whether it's empty
+clear	Removes every element
+## std::collections::PriorityQueue
+constructor	An empty queue, ordered by `<` or by `comp`
+push	Adds an element
+top	The element that comes out next
+pop	Removes and gives back the element that comes out next
+size	How many elements
+empty	Whether it's empty
+clear	Removes every element
+## std::collections::UnorderedMap
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	An empty map
+operator=	Replaces the contents with a copy of another's
+size	How many entries
+empty	Whether it's empty
+begin	The first entry, for `for` loops
+end	Past the last entry
+rbegin	An iterator at the last entry, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+insert	Adds a key and value if the key is missing; gives whether it did
+set	Sets a key's value, adding it if needed
+operator[]	The value for `key`, adding a default one if it's missing
+at	The value for `key`; throws a `collection_error` when missing
+find	A pointer to the value, or `nullptr`
+get	The value for `key`, or `fallback`
+contains	Whether `key` is there
+remove	Removes a key; gives whether it was there
+clear	Removes every entry
+reserve	Makes room for that many entries
+keys	Every key
+values	Every value
+## std::collections::Map
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	An empty map
+operator=	Replaces the contents with a copy of another's
+size	How many entries
+empty	Whether it's empty
+begin	The first entry, for `for` loops
+end	Past the last entry
+rbegin	An iterator at the last entry, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+insert	Adds a key and value if the key is missing; gives whether it did
+set	Sets a key's value, adding it if needed
+operator[]	The value for `key`, adding a default one if it's missing
+at	The value for `key`; throws a `collection_error` when missing
+find	A pointer to the value, or `nullptr`
+get	The value for `key`, or `fallback`
+contains	Whether `key` is there
+remove	Removes a key; gives whether it was there
+clear	Removes every entry
+reserve	Makes room for that many entries
+keys	Every key
+values	Every value
+first	The entry with the smallest key
+last	The entry with the largest key
+entry_at	The entry at a position in key order
+lower_bound	The first entry whose key isn't less than `key`
+upper_bound	The first entry whose key is greater than `key`
+## std::collections::UnorderedSet
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	An empty set, or from the given values
+size	How many values
+empty	Whether it's empty
+begin	The first value, for `for` loops
+end	Past the last value
+rbegin	An iterator at the last value, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+insert	Adds a value; gives whether it was new
+contains	Whether a value is there
+remove	Removes a value; gives whether it was there
+clear	Removes every value
+to_vector	The values as a `Vector`
+## std::collections::Set
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	An empty set, or from the given values
+size	How many values
+empty	Whether it's empty
+begin	The first value, for `for` loops
+end	Past the last value
+rbegin	An iterator at the last value, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+insert	Adds a value; gives whether it was new
+contains	Whether a value is there
+remove	Removes a value; gives whether it was there
+clear	Removes every value
+to_vector	The values as a `Vector`
+operator[]	The value at a position in sorted order
+index_of	A value's position in sorted order, or `std::npos`
+first	The smallest value
+last	The largest value
+lower_bound	The first value not less than `value`
+upper_bound	The first value greater than `value`
+## std::collections::TrieMap
+constructor	An empty trie
+ignoring_case	An empty trie that ignores case
+ignores_case	Whether it ignores case
+size	How many keys
+empty	Whether it's empty
+clear	Removes every key
+insert	Adds a key; gives whether it was new
+contains	Whether a key is there
+remove	Removes a key; gives whether it was there
+has_prefix	Whether any key starts with `prefix`
+count_prefix	How many keys start with `prefix`
+complete	`prefix` plus as much as every key starting with it shares, like a shell's Tab
+longest_prefix_of	The length of the longest key `text` starts with, or `-1` if none does
+nearest	Keys within `max_distance` edits of `word`, closest first; at most `limit`, 10 by default
+nearest_distances	How many edits away each of `nearest`'s keys is
+set	Sets a key's value, adding it if needed
+find	A pointer to the value, or `nullptr`
+keys_with_prefix	The keys starting with `prefix`
+values_with_prefix	The values of keys starting with `prefix`
+keys	Every key
+operator[]	The value for `key`, adding a default one if missing
+at	The value for `key`; throws when missing
+get	The value for `key`, or `fallback`
+entries_with_prefix	The keys and values starting with `prefix`
+insert	Adds a key and value if the key is missing; gives whether it did
+## std::collections::Trie
+constructor	An empty trie
+ignoring_case	An empty trie that ignores case
+ignores_case	Whether it ignores case
+size	How many keys
+empty	Whether it's empty
+clear	Removes every key
+insert	Adds a key; gives whether it was new
+contains	Whether a key is there
+remove	Removes a key; gives whether it was there
+has_prefix	Whether any key starts with `prefix`
+count_prefix	How many keys start with `prefix`
+complete	`prefix` plus as much as every key starting with it shares, like a shell's Tab
+longest_prefix_of	The length of the longest key `text` starts with, or `-1` if none does
+nearest	Keys within `max_distance` edits of `word`, closest first; at most `limit`, 10 by default
+nearest_distances	How many edits away each of `nearest`'s keys is
+with_prefix	The keys starting with `prefix`
+words	Every key
+## std::collections::Cache
+constructor	A cache holding up to `capacity` entries (256 by default; 0 means no limit)
+size	How many entries
+empty	Whether it's empty
+capacity	The most entries
+set_capacity	Changes the most entries, forgetting the oldest if needed
+put	Sets a key's value, forgetting the least recently used entry when full
+find	A pointer to the value (marking it used), or `nullptr`
+peek	A pointer to the value without marking it used, or `nullptr`
+get	The value for `key`, or `fallback`
+get_or_add	The value; if missing, `make()` makes it and it's added
+get_or_compute	The value; if missing, `make(key)` makes it and it's added
+contains	Whether `key` is there
+remove	Removes a key
+clear	Removes every entry
+hits	How many lookups found their key
+misses	How many lookups didn't
+evictions	How many entries were forgotten to make room
+hit_rate	Hits as a share of lookups
+reset_stats	Sets the counts back to zero
+keys	The keys, most recently used first
+values	The values, most recently used first
+## std::collections::OrderedMap
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	An empty map
+operator=	Replaces the contents with a copy of another's
+size	How many entries
+empty	Whether it's empty
+begin	The first entry, for `for` loops
+end	Past the last entry
+rbegin	An iterator at the last entry, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+insert	Adds a key and value if the key is missing; gives whether it did
+set	Sets a key's value, adding it if needed
+operator[]	The value for `key`, adding a default one if it's missing
+at	The value for `key`; throws a `collection_error` when missing
+find	A pointer to the value, or `nullptr`
+get	The value for `key`, or `fallback`
+contains	Whether `key` is there
+remove	Removes a key; gives whether it was there
+clear	Removes every entry
+reserve	Makes room for that many entries
+keys	Every key
+values	Every value
+operator[]	The value for `key`, adding a new key at the end if it's missing
+index_of	A key's position, or `std::npos`
+entry	The entry at a position
+pop	Removes a key and gives back its value
+pop_last	Removes and gives back the last entry
+pop_first	Removes and gives back the first entry
+move_to_end	Moves a key to the end
+move_to_front	Moves a key to the front
+first	The first entry
+last	The last entry
+items	Every entry as a pair
+update	Sets every key of another map
+## std::collections::OrderedSet
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	An empty set, or from the given values
+size	How many values
+empty	Whether it's empty
+begin	The first value, for `for` loops
+end	Past the last value
+rbegin	An iterator at the last value, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+insert	Adds a value; gives whether it was new
+contains	Whether a value is there
+remove	Removes a value; gives whether it was there
+clear	Removes every value
+to_vector	The values as a `Vector`
+index_of	A value's position, or `std::npos`
+operator[]	The value at a position
+pop_last	Removes and gives back the last value
+union_with	The values in either set
+intersect_with	The values in both sets
+except	The values not in `other`
+is_subset_of	Whether every value is in `other`
+## std::collections::Counter
+constructor	An empty counter
+of	A counter of the given values
+size	How many distinct values
+empty	Whether it's empty
+begin	The first entry, for `for` loops
+end	Past the last entry
+add	Adds one (or `n`) to a value's count
+add_all	Adds one for each value in a collection
+subtract	Takes from a value's count
+set	Sets a value's count
+count	A value's count, 0 when missing
+operator[]	A value's count
+contains	Whether a value has been counted
+remove	Forgets a value
+clear	Forgets everything
+total	The sum of every count
+most_common	Every value (or the `n` most common) with its count, most common first
+least_common	The least common values with their counts
+elements	Every value repeated as many times as its count
+keys	Every value counted
+drop_zeros	Forgets values whose count is 0 or less
+merge	Adds another counter's counts
+## std::collections::DefaultMap
+Iterator	Its iterator type
+ReverseIterator	Its reverse iterator type
+constructor	An empty map
+operator=	Replaces the contents with a copy of another's
+size	How many entries
+empty	Whether it's empty
+begin	The first entry, for `for` loops
+end	Past the last entry
+rbegin	An iterator at the last entry, going backwards
+rend	An iterator before the first
+backwards	A range that walks from the back
+insert	Adds a key and value if the key is missing; gives whether it did
+set	Sets a key's value, adding it if needed
+operator[]	The value for `key`, adding a default one if it's missing
+at	The value for `key`; throws a `collection_error` when missing
+find	A pointer to the value, or `nullptr`
+get	The value for `key`, or `fallback`
+contains	Whether `key` is there
+remove	Removes a key; gives whether it was there
+clear	Removes every entry
+reserve	Makes room for that many entries
+keys	Every key
+values	Every value
+constructor	An empty map whose missing keys get `make()`'s value
+operator[]	The value for `key`, making a default one if it's missing
+get	The value for `key`, or the default without adding it
+## std::collections::Bitset
+word_type	The integer type the bits are kept in
+word_count	How many words
+constructor	All bits off, or the bits given
+from_mask	Bits from a raw integer
+from_string	Bits from text of `0`s and `1`s
+size	How many bits
+test	Whether a bit is on
+is_on	Whether a bit is on
+is_off	Whether a bit is off
+operator[]	Whether a bit is on
+set	Turns a bit on, or on or off
+clear	Turns a bit off
+toggle	Flips a bit
+set_all	Turns every bit on
+clear_all	Turns every bit off
+toggle_all	Flips every bit
+count	How many bits are on
+empty	Whether none are on
+full	Whether all are on
+has_any	Whether any of the given bits is on
+has_all	Whether all of the given bits are on
+has_none	Whether none of the given bits is on
+includes	Whether every bit of `other` is on here
+is_subset_of	Whether every bit here is on in `other`
+find_first	The first bit that's on, or `std::npos`
+find_next	The next bit that's on after `index`, or `std::npos`
+find_from	The first bit that's on at or after `index`, or `std::npos`
+begin	The first bit that's on, for `for` loops
+end	Past the last bit
+to_mask	The bits as a raw integer
+to_string	The bits as `0`s and `1`s
+operator|	Union
+operator&	The bits in both
+operator^	The bits in exactly one
+operator-	The bits of the left without the right
+operator~	Every bit flipped
+operator<<	Shifted towards the high bits
+operator>>	Shifted towards the low bits
+Step	The iterator a `for` loop over a `Bitset` uses
+## std::collections::Bitset::Step
+owner	The bitset
+at	The current bit
+constructor	An iterator at a bit
+operator++	Steps to the next bit that's on
+operator*	The current bit's index

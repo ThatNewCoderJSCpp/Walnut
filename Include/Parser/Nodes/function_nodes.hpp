@@ -67,6 +67,7 @@ struct FunctionParameters : ASTNode {
     ArenaVector<FunctionParameter*> m_params;
     Receiver receiver = Receiver::None;
     std::uint32_t receiver_line = 0;
+    bool receiver_final = false;
 
     FunctionParameters() : ASTNode(Kind::FunctionParameters) {}
 

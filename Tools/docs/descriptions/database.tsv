@@ -1,0 +1,220 @@
+## std::database
+column	Starts a condition on a column
+param	The `index`th value passed to `run_with` or a prepared statement
+literal	A fixed value in an expression
+all_of	Both conditions (SQL `AND`)
+any_of	Either condition (SQL `OR`)
+like_match	Whether `subject` matches a `LIKE` pattern, where `%` is any run and `_` any one character
+Value	One database value: NULL, a `bool`, a `long int`, a `short float`, a `string` or a blob
+Expr	A condition or calculation over columns, built with methods. Values are always kept apart from the expression, so there is nothing to inject
+Record	A row to insert, or a set of changes to make
+Schema	A table's columns, built one at a time; each modifier applies to the last column added
+Query	A query on a table, built with methods: conditions, joins, columns, grouping, sorting and limits
+Result	The rows a query gave, and how it ran
+Graph	An edge table read as a graph, for searches and shortest paths
+Transaction	Changes that are all kept or all undone. It sees its own changes
+Statement	A prepared query, planned once and run many times with different parameters
+Database	An embedded database: typed tables, hash and ordered indexes, a query planner, transactions and a write-ahead log on disk
+## std::database::Value
+constructor	NULL, or a value of whichever type is given
+null	NULL
+from_int	An integer value
+from_float	A float value
+from_text	A text value
+from_bool	A `bool` value
+from_blob	A blob of raw bytes
+type	The name of the type it holds
+is_null	Whether it's NULL
+is_int	Whether it's an integer
+is_float	Whether it's a float
+is_number	Whether it's an integer or a float
+is_text	Whether it's text
+is_bool	Whether it's a `bool`
+is_blob	Whether it's a blob
+as_int	The value as an integer
+as_float	The value as a float
+as_bool	The value as a `bool`
+as_text	The value as text
+as_blob	The value's bytes
+int_or	The integer, or `fallback` when it isn't one
+float_or	The float, or `fallback` when it isn't a number
+text_or	The text, or `fallback` when it isn't text
+to_string	The value as text, `NULL` for NULL
+to_json	The value as JSON
+compare	Negative, zero or positive as this sorts before, with or after `other`
+## std::database::Expr
+constructor	An empty expression
+column	A column
+literal	A fixed value
+param	Parameter `index`
+eq	Equal to `v`
+ne	Not equal to `v`
+lt	Less than `v`
+le	Less than or equal to `v`
+gt	Greater than `v`
+ge	Greater than or equal to `v`
+eq_expr	Equal to another expression, such as `param(0)`
+ne_expr	Not equal to another expression
+lt_expr	Less than another expression
+le_expr	Less than or equal to another expression
+gt_expr	Greater than another expression
+ge_expr	Greater than or equal to another expression
+between	From `low` to `high`, both included
+is_in	Equal to one of `values`
+not_in	Equal to none of `values`
+is_null	Is NULL (comparing with NULL never matches, as in SQL)
+is_not_null	Isn't NULL
+like	Matches a pattern where `%` is any run and `_` any one character
+ilike	`like`, ignoring case
+starts_with	Begins with `prefix`
+both	This and `other` (SQL `AND`)
+either	This or `other` (SQL `OR`)
+negate	Not this
+plus	This plus `other`
+minus	This minus `other`
+times	This times `other`
+divided_by	This divided by `other`
+modulo	The remainder of this divided by `other`
+lower	The text in lower case
+upper	The text in upper case
+length	The text's length
+absolute	The absolute value
+coalesce	This, or `fallback` when it's NULL
+empty	Whether the expression is empty
+to_string	The expression as SQL-like text
+## std::database::Record
+constructor	An empty record
+set	Sets a column's value, giving the record back so calls chain
+set_null	Sets a column to NULL
+has	Whether a column is set
+get	A column's value
+size	How many columns are set
+columns	The names of the columns set
+clear	Unsets every column
+## std::database::Schema
+constructor	No columns
+add_integer	Adds an integer column
+add_float	Adds a float column
+add_text	Adds a text column
+add_blob	Adds a blob column
+add_bool	Adds a `bool` column
+primary_key	Makes the last column the primary key: not null, unique, with a hash index
+auto_increment	Fills the last column with the next number when a row leaves it out
+not_null	Forbids NULL in the last column
+unique	Forbids two rows sharing a value in the last column (NULLs don't count)
+nullable	Allows NULL in the last column
+default_value	The value the last column gets when a row leaves it out
+size	How many columns
+column_names	The column names
+## std::database::Query
+constructor	An empty query, or one on `table`
+alias	A short name for the table, for joins
+where	Keeps only rows that meet `condition`
+join	Joins another table where `left_column` equals `right_column`
+join_as	Joins another table under an alias
+left_join	Joins another table, keeping rows with no match (their columns are NULL)
+select	Which columns to give back
+select_column	Adds one column to give back
+select_as	Gives back an expression under a name
+count	Counts rows into a column called `name`
+count_column	Counts non-NULL values of a column
+count_distinct	Counts different values of a column
+sum	Adds up a column
+avg	Averages a column
+min	The smallest value of a column
+max	The largest value of a column
+group_by	Groups rows by a column, for the counts and sums
+having	Keeps only groups that meet `condition`
+order_by	Sorts by a column; NULLs come first
+order_by_expr	Sorts by an expression
+limit	Gives back at most `count` rows
+offset	Skips the first `count` rows
+distinct	Drops repeated rows
+no_cache	Skips the result cache for this query
+table	The table's name
+## std::database::Result
+constructor	No rows
+size	How many rows
+empty	Whether there are no rows
+column_count	How many columns
+columns	The column names
+get	The value at a row and column name
+at	The value at a row and column index
+scalar	The first value, for a query that gives one
+to_json	The rows as JSON
+to_text	The rows as a text table
+plan	How the query ran, such as `INDEX RANGE ix_recipes_rating`
+used_index	Whether an index was used
+cache_hit	Whether the result came from the cache
+rows_examined	How many rows were looked at
+elapsed_us	How long it took, in microseconds
+row	Row `index`'s values
+column	A column's values, every row
+## std::database::Graph
+constructor	An empty graph
+node_count	How many nodes
+edge_count	How many edges
+contains	Whether `node` is in the graph
+path_cost	The lowest total weight from `source` to `target`
+reachable	Whether there's a path from `source` to `target`
+component_count	How many connected groups
+has_cycle	Whether there's a loop
+neighbors	The nodes an edge from `node` leads to
+incoming	The nodes with an edge to `node`
+bfs	Nodes in breadth-first order from `start`, at most `max_depth` steps away
+dfs	Nodes in depth-first order from `start`
+bfs_depths	How many steps each node in `bfs` order is from `start`
+shortest_path	The nodes on the path with the fewest steps, or the lowest weight when there's a weight column
+component	Connected group `index`, largest first
+topological_order	The nodes with every edge pointing forward
+## std::database::Transaction
+constructor	No transaction
+create_table	Creates a table
+drop_table	Drops a table; gives whether it existed
+create_index	Creates an index, `"ordered"` or `"hash"`
+insert	Adds a row and gives its row ID
+update	Changes the rows that meet `where` and gives how many
+remove	Removes the rows that meet `where` and gives how many
+clear	Removes every row and gives how many
+run	Runs a query, seeing this transaction's changes
+run_with	Runs a query with parameters
+commit	Keeps every change
+rollback	Undoes every change
+active	Whether it hasn't been committed or rolled back
+## std::database::Statement
+constructor	No statement
+run	Runs it with these parameters
+## std::database::Database
+constructor	A database kept only in memory
+open	A database kept in `path.fzdb` (a snapshot) and `path.wal` (a log of commits), replaying the log
+open_durable	The same, waiting for the disk on every commit
+create_table	Creates a table
+drop_table	Drops a table; gives whether it existed
+has_table	Whether a table exists
+tables	Every table's name
+create_index	Creates an index on columns: `"ordered"` (ranges, prefixes, sorting) or `"hash"` (`=` and `is_in`), optionally unique
+drop_index	Drops an index; gives whether it existed
+insert	Adds a row and gives its row ID
+insert_many	Adds rows in one transaction and gives how many
+update	Changes the rows that meet `where` and gives how many
+remove	Removes the rows that meet `where` and gives how many
+run	Runs a query
+run_with	Runs a query with parameters for `param(i)`
+find	The rows of a table that meet `where`
+all	Every row of a table
+count	How many rows a table has
+count_where	How many rows meet `where`
+get	The row with that primary key
+explain	How a query would run, without running it
+prepare	Plans a query once, for running many times
+begin	Starts a transaction to commit or roll back by hand
+run_transaction	Runs `body` in a transaction: `true` commits, `false` rolls back, and a thrown error rolls back and goes on up. Gives whether it committed
+graph_of	Reads an edge table as a graph, rebuilt only after the table changes
+checkpoint	Writes a new snapshot and empties the log
+maintain	Tidies internal statistics after many changes
+set_cache	Sizes the result cache; `(0, 0)` turns it off
+clear_cache	Empties the result cache
+row_count	How many rows every table holds together
+cache_hits	How many queries the cache answered
+cache_misses	How many queries ran
+stats_json	Rows, memory, cache hits and commits, as JSON

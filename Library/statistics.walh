@@ -800,7 +800,7 @@ safe(compile) {
                 template <typename T>
                 function conditions_of(const RawTest<T>&: raw) -> std::collections::Vector<Condition> {
                     std::collections::Vector<Condition>: out;
-                    for (unsigned long int: i = 0; i < raw.condition_count(); i++) {
+                    for (unsigned long int: i = 0; i < raw.condition_count(); ++i) {
                         Condition: c;
                         c.name = raw.condition_name(i);
                         c.met = raw.condition_met(i);
@@ -813,7 +813,7 @@ safe(compile) {
                 template <typename T>
                 function conditions_of(const RawInterval<T>&: raw) -> std::collections::Vector<Condition> {
                     std::collections::Vector<Condition>: out;
-                    for (unsigned long int: i = 0; i < raw.condition_count(); i++) {
+                    for (unsigned long int: i = 0; i < raw.condition_count(); ++i) {
                         Condition: c;
                         c.name = raw.condition_name(i);
                         c.met = raw.condition_met(i);

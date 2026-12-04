@@ -386,7 +386,11 @@ private:
         bool explicit_self = false;
         bool by_value = false;
         const nodes::ASTNode* receiver_this = nullptr;
+        bool final_self = false;
     };
+    bool m_final_self = false;
+    std::string final_write_problem(nodes::ASTNode* target);
+    void check_final_modifiers(const modifiers::RawModifiers& m, const nodes::ASTNode* site, std::string_view what);
     SelfRules enter_self_rules(nodes::ASTNode* fn, Symbol* sym, nodes::FunctionParameters* params, bool special);
     void restore_self_rules(const SelfRules& saved);
     void check_bare_member(nodes::Identifier* id);
@@ -478,6 +482,13 @@ private:
     bool requires_satisfied(nodes::RequiresExpression* r);
 
     bool constraint_holds(nodes::ASTNode* e, std::string& failed);
+    using ConstraintNames = std::unordered_map<std::string, std::string>;
+    static std::string constraint_text(const nodes::ASTNode* e, const ConstraintNames& names);
+    static std::string rename_words(const std::string& text, const ConstraintNames& names);
+    void constraint_atoms(const nodes::ASTNode* e, const ConstraintNames& names, std::vector<std::string>& out, int depth);
+    void concept_atoms(Symbol* cept, const std::vector<std::string>& args, std::vector<std::string>& out, int depth);
+    std::vector<std::string> candidate_constraints(Symbol* origin);
+    bool prefer_more_constrained(std::vector<CandidateMatch>& matches, const std::vector<Symbol*>& origins);
 
     bool constraints_satisfied(nodes::TemplateDeclaration* tmpl, const SubstEnv& env, std::string& failed);
 

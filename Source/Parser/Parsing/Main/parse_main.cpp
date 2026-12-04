@@ -366,6 +366,7 @@ nodes::ASTNode* Parser::parse_statement() {
         case tokenizing::Token::Kind::ConstinitKeyword:
         case tokenizing::Token::Kind::ThreadLocalKeyword:
         case tokenizing::Token::Kind::MutableKeyword:
+        case tokenizing::Token::Kind::FinalKeyword:
         case tokenizing::Token::Kind::LazyKeyword:
         case tokenizing::Token::Kind::PublicKeyword:
         case tokenizing::Token::Kind::HoistKeyword:

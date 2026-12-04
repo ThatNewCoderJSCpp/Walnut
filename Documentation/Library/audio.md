@@ -277,7 +277,7 @@ using std::audio::Effect;
 
 function main() -> int {
     Effect: fuzz = Effect::custom([](AudioBlock&: block) -> void {
-        for (unsigned long int: i = 0; i < block.sample_count(); i++) {
+        for (unsigned long int: i = 0; i < block.sample_count(); ++i) {
             std::hardware_float: s = block.sample(i) * 4.0;
             if (s > 0.5) then {
                 s = 0.5;
@@ -448,12 +448,12 @@ function main() -> int {
     std::hardware_double: frequency = 220.0;
     Stream: synth = Stream::playback([&](AudioBlock&: block) -> void {
         const std::hardware_double: step = frequency / static_cast<std::hardware_double>(block.sample_rate());
-        for (unsigned long int: f = 0; f < block.frames(); f++) {
+        for (unsigned long int: f = 0; f < block.frames(); ++f) {
             std::hardware_float: s = 0.2;
             if (phase >= 0.5) then {
                 s = -0.2;
             }
-            for (unsigned long int: c = 0; c < block.channels(); c++) {
+            for (unsigned long int: c = 0; c < block.channels(); ++c) {
                 block.set(f, c, s);
             }
             phase += step;
@@ -586,7 +586,7 @@ function main() -> int {
     Track: drums = song.add_track("drums");
     Track: vocals = song.add_track("vocals");
     Sound: kick = Sound::load("kick.wav");
-    for (int: beat = 0; beat < 16; beat++) {
+    for (int: beat = 0; beat < 16; ++beat) {
         drums.add_clip(kick, song.beats_to_seconds(static_cast<float>(beat)));
     }
     unsigned long int: take = vocals.add_clip(AudioBuffer::load("vocal.wav"), song.bars_to_seconds(1.0), "verse");
@@ -685,3 +685,577 @@ This prints `problem: can't load 'missing.mp3': ` followed by the reason.
 | Android | AAudio (Android 8.0, API 26, or newer). Microphones need the `RECORD_AUDIO` permission; loopback needs Android 10 (API 29) and a `MediaProjection` the user agreed to, handed to Fizmo by the app |
 
 Nothing extra has to be installed to build a program: it loads the sound system when it runs. On a computer with no working sound system, opening a device throws an `audio_error` that says why, while buffers, effects, files, `Mixer::render` and timelines keep working. The `"null"` backend has one silent output and one silent input that run on a timer, for tests and servers without sound; the environment variable `FIZMO_AUDIO_BACKEND` (`pulse`, `alsa`, `wasapi`, `coreaudio`, `aaudio` or `null`) picks the backend before the program starts, and `std::audio::use_backend(name)` switches from inside the program.
+
+## Reference
+
+Every public name in `audio`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::audio_error` (class)
+
+Thrown when a file can't be read or written, a device can't be opened, or an effect gets bad settings.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `audio_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::audio`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `split_on_silence` | `(const AudioBuffer&: buffer, float: threshold_db = -50.0, float: min_silence_seconds = 0.3)` | `Vector<AudioBuffer>` | Cuts a recording into pieces at the quiet parts |
+| `crossfade` | `(const AudioBuffer&: first, const AudioBuffer&: second, float: seconds, FadeCurve: curve = FadeCurve::equal_power)` | `AudioBuffer` | Joins two buffers, fading one into the other over `seconds` |
+| `mix` | `(const AudioBuffer&: first, const AudioBuffer&: second, float: gain = 1.0)` | `AudioBuffer` | Two buffers added together, the second scaled by `gain` |
+| `db_to_gain` | `(float: db)` | `float` | Decibels as a gain factor |
+| `gain_to_db` | `(float: gain)` | `float` | A gain factor as decibels |
+| `backend` | `()` | `string` | The sound system in use, such as `"pulse"` or `"wasapi"` |
+| `backends` | `()` | `Vector<string>` | Every sound system available |
+| `use_backend` | `(const string&: name)` | `void` | Switches sound system; throws an `audio_error` if it isn't available |
+| `devices` | `()`<br>`(DeviceKind: kind)` | `Vector<Device>` | The sound devices, optionally of one kind |
+| `default_device` | `(DeviceKind: kind = DeviceKind::output)` | `std::optional::Optional<Device>` | The system's default device of a kind, if there is one |
+| `file_info` | `(const string&: path)` | `AudioFileInfo` | A file's header, read without decoding |
+| `format_of` | `(const string&: path)` | `FileType` | A file's format, from its contents |
+| `readable_extensions` | `()` | `Vector<string>` | The file extensions `load` reads |
+| `writable_extensions` | `()` | `Vector<string>` | The file extensions `save` writes |
+| `voice_preset_name` | `(VoicePreset: preset)` | `string` | A voice preset's name |
+| `load` | `(const string&: path)` | `AudioBuffer` | Decodes a sound file into an `AudioBuffer` |
+| `play` | `(const AudioBuffer&: buffer, const string&: device = "")` | `void` | Plays a buffer on a device and waits for it to finish |
+| `play_file` | `(const string&: path, const string&: device = "")` | `void` | Plays a file on a device and waits for it to finish |
+
+#### `DeviceKind` (enum)
+
+`output`, `input` or `loopback` (what an output is playing) Values: `output`, `input`, `loopback`.
+
+#### `FileType` (enum)
+
+A sound file format, such as `wav`, `flac`, `mp3` or `ogg`, or `detect` Values: `detect`, `wav`, `flac`, `mp3`, `ogg_vorbis`, `ogg_opus`, `aac`, `mp4`, `matroska`, `ogg`.
+
+#### `SampleFormat` (enum)
+
+How WAV samples are stored, such as `s16` or `f32` Values: `u8`, `s16`, `s24`, `s32`, `f32`, `f64`, `alaw`, `ulaw`.
+
+#### `Quality` (enum)
+
+Resampling quality Values: `fast`, `medium`, `high`, `best`.
+
+#### `FadeCurve` (enum)
+
+The shape of a fade, such as `linear` or `equal_power` Values: `linear`, `equal_power`, `logarithmic`, `exponential`, `s_curve`.
+
+#### `FilterType` (enum)
+
+A filter's shape: low-pass, high-pass, band-pass, notch, shelves and peaks Values: `lowpass`, `highpass`, `bandpass`, `notch`, `peak`, `lowshelf`, `highshelf`, `allpass`.
+
+#### `Waveform` (enum)
+
+An oscillator's shape: sine, square, triangle, sawtooth or noise Values: `sine`, `square`, `saw`, `triangle`, `noise`.
+
+#### `VoicePreset` (enum)
+
+A ready-made voice for `voice_changer` Values: `none`, `helium`, `deep`, `robot`, `alien`, `monster`, `radio`, `telephone`, `megaphone`, `cave`, `underwater`, `whisper`, `feminine`, `masculine`.
+
+#### `Scale` (enum)
+
+A musical scale for `autotune` Values: `chromatic`, `major`, `minor`, `harmonic_minor`, `pentatonic_major`, `pentatonic_minor`, `blues`.
+
+#### `StretchQuality` (enum)
+
+`fast`, `normal` or `high` Values: `fast`, `normal`, `high`.
+
+#### `StretchMode` (enum)
+
+`detect`, `phase_vocoder` (music) or `wsola` (speech and drums) Values: `detect`, `phase_vocoder`, `wsola`.
+
+#### `AutomationCurve` (enum)
+
+How automation moves between points Values: `linear`, `hold`, `exponential`, `s_curve`, `bezier`.
+
+### `std::audio::SaveOptions` (struct)
+
+Settings for saving a sound file: format, bit depth, compression and tags.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `format` (field) | | `FileType` | The file format, or `detect` from the extension |
+| `wav_format` (field) | | `SampleFormat` | The WAV sample format |
+| `dither` (field) | | `bool` | Whether to add dither when reducing bits |
+| `flac_compression` (field) | | `unsigned long int` | FLAC compression level, 0 to 8 |
+| `flac_bits` (field) | | `unsigned long int` | FLAC bits per sample |
+| `mp3_bitrate` (field) | | `unsigned long int` | MP3 bitrate in kbps |
+| `mp3_vbr` (field) | | `bool` | Whether MP3 uses variable bitrate |
+| `mp3_vbr_quality` (field) | | `unsigned long int` | MP3 VBR quality, 0 (best) to 9 |
+| `mp3_quality` (field) | | `unsigned long int` | MP3 encoder quality, 0 (best) to 9 |
+| `tag_keys` (field) | | `Vector<string>` | The metadata tag names |
+| `tag_values` (field) | | `Vector<string>` | The metadata tag values |
+| `SaveOptions(...)` | `()`<br>`(FileType: f)` | — | The default options, or for a format |
+| `tag` | `(const string&: key, const string&: value)` | `SaveOptions&` | Adds a metadata tag, giving the options back so calls chain |
+
+### `std::audio::AudioBuffer` (class)
+
+Sound in memory as float samples, interleaved by channel, with its sample rate.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `AudioBuffer(...)` | `()`<br>`(unsigned long int: channels, unsigned long int: sample_rate)`<br>`(unsigned long int: channels, unsigned long int: sample_rate, unsigned long int: frames)` | — | An empty buffer, or one with that many channels, sample rate and frames |
+| `make` (static) | `(unsigned long int: channels, unsigned long int: sample_rate, unsigned long int: frames = 0)` | `AudioBuffer` | A silent buffer of `frames` frames |
+| `silence` | `(float: seconds, unsigned long int: sample_rate = 48000, unsigned long int: channels = 2)`<br>`()` | `AudioBuffer`<br>`void` | A silent buffer `seconds` long |
+| `tone` (static) | `(float: frequency, float: seconds, unsigned long int: sample_rate = 48000, unsigned long int: channels = 1, float: amplitude = 0.5, Waveform: shape = Waveform::sine)` | `AudioBuffer` | A sine tone, or another waveform |
+| `from_samples` (static) | `(const Vector<std::hardware_float>&: samples, unsigned long int: channels, unsigned long int: sample_rate)` | `AudioBuffer` | A buffer from interleaved samples |
+| `load` (static) | `(const string&: path)` | `AudioBuffer` | Decodes a sound file |
+| `save` | `(const string&: path, const SaveOptions&: options = SaveOptions())`<br>`(const string&: path, FileType: format)` | `void` | Saves to a file, with options or a format |
+| `channels` | `()` | `unsigned long int` | How many channels |
+| `sample_rate` | `()` | `unsigned long int` | Samples per second |
+| `frames` | `()` | `unsigned long int` | How many frames (one sample per channel each) |
+| `sample_count` | `()` | `unsigned long int` | How many samples in all |
+| `duration` | `()` | `float` | The length in seconds |
+| `empty` | `()` | `bool` | Whether it has no frames |
+| `sample` | `(unsigned long int: frame, unsigned long int: channel = 0)` | `std::hardware_float` | The sample at a frame and channel |
+| `set_sample` | `(unsigned long int: frame, unsigned long int: channel, std::hardware_float: value)`<br>`(unsigned long int: frame, unsigned long int: channel, float: value)` | `void` | Sets the sample at a frame and channel |
+| `samples` | `()` | `Vector<std::hardware_float>` | Every sample, interleaved |
+| `set_samples` | `(const Vector<std::hardware_float>&: values)` | `void` | Replaces every sample |
+| `channel` | `(unsigned long int: index)` | `Vector<std::hardware_float>` | One channel's samples |
+| `set_channel` | `(unsigned long int: index, const Vector<std::hardware_float>&: values)` | `void` | Replaces one channel's samples |
+| `set_sample_rate` | `(unsigned long int: rate)` | `void` | Changes the stated rate without resampling |
+| `resize` | `(unsigned long int: frames)` | `void` | Changes the length, padding with silence |
+| `clear` | `()` | `void` | Empties it |
+| `append` | `(const AudioBuffer&: other)` | `void` | Adds another buffer at the end |
+| `insert` | `(unsigned long int: at_frame, const AudioBuffer&: other)` | `void` | Puts another buffer in at a frame |
+| `erase` | `(unsigned long int: start_frame, unsigned long int: count)` | `void` | Cuts out `count` frames |
+| `mix` | `(const AudioBuffer&: other, unsigned long int: at_frame = 0, float: gain = 1.0)` | `void` | Adds another buffer in at a frame, scaled by `gain` |
+| `slice` | `(unsigned long int: start_frame, unsigned long int: count)` | `AudioBuffer` | `count` frames from `start_frame` |
+| `cut` | `(float: start_seconds, float: length_seconds)` | `AudioBuffer` | The part from `start_seconds`, `length_seconds` long |
+| `with_channels` | `(unsigned long int: count)` | `AudioBuffer` | A copy with that many channels |
+| `resampled` | `(unsigned long int: rate, Quality: quality = Quality::high)` | `AudioBuffer` | A copy at another sample rate |
+| `converted` | `(unsigned long int: channels_wanted, unsigned long int: rate, Quality: quality = Quality::high)` | `AudioBuffer` | A copy with other channels and rate |
+| `to_mono` | `()` | `AudioBuffer` | A copy mixed down to one channel |
+| `to_stereo` | `()` | `AudioBuffer` | A copy with two channels |
+| `swap_channels` | `(unsigned long int: first = 0, unsigned long int: second = 1)` | `void` | Swaps two channels |
+| `frame_at` | `(float: seconds)` | `unsigned long int` | The frame at a time |
+| `seconds_at` | `(unsigned long int: frame)` | `float` | The time of a frame |
+| `peak` | `()` | `std::hardware_float` | The largest absolute sample |
+| `rms` | `()` | `std::hardware_float` | The root mean square level |
+| `peak_db` | `()` | `float` | The peak in dBFS |
+| `true_peak_db` | `()` | `float` | The true peak in dBTP, between samples too |
+| `gain` | `(float: factor)` | `void` | Multiplies every sample |
+| `gain_db` | `(float: db)` | `void` | Changes the level by decibels |
+| `normalize` | `(float: target_peak = 1.0)` | `void` | Scales so the peak is `target_peak` |
+| `normalize_db` | `(float: target_db)` | `void` | Scales so the peak is `target_db` |
+| `clamp` | `()` | `void` | Clips samples to −1 to 1 |
+| `loudness` | `()` | `Loudness` | Measures the loudness |
+| `normalize_loudness` | `(float: target_lufs = -14.0, float: max_true_peak_db = -1.0)` | `void` | Scales to a target loudness in LUFS, limited by a true-peak ceiling |
+| `fade` | `(unsigned long int: start_frame, unsigned long int: count, float: from_gain, float: to_gain, FadeCurve: curve = FadeCurve::linear)` | `void` | Fades `count` frames from one gain to another |
+| `fade_in` | `(float: seconds, FadeCurve: curve = FadeCurve::linear)` | `void` | Fades in over `seconds` |
+| `fade_out` | `(float: seconds, FadeCurve: curve = FadeCurve::linear)` | `void` | Fades out over `seconds` |
+| `gain_envelope` | `(const Vector<std::hardware_double>&: times, const Vector<std::hardware_double>&: dbs)` | `void` | Changes the level over time, in straight lines between points |
+| `reverse` | `()` | `void` | Plays backwards |
+| `invert_polarity` | `()` | `void` | Flips every sample's sign |
+| `remove_dc` | `()` | `void` | Removes any constant offset |
+| `pad` | `(float: before_seconds, float: after_seconds)` | `void` | Adds silence before and after |
+| `trim_silence` | `(float: threshold_db = -60.0, float: keep_ms = 10.0)` | `void` | Cuts quiet parts off both ends, keeping a little |
+| `silent_parts` | `(float: threshold_db = -60.0, float: min_seconds = 0.1)` | `Vector<std::hardware_int64>` | The quiet parts' frame ranges, as start, end, start, end, … |
+| `time_stretched` | `(float: tempo, StretchQuality: quality = StretchQuality::high, StretchMode: mode = StretchMode::detect)` | `AudioBuffer` | Faster (`tempo` above 1) or slower without changing the pitch |
+| `pitch_shifted` | `(float: semitones, StretchQuality: quality = StretchQuality::high, StretchMode: mode = StretchMode::detect)` | `AudioBuffer` | Higher or lower by `semitones` without changing the speed |
+| `stretched` | `(float: tempo, float: semitones, StretchQuality: quality = StretchQuality::high, StretchMode: mode = StretchMode::detect)` | `AudioBuffer` | Tempo and pitch changed together |
+| `speed_changed` | `(float: factor, Quality: quality = Quality::high)` | `AudioBuffer` | Faster or slower with the pitch moving too, like a record |
+| `pitch` | `(float: min_hz = 50.0, float: max_hz = 2000.0)` | `float` | The main pitch in Hz, or 0 |
+| `spectrum` | `(unsigned long int: bands = 32, float: min_hz = 20.0, float: max_hz = 20000.0, unsigned long int: fft_size = 4096)` | `Vector<std::hardware_float>` | The level in dB of `bands` frequency bands on a log scale |
+| `apply` | `(const Effect&: effect, bool: keep_tail = true)`<br>`(const EffectChain&: chain, bool: keep_tail = true)` | `void` | Runs an effect or chain over it in place, keeping its tail unless told not to |
+| `applied` | `(const Effect&: effect, bool: keep_tail = true)`<br>`(const EffectChain&: chain, bool: keep_tail = true)` | `AudioBuffer` | A copy with an effect or chain run over it |
+| `to_string` | `()` | `string` | A summary |
+
+### `std::audio::Loudness` (class)
+
+EBU R128 loudness measurements of a buffer.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Loudness(...)` | `()` | — | No measurement |
+| `integrated` | `()` | `float` | Integrated loudness in LUFS |
+| `range` | `()` | `float` | Loudness range in LU |
+| `true_peak_db` | `()` | `float` | The true peak in dBTP |
+| `sample_peak_db` | `()` | `float` | The sample peak in dBFS |
+| `max_momentary` | `()` | `float` | The loudest 400 ms, in LUFS |
+| `max_short_term` | `()` | `float` | The loudest 3 s, in LUFS |
+
+### `std::audio::Effect` (class)
+
+One sound effect with named parameters, from filters and dynamics to reverb, pitch and voice effects.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Effect(...)` | `()` | — | An empty effect |
+| `gain` (static) | `(float: db = 0.0)` | `Effect` | Changes the level |
+| `filter` (static) | `(FilterType: type, float: frequency, float: q = 0.70710678, float: gain_db = 0.0, float: slope_db = 12.0)` | `Effect` | A biquad filter of a `FilterType` |
+| `lowpass` (static) | `(float: frequency, float: q = 0.70710678)` | `Effect` | Lets frequencies below `frequency` through |
+| `highpass` (static) | `(float: frequency, float: q = 0.70710678)` | `Effect` | Lets frequencies above `frequency` through |
+| `bandpass` (static) | `(float: frequency, float: q = 1.0)` | `Effect` | Lets a band around `frequency` through |
+| `notch` (static) | `(float: frequency, float: q = 5.0)` | `Effect` | Cuts a narrow band around `frequency` |
+| `eq` (static) | `(unsigned long int: bands = 8)` | `Effect` | A parametric equalizer with `bands` bands |
+| `graphic_eq` (static) | `()` | `Effect` | A graphic equalizer with fixed bands |
+| `dc_blocker` (static) | `()` | `Effect` | Removes any constant offset |
+| `compressor` (static) | `(float: threshold_db = -18.0, float: ratio = 4.0, float: attack_ms = 10.0, float: release_ms = 100.0)` | `Effect` | Evens out the level above `threshold_db` |
+| `limiter` (static) | `(float: ceiling_db = -1.0, float: release_ms = 50.0, float: lookahead_ms = 5.0)` | `Effect` | Keeps peaks below `ceiling_db` |
+| `gate` (static) | `(float: threshold_db = -40.0, float: attack_ms = 1.0, float: hold_ms = 50.0, float: release_ms = 100.0)` | `Effect` | Silences sound below `threshold_db` |
+| `expander` (static) | `(float: threshold_db = -40.0, float: ratio = 2.0)` | `Effect` | Makes quiet parts quieter |
+| `de_esser` (static) | `(float: frequency = 6000.0, float: threshold_db = -30.0, float: amount_db = 6.0)` | `Effect` | Softens harsh `s` sounds |
+| `reverb` (static) | `()` | `Effect` | Adds room echo |
+| `delay` (static) | `()` | `Effect` | Adds repeating echoes |
+| `distortion` (static) | `()` | `Effect` | Adds distortion |
+| `bitcrusher` (static) | `()` | `Effect` | Lowers bit depth and sample rate for a lo-fi sound |
+| `chorus` (static) | `()` | `Effect` | Thickens the sound with detuned copies |
+| `flanger` (static) | `()` | `Effect` | A sweeping comb-filter effect |
+| `phaser` (static) | `()` | `Effect` | A sweeping phase effect |
+| `tremolo` (static) | `()` | `Effect` | Wobbles the volume |
+| `vibrato` (static) | `()` | `Effect` | Wobbles the pitch |
+| `autopan` (static) | `()` | `Effect` | Moves the sound from side to side |
+| `pitch_shift` (static) | `(float: semitones)` | `Effect` | Shifts the pitch by `semitones` |
+| `formant_shift` (static) | `(float: semitones)` | `Effect` | Shifts the formants, changing the voice's character but not its pitch |
+| `autotune` (static) | `(unsigned long int: key = 0, Scale: scale = Scale::chromatic)` | `Effect` | Pulls the pitch to the nearest note of a key and scale |
+| `voice_changer` (static) | `(VoicePreset: preset = VoicePreset::none)` | `Effect` | A voice preset, such as robot or chipmunk |
+| `voice_eq` (static) | `()` | `Effect` | An equalizer tuned for voices |
+| `ring_modulator` (static) | `()` | `Effect` | Multiplies by a tone, for a metallic sound |
+| `vocoder` (static) | `()` | `Effect` | Shapes a carrier with the voice's spectrum |
+| `noise_reduction` (static) | `()` | `Effect` | Removes steady noise such as hiss; best after `learn_noise` |
+| `hum_remover` (static) | `(float: frequency = 0.0)` | `Effect` | Removes mains hum, finding its frequency when 0 |
+| `click_remover` (static) | `()` | `Effect` | Removes clicks and pops |
+| `create` (static) | `(const string&: type)` | `Effect` | An effect by type name |
+| `types` (static) | `()` | `Vector<string>` | Every effect type name |
+| `custom` (static) | `(function(AudioBlock&) -> void: body, const string&: name = "custom")` | `Effect` | An effect that runs your function on each block |
+| `from_json` (static) | `(const string&: json)` | `Effect` | An effect read from JSON |
+| `name` | `()` | `string` | The effect's name |
+| `type` | `()` | `string` | The effect's type name |
+| `has` | `(const string&: parameter)` | `bool` | Whether it has a parameter |
+| `set` | `(const string&: parameter, float: value)` | `void` | Sets a parameter |
+| `get` | `(const string&: parameter)` | `float` | A parameter's value |
+| `minimum` | `(const string&: parameter)` | `float` | A parameter's smallest value |
+| `maximum` | `(const string&: parameter)` | `float` | A parameter's largest value |
+| `unit` | `(const string&: parameter)` | `string` | A parameter's unit, such as `"dB"` |
+| `parameter_names` | `()` | `Vector<string>` | Every parameter's name |
+| `set_enabled` | `(bool: on)` | `void` | Turns the effect on or off |
+| `enabled` | `()` | `bool` | Whether it's on |
+| `reset` | `()` | `void` | Clears its internal state, such as reverb tails |
+| `latency_frames` | `()` | `unsigned long int` | How many frames it delays the sound |
+| `tail_frames` | `()` | `unsigned long int` | How many frames of sound it adds after the input ends |
+| `set_band` | `(unsigned long int: index, FilterType: type, float: frequency, float: q = 1.0, float: gain_db = 0.0, bool: on = true)` | `void` | Sets an equalizer band |
+| `set_band_gain` | `(unsigned long int: index, float: gain_db)` | `void` | Sets an equalizer band's gain |
+| `band_count` | `()` | `unsigned long int` | How many equalizer bands |
+| `learn_noise` | `(const AudioBuffer&: noise)` | `void` | Gives `noise_reduction` a recording of just the noise |
+| `detected_pitch` | `()` | `float` | The pitch `autotune` last heard |
+| `gain_reduction_db` | `()` | `float` | How much a compressor or limiter is turning the sound down |
+| `error` | `()` | `string` | What a custom effect last threw |
+| `clear_error` | `()` | `void` | Forgets the error |
+| `clone` | `()` | `Effect` | An independent copy |
+| `to_json` | `()` | `string` | The effect as JSON |
+| `process` | `(const AudioBuffer&: input, bool: keep_tail = true)` | `AudioBuffer` | A copy of `input` run through the effect |
+| `apply_to` | `(AudioBuffer&: buffer, bool: keep_tail = true)` | `void` | Runs the effect over a buffer in place |
+
+### `std::audio::EffectChain` (class)
+
+Effects run one after another, which can be saved and loaded as JSON.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `EffectChain(...)` | `()`<br>`(Effect...: effects)` | — | An empty chain, or one of these effects |
+| `voice_preset` (static) | `(VoicePreset: preset)`<br>`(const string&: name)` | `EffectChain` | The chain for a voice preset |
+| `voice_preset_names` (static) | `()` | `Vector<string>` | Every voice preset's name |
+| `load` (static) | `(const string&: path)` | `EffectChain` | A chain read from a file |
+| `from_json` (static) | `(const string&: json)` | `EffectChain` | A chain read from JSON |
+| `save` | `(const string&: path, const string&: name = "", const string&: author = "", const string&: description = "")` | `void` | Saves the chain to a file, with a name, author and description |
+| `to_json` | `(const string&: name = "")` | `string` | The chain as JSON |
+| `add` | `(const Effect&: effect)` | `EffectChain&` | Adds an effect at the end |
+| `insert` | `(unsigned long int: index, const Effect&: effect)` | `void` | Puts an effect in at `index` |
+| `remove` | `(unsigned long int: index)` | `void` | Takes out the effect at `index` |
+| `move` | `(unsigned long int: from_index, unsigned long int: to_index)` | `void` | Moves an effect to another place |
+| `clear` | `()` | `void` | Removes every effect |
+| `size` | `()` | `unsigned long int` | How many effects |
+| `at` | `(unsigned long int: index)` | `Effect` | The effect at `index` |
+| `operator[]` | `(unsigned long int: index)` | `Effect` | The effect at `index` |
+| `reset` | `()` | `void` | Clears every effect's state |
+| `set_enabled` | `(bool: on)` | `void` | Turns the whole chain on or off |
+| `enabled` | `()` | `bool` | Whether it's on |
+| `latency_frames` | `()` | `unsigned long int` | The total delay |
+| `tail_frames` | `()` | `unsigned long int` | The longest tail |
+| `as_effect` | `()` | `Effect` | The chain as one `Effect` |
+| `process` | `(const AudioBuffer&: input, bool: keep_tail = true)` | `AudioBuffer` | A copy of `input` run through the chain |
+| `apply_to` | `(AudioBuffer&: buffer, bool: keep_tail = true)` | `void` | Runs the chain over a buffer in place |
+
+### `std::audio::Device` (class)
+
+A sound device.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Device(...)` | `()` | — | No device |
+| `id` | `()` | `string` | The system's id for it |
+| `name` | `()` | `string` | A name to show people |
+| `is_default` | `()` | `bool` | Whether it's the default |
+| `sample_rate` | `()` | `unsigned long int` | Its sample rate |
+| `channels` | `()` | `unsigned long int` | Its channels |
+| `backend` | `()` | `string` | The sound system it belongs to |
+| `kind` | `()` | `DeviceKind` | Output, input or loopback |
+| `to_string` | `()` | `string` | A summary |
+
+### `std::audio::AudioFileInfo` (class)
+
+A sound file's header: format, rate, channels, length and tags.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `AudioFileInfo(...)` | `()` | — | No file |
+| `read` (static) | `(const string&: path)` | `AudioFileInfo` | Reads a file's header |
+| `format` | `()` | `FileType` | The format |
+| `format_name` | `()` | `string` | The format's name |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `channels` | `()` | `unsigned long int` | The channels |
+| `frames` | `()` | `unsigned long int` | How many frames |
+| `duration` | `()` | `float` | The length in seconds |
+| `bitrate_kbps` | `()` | `unsigned long int` | The bitrate |
+| `tag` | `(const string&: key)` | `string` | A metadata tag |
+| `tag_keys` | `()` | `Vector<string>` | Every tag name |
+
+### `std::audio::AudioBlock` (class)
+
+A block of samples handed to a stream's callback or a custom effect.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `AudioBlock(...)` | `()` | — | An empty block |
+| `frames` | `()` | `unsigned long int` | How many frames |
+| `channels` | `()` | `unsigned long int` | How many channels |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `sample_count` | `()` | `unsigned long int` | How many samples |
+| `writable` | `()` | `bool` | Whether it can be written, as for playback and effects |
+| `get` | `(unsigned long int: frame, unsigned long int: channel = 0)` | `std::hardware_float` | The sample at a frame and channel |
+| `set` | `(unsigned long int: frame, unsigned long int: channel, std::hardware_float: value)`<br>`(unsigned long int: frame, unsigned long int: channel, float: value)` | `void` | Sets the sample at a frame and channel |
+| `sample` | `(unsigned long int: index)` | `std::hardware_float` | Sample `index`, interleaved |
+| `set_sample` | `(unsigned long int: index, std::hardware_float: value)`<br>`(unsigned long int: index, float: value)` | `void` | Sets sample `index` |
+| `fill` | `(std::hardware_float: value)`<br>`(float: value)` | `void` | Sets every sample |
+| `silence` | `()` | `void` | Sets every sample to 0 |
+| `gain` | `(float: factor)` | `void` | Multiplies every sample |
+| `peak` | `()` | `std::hardware_float` | The largest absolute sample |
+| `rms` | `()` | `std::hardware_float` | The root mean square level |
+| `copy_from` | `(const AudioBuffer&: source, unsigned long int: start_frame = 0, float: gain = 1.0)` | `unsigned long int` | Copies samples from a buffer starting at a frame, giving how many frames |
+| `add_from` | `(const AudioBuffer&: source, unsigned long int: start_frame = 0, float: gain = 1.0)` | `unsigned long int` | Adds samples from a buffer starting at a frame, giving how many frames |
+| `to_buffer` | `()` | `AudioBuffer` | A copy as an `AudioBuffer` |
+
+### `std::audio::Stream` (class)
+
+A live connection to a device that calls a function for each block of sound.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Stream(...)` | `()`<br>`(Stream&&: other)` | — | No stream. It can be moved, not copied |
+| `operator=` | `(Stream&&: other)` | `Stream&` | Takes over another stream |
+| `playback` (static) | `(function(AudioBlock&) -> void: callback, const string&: device = "", unsigned long int: sample_rate = 0, unsigned long int: channels = 0, unsigned long int: latency_ms = 20, const string&: name = "walnut")` | `Stream` | Opens an output that asks `callback` to fill each block |
+| `capture` (static) | `(function(const AudioBlock&) -> void: callback, const string&: device = "", unsigned long int: sample_rate = 0, unsigned long int: channels = 0, unsigned long int: latency_ms = 20, const string&: name = "walnut")` | `Stream` | Opens an input that hands each block to `callback` |
+| `loopback` (static) | `(function(const AudioBlock&) -> void: callback, const string&: device = "", unsigned long int: sample_rate = 0, unsigned long int: channels = 0, unsigned long int: latency_ms = 20, const string&: name = "walnut")` | `Stream` | Records what an output is playing, handing each block to `callback` |
+| `start` | `()` | `void` | Starts it |
+| `stop` | `()` | `void` | Stops it |
+| `close` | `()` | `void` | Closes the device |
+| `is_open` | `()` | `bool` | Whether the device is open |
+| `running` | `()` | `bool` | Whether it's running |
+| `failed` | `()` | `bool` | Whether the callback threw or the device stopped working |
+| `error` | `()` | `string` | The message when it failed |
+| `check` | `()` | `void` | Throws the failure as an `audio_error` |
+| `kind` | `()` | `DeviceKind` | Output, input or loopback |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `channels` | `()` | `unsigned long int` | The channels |
+| `latency_frames` | `()` | `unsigned long int` | The device's delay |
+| `device_name` | `()` | `string` | The device's name |
+| `frames_processed` | `()` | `unsigned long int` | How many frames have gone through |
+| `seconds_processed` | `()` | `float` | How many seconds have gone through |
+
+### `std::audio::LiveChain` (class)
+
+Runs an effect chain live from an input device to an output device.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `LiveChain(...)` | `()`<br>`(LiveChain&&: other)` | — | A stopped chain. It can be moved, not copied |
+| `start` | `(const string&: input = "", const string&: output = "", unsigned long int: sample_rate = 0, unsigned long int: channels = 0, unsigned long int: latency_ms = 20, bool: loopback = false)` | `void` | Opens the devices (the defaults when `""`) and starts; with `loopback`, the input is what an output is playing |
+| `stop` | `()` | `void` | Stops it |
+| `running` | `()` | `bool` | Whether it's running |
+| `failed` | `()` | `bool` | Whether it stopped working |
+| `error` | `()` | `string` | The message when it failed |
+| `check` | `()` | `void` | Throws the failure as an `audio_error` |
+| `effects` | `()` | `EffectChain` | The effects running |
+| `set_effects` | `(const EffectChain&: chain)` | `void` | Replaces the effects while it runs |
+| `set_gain` | `(float: gain)` | `void` | The output gain |
+| `gain` | `()` | `float` | The output gain |
+| `set_bypass` | `(bool: on)` | `void` | Passes the sound through without effects |
+| `bypass` | `()` | `bool` | Whether it's bypassed |
+| `set_muted` | `(bool: on)` | `void` | Silences the output |
+| `muted` | `()` | `bool` | Whether it's muted |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `channels` | `()` | `unsigned long int` | The channels |
+| `input_device` | `()` | `string` | The input device's name |
+| `output_device` | `()` | `string` | The output device's name |
+| `underruns` | `()` | `unsigned long int` | Times the output ran dry |
+| `overruns` | `()` | `unsigned long int` | Times the input overflowed |
+| `dropped_frames` | `()` | `unsigned long int` | Frames lost |
+| `frames_processed` | `()` | `unsigned long int` | Frames processed |
+| `input_peak` | `()` | `float` | The recent input peak |
+| `output_peak` | `()` | `float` | The recent output peak |
+| `latency_ms` | `()` | `float` | The delay from input to output |
+
+### `std::audio::Sound` (class)
+
+A decoded sound ready for a `Mixer` to play.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Sound(...)` | `()`<br>`(const AudioBuffer&: buffer)` | — | An empty sound, or one from a buffer |
+| `load` (static) | `(const string&: path)` | `Sound` | Decodes a file |
+| `valid` | `()` | `bool` | Whether it holds sound |
+| `channels` | `()` | `unsigned long int` | The channels |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `frames` | `()` | `unsigned long int` | How many frames |
+| `duration` | `()` | `float` | The length in seconds |
+| `to_buffer` | `()` | `AudioBuffer` | A copy as an `AudioBuffer` |
+
+### `std::audio::Voice` (class)
+
+One sound playing in a `Mixer`, to control while it plays.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Voice(...)` | `()` | — | No voice |
+| `id` | `()` | `unsigned long int` | The voice's number |
+| `valid` | `()` | `bool` | Whether it's still in the mixer |
+| `is_playing` | `()` | `bool` | Whether it's playing |
+| `is_paused` | `()` | `bool` | Whether it's paused |
+| `stop` | `(float: fade_out_seconds = 0.0)` | `void` | Stops it, fading out over that long |
+| `pause` | `()` | `void` | Pauses it |
+| `resume` | `()` | `void` | Resumes it |
+| `set_gain` | `(float: gain)` | `void` | Its volume |
+| `set_pan` | `(float: pan)` | `void` | Where it sits, −1 left to 1 right |
+| `set_speed` | `(float: speed)` | `void` | Playback speed, changing the pitch too |
+| `set_loop` | `(bool: on)` | `void` | Sets whether it loops |
+| `set_pitch` | `(float: semitones)` | `bool` | Shifts the pitch by semitones; gives whether it could |
+| `set_preserve_pitch` | `(bool: on)` | `bool` | Keeps the pitch when the speed changes |
+| `seek` | `(float: seconds)` | `bool` | Jumps to a time |
+| `position` | `()` | `float` | Where it is, in seconds |
+| `duration` | `()` | `float` | The sound's length |
+| `wait` | `(unsigned long int: timeout_ms = std::npos)` | `bool` | Waits until it finishes, or `timeout_ms`; gives whether it finished |
+
+### `std::audio::Mixer` (class)
+
+Plays many sounds at once through one output, with master volume and effects.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Mixer(...)` | `()`<br>`(unsigned long int: sample_rate, unsigned long int: channels = 2)`<br>`(Mixer&&: other)` | — | A mixer at 48 kHz stereo, or at that rate and channels |
+| `play` | `(const Sound&: sound, float: gain = 1.0, float: pan = 0.0, float: speed = 1.0, bool: loop = false, bool: paused = false, float: start = 0.0, float: fade_in = 0.0, float: pitch = 0.0, bool: preserve_pitch = false)`<br>`(const AudioBuffer&: buffer, float: gain = 1.0, float: pan = 0.0, float: speed = 1.0, bool: loop = false, bool: paused = false, float: start = 0.0, float: fade_in = 0.0, float: pitch = 0.0, bool: preserve_pitch = false)` | `Voice` | Plays a sound with a gain, pan, speed and looping, and gives its `Voice` |
+| `play_file` | `(const string&: path, float: gain = 1.0, float: pan = 0.0, float: speed = 1.0, bool: loop = false, bool: paused = false, float: start = 0.0, float: fade_in = 0.0, float: pitch = 0.0, bool: preserve_pitch = false)` | `Voice` | Plays a file while it is being read, for long music |
+| `stop_all` | `(float: fade_out_seconds = 0.0)` | `void` | Stops every voice, fading out over that long |
+| `voice_count` | `()` | `unsigned long int` | How many voices are playing |
+| `set_master_gain` | `(float: gain)` | `void` | The overall volume |
+| `master_gain` | `()` | `float` | The overall volume |
+| `output_peak` | `()` | `float` | The recent output peak |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `channels` | `()` | `unsigned long int` | The channels |
+| `effects` | `()` | `EffectChain` | The effects on the whole mix |
+| `render` | `(unsigned long int: frames)` | `AudioBuffer` | Mixes `frames` frames into a buffer instead of a device |
+| `render_seconds` | `(float: seconds)` | `AudioBuffer` | Mixes that many seconds into a buffer |
+| `start` | `(const string&: device = "", unsigned long int: latency_ms = 30)` | `void` | Starts playing to a device |
+| `stop_output` | `()` | `void` | Stops the device |
+| `output_running` | `()` | `bool` | Whether the device is playing |
+| `output_failed` | `()` | `bool` | Whether the device stopped working |
+| `output_error` | `()` | `string` | Why it stopped |
+| `device_name` | `()` | `string` | The device's name |
+| `wait_idle` | `(unsigned long int: timeout_ms = std::npos)` | `bool` | Waits until no voice is playing, or `timeout_ms` |
+
+### `std::audio::Track` (class)
+
+A track of a `Timeline`: clips, volume, pan, effects and automation.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Track(...)` | `()` | — | No track |
+| `name` | `()` | `string` | The track's name |
+| `set_name` | `(const string&: name)` | `void` | Renames it |
+| `index` | `()` | `unsigned long int` | Its position in the timeline |
+| `set_volume_db` | `(float: db)` | `void` | Its volume in dB |
+| `volume_db` | `()` | `float` | Its volume in dB |
+| `set_pan` | `(float: pan)` | `void` | Its pan, −1 to 1 |
+| `pan` | `()` | `float` | Its pan |
+| `set_mute` | `(bool: on)` | `void` | Mutes it |
+| `mute` | `()` | `bool` | Whether it's muted |
+| `set_solo` | `(bool: on)` | `void` | Solos it |
+| `solo` | `()` | `bool` | Whether it's soloed |
+| `length` | `()` | `float` | Where its last clip ends |
+| `add_clip` | `(const Sound&: sound, float: position = 0.0, const string&: name = "")`<br>`(const AudioBuffer&: buffer, float: position = 0.0, const string&: name = "")` | `unsigned long int` | Places a sound at a time and gives the clip's index |
+| `clip_count` | `()` | `unsigned long int` | How many clips |
+| `remove_clip` | `(unsigned long int: index)` | `bool` | Removes a clip |
+| `split_clip` | `(unsigned long int: index, float: time)` | `bool` | Splits a clip in two at a time |
+| `clip_position` | `(unsigned long int: index)` | `float` | Where a clip starts |
+| `clip_length` | `(unsigned long int: index)` | `float` | How long a clip is |
+| `clip_end` | `(unsigned long int: index)` | `float` | Where a clip ends |
+| `clip_name` | `(unsigned long int: index)` | `string` | A clip's name |
+| `move_clip` | `(unsigned long int: index, float: time)` | `void` | Moves a clip to start at a time |
+| `set_clip_gain_db` | `(unsigned long int: index, float: db)` | `void` | A clip's gain |
+| `set_clip_muted` | `(unsigned long int: index, bool: on)` | `void` | Mutes a clip |
+| `trim_clip_start` | `(unsigned long int: index, float: time)` | `void` | Moves a clip's start, leaving its end |
+| `trim_clip_end` | `(unsigned long int: index, float: time)` | `void` | Moves a clip's end |
+| `set_clip_fades` | `(unsigned long int: index, float: fade_in, float: fade_out, FadeCurve: curve = FadeCurve::linear)` | `void` | A clip's fade in and out |
+| `effects` | `()` | `EffectChain` | The track's effects |
+| `automate_volume` | `(float: time, float: db, AutomationCurve: curve = AutomationCurve::linear)` | `void` | Adds a volume point |
+| `automate_pan` | `(float: time, float: pan, AutomationCurve: curve = AutomationCurve::linear)` | `void` | Adds a pan point |
+| `automate_mute` | `(float: time, bool: muted)` | `void` | Mutes or unmutes at a time |
+| `automate_effect` | `(unsigned long int: effect_index, const string&: parameter, float: time, float: value, AutomationCurve: curve = AutomationCurve::linear)` | `void` | Adds a point for an effect's parameter |
+| `clear_automation` | `()` | `void` | Removes every automation point |
+
+### `std::audio::Timeline` (class)
+
+A multitrack arrangement of clips, like a simple audio editor, that renders to one buffer.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Timeline(...)` | `()`<br>`(unsigned long int: sample_rate, unsigned long int: channels = 2)` | — | An empty timeline at 48 kHz stereo, or at that rate and channels |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `channels` | `()` | `unsigned long int` | The channels |
+| `add_track` | `(const string&: name = "")` | `Track` | Adds a track |
+| `track_count` | `()` | `unsigned long int` | How many tracks |
+| `track` | `(unsigned long int: index)` | `Track` | Track `index` |
+| `remove_track` | `(unsigned long int: index)` | `bool` | Removes a track |
+| `length` | `()` | `float` | Where the last clip ends |
+| `set_tempo` | `(float: bpm)` | `void` | The tempo in beats per minute |
+| `tempo` | `()` | `float` | The tempo |
+| `beats_to_seconds` | `(float: beats)` | `float` | Beats as seconds at the tempo |
+| `bars_to_seconds` | `(float: bars)` | `float` | Bars as seconds |
+| `snap` | `(float: seconds, float: division_beats = 1.0)` | `float` | A time rounded to the nearest division of a beat |
+| `add_marker` | `(float: time, const string&: name = "")` | `unsigned long int` | Adds a named marker |
+| `marker_count` | `()` | `unsigned long int` | How many markers |
+| `marker_time` | `(unsigned long int: index)` | `float` | A marker's time |
+| `marker_name` | `(unsigned long int: index)` | `string` | A marker's name |
+| `set_master_volume_db` | `(float: db)` | `void` | The master volume |
+| `master_volume_db` | `()` | `float` | The master volume |
+| `set_loop` | `(float: start, float: end_time, bool: on = true)` | `void` | A loop region |
+| `master_effects` | `()` | `EffectChain` | The effects on the whole mix |
+| `automate_master_volume` | `(float: time, float: db, AutomationCurve: curve = AutomationCurve::linear)` | `void` | Adds a master volume point |
+| `render` | `(bool: include_tail = true)`<br>`(float: start, float: end_time, bool: include_tail = false)` | `AudioBuffer` | Mixes the whole timeline, or a part, into one buffer |
+| `export` | `(const string&: path, const SaveOptions&: options = SaveOptions())` | `void` | Renders and saves to a file |
+
+### `std::audio::TimelinePlayer` (class)
+
+Plays a `Timeline` live.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `TimelinePlayer(...)` | `()`<br>`(unsigned long int: sample_rate, unsigned long int: channels = 2)`<br>`(TimelinePlayer&&: other)` | — | A player at 48 kHz stereo, at that rate, or for a timeline |
+| `update` | `(const Timeline&: timeline)` | `void` | Picks up changes to the timeline |
+| `play` | `()` | `void` | Starts playing |
+| `pause` | `()` | `void` | Pauses |
+| `stop` | `()` | `void` | Stops and goes back to the start |
+| `seek` | `(float: seconds)` | `void` | Jumps to a time |
+| `set_loop` | `(float: start, float: end_time, bool: on = true)` | `void` | A loop region |
+| `is_playing` | `()` | `bool` | Whether it's playing |
+| `position` | `()` | `float` | Where it is |
+| `output_peak` | `()` | `float` | The recent output peak |
+| `sample_rate` | `()` | `unsigned long int` | The sample rate |
+| `channels` | `()` | `unsigned long int` | The channels |
+| `render` | `(unsigned long int: frames)` | `AudioBuffer` | Mixes `frames` frames into a buffer |
+| `start` | `(const string&: device = "", unsigned long int: latency_ms = 30)` | `void` | Starts playing to a device |
+| `stop_output` | `()` | `void` | Stops the device |
+| `output_running` | `()` | `bool` | Whether the device is playing |

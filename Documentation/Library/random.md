@@ -169,3 +169,36 @@ These stop the program with a runtime error:
 - a negative length for `random_string` or `random_text`;
 - an empty alphabet, or one that isn't valid UTF-8;
 - a `random_char(lo, hi)` range that goes past `U+10FFFF` or holds only surrogates.
+
+## Reference
+
+Every public name in `random`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::random`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `random_int<T>` | `(const T&: lo, const T&: hi)`<br>`()` | `T` | An integer from `lo` to `hi`, both included and in either order, every value equally likely; with no bounds, any value of `T` |
+| `random_float<T>` | `(const T&: lo, const T&: hi)`<br>`(const T&: lo, const T&: hi, unsigned int: decimals)`<br>`()` | `T` | A float between `lo` and `hi`; with `decimals`, one with at most that many digits after the point, from `lo` to `hi` including both; with no bounds, from 0 up to but not including 1 |
+| `random_bool` | `()`<br>`(short float: probability)` | `bool` | `true` half the time, or with the given probability from 0 (never) to 1 (always) |
+| `random_char` | `()`<br>`(char: lo, char: hi)`<br>`(const string&: alphabet)` | `char` | A letter or digit; a character from `lo` to `hi` (skipping the surrogates); or one of the characters of `alphabet` |
+| `random_string` | `(unsigned long int: length)`<br>`(unsigned long int: length, const string&: alphabet)` | `string` | `length` random letters and digits, or `length` characters picked from `alphabet` |
+| `random_text` | `(unsigned long int: length)`<br>`(unsigned long int: length, const text&: alphabet)` | `text` | The same as `random_string`, giving a `text` |
+| `shuffle<C>` | `(C&: items)` | `void` | Puts the elements of anything with `size()` and `[]` in a random order, every order equally likely |
+
+### `std::random::Generator` (class)
+
+A seeded random number generator (a 64-bit Mersenne Twister) with every function above as a method. The same seed gives the same sequence.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Generator(...)` | `()`<br>`(unsigned long int: seed)` | — | A generator starting from a random seed, or from `seed` |
+| `seed` | `(unsigned long int: value)` | `void` | Starts the sequence again from `value` |
+| `reseed` | `()` | `void` | Starts again from a fresh random seed |
+| `random_int<T>` | `(const T&: lo, const T&: hi)`<br>`()` | `T` | Like `std::random::random_int`, from this generator |
+| `random_float<T>` | `(const T&: lo, const T&: hi)`<br>`(const T&: lo, const T&: hi, unsigned int: decimals)`<br>`()` | `T` | Like `std::random::random_float`, from this generator |
+| `random_bool` | `()`<br>`(short float: probability)` | `bool` | Like `std::random::random_bool`, from this generator |
+| `random_char` | `()`<br>`(char: lo, char: hi)`<br>`(const string&: alphabet)` | `char` | Like `std::random::random_char`, from this generator |
+| `random_string` | `(unsigned long int: length)`<br>`(unsigned long int: length, const string&: alphabet)` | `string` | Like `std::random::random_string`, from this generator |
+| `random_text` | `(unsigned long int: length)`<br>`(unsigned long int: length, const text&: alphabet)` | `text` | Like `std::random::random_text`, from this generator |
+| `shuffle<C>` | `(C&: items)` | `void` | Like `std::random::shuffle`, from this generator |

@@ -1,0 +1,37 @@
+## std::numerics
+Float	True for the built-in float types, which every solver takes
+solve	Solves y′ = f(t, y) from `t0` to `t1` with adaptive Dormand–Prince 5(4), the one to use for most problems. The tolerances default to 1e-8 relative and 1e-10 absolute
+solve_stiff	Solves a stiff system with an adaptive implicit method, where `solve` would need tiny steps. The tolerances default to 1e-6 and 1e-9
+solve_fixed	Solves with `steps` equal steps of a named method: `"euler"`, `"midpoint"`, `"heun"`, `"rk4"` (the default), `"backward euler"`, `"trapezoid"`, `"bdf2"` or `"implicit midpoint"`
+solve_until	Solves until `event(t, y)` first crosses zero, or `t1`. `direction` is `-1` for falling crossings, `1` for rising and `0` for both
+solve_symplectic	Solves q″ = acceleration(t, q, v) with a method that keeps a conservative system's energy from drifting: `"verlet"` (the default), `"yoshida"` or `"euler"`. States are the positions followed by the velocities
+newton	A root of f(x) = 0 near `x0`, with the Jacobian worked out numerically. `tolerance` defaults to 1e-12 and `max_iterations` to 50
+solve_linear	x with a·x = b, by LU with partial pivoting. `a` is a `Vector` of rows
+OdeSolution	What every ODE solver gives: the stored points, their rates, and statistics about the run. `at(t)` interpolates between points
+SparseMatrix	An n × n sparse matrix built entry by entry, for large linear systems
+## std::numerics::OdeSolution
+size	The number of stored points, including the start
+ok	Whether the solver reached the end (or the event)
+message	Why it stopped early, when `ok()` is false
+steps	How many steps were accepted
+rejected	How many steps were rejected and retried smaller
+evaluations	How many times `f` was called
+stopped_by_event	Whether an event stopped the solver before `t1`
+time	The time of point `i`
+state	The state at point `i`
+rate	The rate of change at point `i`
+final_time	The time of the last point
+final_state	The state at the last point
+at	The state at any time between the start and the end, interpolated with cubic Hermite curves
+times	Every stored time
+component	Component `k` of the state at every stored time, ready to plot against `times()`
+event_count	How many events were found
+event_time	The time of event `i`
+event_state	The state at event `i`
+## std::numerics::SparseMatrix
+constructor	An empty `size` × `size` matrix
+add	Adds `value` to an entry; adding to the same entry twice sums them
+size	n, the number of rows and columns
+entries	How many entries have been added
+multiply	m·x
+solve	x with m·x = b. `method` is `"auto"`, `"banded"`, `"gmres"`, `"cg"` (for symmetric positive definite matrices) or `"bicgstab"`

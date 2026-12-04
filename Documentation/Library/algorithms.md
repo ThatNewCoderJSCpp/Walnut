@@ -101,14 +101,16 @@ Each also takes a `comp` as its last argument, except `interpolation_search`.
 
 ## Sorting
 
-The sorts put the range in increasing order by `<`, and most take an optional `comp`. `sort`, `auto_sort`, `stable_sort`, `sort_by`, `counting_sort` and `radix_sort` work on any iterator: when the range isn't a pointer range (from `Vector`, `DynamicArray`, `SmallVector`, `Span` or an array), they move the elements into a buffer, sort that and move them back. The others are *random access*.
+The sorts put the range in increasing order by `<`, and most take an optional `comp`. `sort`, `sort_unstable`, `auto_sort`, `stable_sort`, `sort_by`, `counting_sort` and `radix_sort` work on any iterator: when the range isn't a pointer range (from `Vector`, `DynamicArray`, `SmallVector`, `Span` or an array), they move the elements into a buffer, sort that and move them back. The others are *random access*.
 
 | Function | How it sorts |
 |---|---|
-| `sort(first, last)`, `auto_sort(first, last)` | Picks the fastest method for the element type (see [How sort chooses](#how-sort-chooses)). The usual choice. `auto_sort(first, last, true)` sorts largest first |
-| `sort(first, last, comp)` | Pattern-defeating quicksort with `comp` |
-| `stable_sort(first, last)`, `stable_sort(first, last, comp)` | Equal elements keep their order. Without `comp` it picks a method by type, like `sort` |
-| `sort_descending(first, last)`, `stable_sort_descending(first, last)` | From largest to smallest |
+| `sort(first, last)`, `sort(first, last, comp)` | The usual choice. Stable: equal elements keep their order. Picks a method by element type (see [How sort chooses](#how-sort-chooses)) and finishes early on data that is already sorted or nearly sorted |
+| `stable_sort(first, last)`, `stable_sort(first, last, comp)` | The same as `sort` |
+| `sort_unstable(first, last)`, `sort_unstable(first, last, comp)`, `unstable_sort(...)` | Equal elements may change order. Never looks for existing order, so its speed is the same on every input: radix or counting sort for numbers, pattern-defeating quicksort otherwise |
+| `auto_sort(first, last)`, `auto_sort(first, last, comp)` | The fastest choice. Looks for existing order first like `sort`, then falls back to `sort_unstable`, so equal elements may change order. `auto_sort(first, last, true)` sorts largest first |
+| `sort_descending(first, last)`, `stable_sort_descending(first, last)` | From largest to smallest, stable |
+| `sort_unstable_descending(first, last)`, `auto_sort_descending(first, last)` | From largest to smallest, unstable |
 | `sort_by(first, last, key)`, `stable_sort_by(...)` | By `key(element)`, as in `sort_by(b, e, [](const Book&: b) -> string { return b.title; })`. `key` runs once per element, and equal keys keep their order |
 | `sort_by_descending(first, last, key)`, `stable_sort_by_descending(...)` | By `key(element)`, largest first |
 | `partial_sort(first, middle, last)` | Only the smallest `middle - first` elements, in order at the front |
@@ -122,7 +124,7 @@ The sorts put the range in increasing order by `<`, and most take an optional `c
 
 ### How sort chooses
 
-`sort`, `auto_sort`, `stable_sort`, `sort_by` and the collection `sort()` methods run natively and pick a method from the element type and the number of elements:
+`sort`, `sort_unstable`, `auto_sort`, `stable_sort`, `sort_by` and the collection `sort()` methods run natively and pick a method from the element type and the number of elements:
 
 | Elements | Method |
 |---|---|
@@ -136,6 +138,16 @@ The sorts put the range in increasing order by `<`, and most take an optional `c
 | Enums | Radix sort on the underlying value |
 | Strings | Pattern-defeating quicksort |
 | Anything else, or any sort with a `comp` | Pattern-defeating quicksort, or merge sort when the sort is stable |
+
+**Stable or not.** For integers, characters, `bool` and enums, equal elements can't be told apart, so `sort` uses the same fast methods as `sort_unstable` and costs nothing extra. Stability only costs time for floats (where `0.0` and `-0.0` are equal), strings and your own types: there `sort` uses merge sort and `sort_unstable` uses pattern-defeating quicksort.
+
+**Existing order.** `sort` and `auto_sort` (not `sort_unstable`) first walk the range looking for runs that are already in order, reversing runs that are strictly in the wrong order. They stop looking as soon as they find too many runs (about one per 128 elements, or 16 for numbers, where radix sort is already fast), so on random data the walk costs almost nothing. Then:
+
+- one run: the range is sorted, and nothing else happens;
+- a few runs: they are merged, skipping the parts of each run that are already in place;
+- a long sorted front followed by unsorted elements, such as a sorted array with new elements added at the end: only the end is sorted, then merged into the front.
+
+`auto_sort` also allows runs where equal elements sit in the wrong order, which `sort` can't reverse without breaking stability. On a `Vector`, `DynamicArray` or `SmallVector`, `auto_sort()` also returns at once when the container already knows it is sorted (see [Known order](collections.md#known-order)).
 
 `sort_by` works out every key first, sorts the keys with the method above (radix sort for number keys, multikey quicksort for string keys), and then moves each element once. That makes it much faster than a `comp` that compares keys, especially when the elements are big records like books and the key is a string.
 
@@ -258,3 +270,133 @@ function main() -> int {
 ```
 
 Here `lowest` is `10` and `found` is `true`, and `for (int: x in s)` works on `Scores` too. An iterator class works the same way once it has the operators; see [Looping over your own classes](../../documentation.md#looping-over-your-own-classes).
+
+## Reference
+
+Every public name in `algorithms`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::algorithms`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `distance<It>` | `(It: first, It: last)` | `unsigned long int` | How many steps from `first` to `last` |
+| `next<It>` | `(It: it, unsigned long int: n = 1)` | `It` | The iterator `n` steps on |
+| `prev<It>` | `(It: it, unsigned long int: n = 1)` | `It` | The iterator `n` steps back |
+| `iter_swap<It>` | `(It: a, It: b)` | `void` | Swaps the elements two iterators point at |
+| `for_each<It, E>` | `(It: first, It: last, std::Action<E>: func)`<br>`(C&&: items, std::Action<E>: func)` | `std::Action<E>` | Calls `func` on every element, and gives `func` back |
+| `for_each_indexed<It, E>` | `(It: first, It: last, function(unsigned long int, E&) -> void: func)` | `function(unsigned long int, E&) -> void` | Calls `func(index, element)` on every element |
+| `count<It, T>` | `(It: first, It: last, const T&: value)`<br>`(C&&: items, const T&: value)` | `unsigned long int` | How many elements equal `value` |
+| `count_if<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)`<br>`(C&&: items, std::Predicate<E>: pred)` | `unsigned long int` | How many elements pass `pred` |
+| `find<It, T>` | `(It: first, It: last, const T&: value)` | `It` | The first element equal to `value`, or `last` |
+| `find_if<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `It` | The first element that passes `pred`, or `last` |
+| `find_if_not<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `It` | The first element that fails `pred`, or `last` |
+| `find_last<It, T>` | `(It: first, It: last, const T&: value)` | `It` | The last element equal to `value`, or `last` |
+| `find_last_if<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `It` | The last element that passes `pred`, or `last` |
+| `index_of<It, T>` | `(It: first, It: last, const T&: value)` | `unsigned long int` | The position of the first element equal to `value`, or `std::npos` |
+| `index_if<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `unsigned long int` | The position of the first element that passes `pred`, or `std::npos` |
+| `contains<It, T>` | `(It: first, It: last, const T&: value)`<br>`(C&&: items, const T&: value)` | `bool` | Whether an element equals `value` |
+| `contains_if<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `bool` | Whether an element passes `pred` |
+| `all_of<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)`<br>`(C&&: items, std::Predicate<E>: pred)` | `bool` | Whether every element passes `pred` |
+| `any_of<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)`<br>`(C&&: items, std::Predicate<E>: pred)` | `bool` | Whether some element passes `pred` |
+| `none_of<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)`<br>`(C&&: items, std::Predicate<E>: pred)` | `bool` | Whether no element passes `pred` |
+| `adjacent_find<It>` | `(It: first, It: last)`<br>`(It: first, It: last, function(const E&, const E&) -> bool: pred)` | `It` | The first of two neighbours that are equal (or pass `pred`), or `last` |
+| `find_first_of<It, Other>` | `(It: first, It: last, Other: s_first, Other: s_last)` | `It` | The first element that equals any element of the second range, or `last` |
+| `search<It, Other>` | `(It: first, It: last, Other: s_first, Other: s_last)` | `It` | Where the second range first appears as a run, or `last` |
+| `search_n<It, T>` | `(It: first, It: last, unsigned long int: n, const T&: value)` | `It` | Where `n` copies of `value` first appear in a row, or `last` |
+| `equal<A, B>` | `(A: first, A: last, B: other)`<br>`(A: first, A: last, B: o_first, B: o_last)` | `bool` | Whether two ranges hold equal elements in the same order |
+| `mismatch<A, B>` | `(A: first, A: last, B: o_first, B: o_last)` | `unsigned long int` | The position of the first element where two ranges differ |
+| `starts_with<A, B>` | `(A: first, A: last, B: p_first, B: p_last)` | `bool` | Whether the range begins with the second range |
+| `ends_with<A, B>` | `(A: first, A: last, B: s_first, B: s_last)` | `bool` | Whether the range ends with the second range |
+| `lexicographical_compare<A, B>` | `(A: first, A: last, B: o_first, B: o_last)` | `bool` | Whether the first range sorts before the second, element by element |
+| `min_element<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `It` | The smallest element, optionally by `comp`; the first one when there are ties |
+| `max_element<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `It` | The largest element, optionally by `comp` |
+| `minmax_element<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `Range<It>` | The smallest and largest elements as a `Range` |
+| `accumulate<It, T>` | `(It: first, It: last, T: init)`<br>`(It: first, It: last, T: init, std::Combine<T, E>: op)`<br>`(C&&: items, T: init)` | `T` | `init` combined with every element in order, by `+` or `op` |
+| `reduce<It, T>` | `(It: first, It: last, T: init)`<br>`(It: first, It: last, T: init, std::Combine<T, E>: op)` | `T` | The same as `accumulate` |
+| `prefix_sum<It, Out>` | `(It: first, It: last, Out: out)` | `Out` | Writes the running totals to `out` |
+| `fill<It, T>` | `(It: first, It: last, const T&: value)` | `void` | Sets every element to `value` |
+| `iota<It, T>` | `(It: first, It: last, T: start)` | `void` | Sets the elements to `start`, `start + 1`, and so on |
+| `generate<It, E>` | `(It: first, It: last, std::Supplier<E>: gen)` | `void` | Sets every element to `gen()` |
+| `copy<It, Out>` | `(It: first, It: last, Out: out)` | `Out` | Copies the range to `out` and gives the end of what was written |
+| `copy_n<It, Out>` | `(It: first, unsigned long int: n, Out: out)` | `Out` | Copies `n` elements to `out` |
+| `copy_if<It, Out, E>` | `(It: first, It: last, Out: out, std::Predicate<E>: pred)` | `Out` | Copies the elements that pass `pred` to `out` |
+| `move_to<It, Out>` | `(It: first, It: last, Out: out)` | `Out` | Moves the range to `out` |
+| `transform<It, Out, E, U>` | `(It: first, It: last, Out: out, std::Transform<E, U>: op)` | `Out` | Writes `op(x)` for each element to `out` |
+| `transform_in_place<It, E>` | `(It: first, It: last, std::Transform<E, E>: op)` | `void` | Replaces each element with `op(x)` |
+| `replace<It, T>` | `(It: first, It: last, const T&: old_value, const T&: new_value)` | `unsigned long int` | Replaces every `old_value` with `new_value` and gives how many |
+| `replace_if<It, T, E>` | `(It: first, It: last, std::Predicate<E>: pred, const T&: new_value)` | `unsigned long int` | Replaces every element that passes `pred` and gives how many |
+| `remove_if<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `It` | Moves the elements that fail `pred` to the front and gives the new end |
+| `remove<It, T>` | `(It: first, It: last, const T&: value)` | `It` | Moves the elements not equal to `value` to the front and gives the new end |
+| `unique<It, E>` | `(It: first, It: last, function(const E&, const E&) -> bool: same)`<br>`(It: first, It: last)` | `It` | Removes runs of equal neighbours (or ones `same` matches), keeping the first, and gives the new end |
+| `reverse<It>` | `(It: first, It: last)`<br>`(C&&: items)` | `void` | Reverses the order |
+| `rotate<It>` | `(It: first, It: middle, It: last)` | `It` | Turns the range so `middle` comes first, and gives where `first` ended up |
+| `rotate_left<It>` | `(It: first, It: last, unsigned long int: n = 1)` | `void` | Moves every element `n` places towards the front, wrapping around |
+| `rotate_right<It>` | `(It: first, It: last, unsigned long int: n = 1)` | `void` | Moves every element `n` places towards the back, wrapping around |
+| `swap_ranges<A, B>` | `(A: first, A: last, B: other)` | `B` | Swaps two ranges element by element |
+| `shuffle<It>` | `(It: first, It: last)` | `void` | Puts the elements in a random order |
+| `partition<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `It` | Moves the elements that pass `pred` to the front and gives where the rest start |
+| `stable_partition<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `It` | The same, keeping each group's order |
+| `is_partitioned<It, E>` | `(It: first, It: last, std::Predicate<E>: pred)` | `bool` | Whether every element that passes `pred` comes before every one that fails |
+| `is_sorted_until<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `It` | The first element out of ascending order (or out of `comp`'s order), or `last` |
+| `is_sorted_until_descending<It>` | `(It: first, It: last)` | `It` | The first element out of descending order, or `last` |
+| `is_sorted<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)`<br>`(C&&: items)` | `bool` | Whether the range is in ascending order, or `comp`'s order |
+| `is_sorted_descending<It>` | `(It: first, It: last)`<br>`(C&&: items)` | `bool` | Whether the range is in descending order |
+| `sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)`<br>`(C&&: items)`<br>`(C&&: items, std::Compare<E>: comp)` | `void` | Sorts in ascending order (or by `comp`), keeping equal elements in their order. Adaptive: fast on data that's nearly sorted |
+| `sort_unstable<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)`<br>`(C&&: items)`<br>`(C&&: items, std::Compare<E>: comp)` | `void` | Sorts as fast as possible, without keeping equal elements in order |
+| `unstable_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | The same as `sort_unstable` |
+| `auto_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)`<br>`(It: first, It: last, bool: descending)`<br>`(C&&: items)`<br>`(C&&: items, std::Compare<E>: comp)` | `void` | Sorts by whichever method is fastest for the data, without keeping equal elements in order |
+| `sort_descending<It>` | `(It: first, It: last)` | `void` | Sorts in descending order, stably |
+| `sort_unstable_descending<It>` | `(It: first, It: last)` | `void` | Sorts in descending order, as fast as possible |
+| `auto_sort_descending<It>` | `(It: first, It: last)` | `void` | Sorts in descending order by the fastest method |
+| `sort_by<It, E, K>` | `(It: first, It: last, std::Transform<E, K>: key)` | `void` | Sorts by `key(x)`, stably |
+| `sort_by_descending<It, E, K>` | `(It: first, It: last, std::Transform<E, K>: key)` | `void` | Sorts by `key(x)`, largest first, stably |
+| `intro_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with introsort (quicksort falling back to heapsort) |
+| `stable_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)`<br>`(C&&: items)`<br>`(C&&: items, std::Compare<E>: comp)` | `void` | The same as `sort` |
+| `stable_sort_descending<It>` | `(It: first, It: last)` | `void` | The same as `sort_descending` |
+| `stable_sort_by<It, E, K>` | `(It: first, It: last, std::Transform<E, K>: key)` | `void` | The same as `sort_by` |
+| `stable_sort_by_descending<It, E, K>` | `(It: first, It: last, std::Transform<E, K>: key)` | `void` | The same as `sort_by_descending` |
+| `merge_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with merge sort, stably |
+| `quick_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with quicksort |
+| `heap_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with heapsort |
+| `insertion_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with insertion sort, stably; quick for short or nearly sorted ranges |
+| `selection_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with selection sort |
+| `bubble_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with bubble sort, stably |
+| `cocktail_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with cocktail shaker sort, stably |
+| `gnome_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with gnome sort, stably |
+| `shell_sort<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Sorts with Shell sort |
+| `counting_sort<It>` | `(It: first, It: last, bool: descending = false)` | `void` | Sorts integers by counting each value; best for a small range of values |
+| `radix_sort<It>` | `(It: first, It: last)` | `void` | Sorts integers digit by digit |
+| `partial_sort<It, E>` | `(It: first, It: middle, It: last, std::Compare<E>: comp)`<br>`(It: first, It: middle, It: last)` | `void` | Puts the smallest elements, sorted, before `middle`; the rest are in no order |
+| `nth_element<It, E>` | `(It: first, It: nth, It: last, std::Compare<E>: comp)`<br>`(It: first, It: nth, It: last)` | `void` | Puts the element that belongs at `nth` there, with smaller ones before it and larger after |
+| `make_heap<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Arranges the range as a max-heap |
+| `push_heap<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Adds the last element to the heap before it |
+| `pop_heap<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Moves the largest element to the end and keeps the rest a heap |
+| `sort_heap<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `void` | Turns a heap into a sorted range |
+| `is_heap<It, E>` | `(It: first, It: last, std::Compare<E>: comp)`<br>`(It: first, It: last)` | `bool` | Whether the range is a heap |
+| `lower_bound<It, T, E>` | `(It: first, It: last, const T&: value, std::Compare<E>: comp)`<br>`(It: first, It: last, const T&: value)` | `It` | In a sorted range, the first element not less than `value` |
+| `upper_bound<It, T, E>` | `(It: first, It: last, const T&: value, std::Compare<E>: comp)`<br>`(It: first, It: last, const T&: value)` | `It` | In a sorted range, the first element greater than `value` |
+| `equal_range<It, T, E>` | `(It: first, It: last, const T&: value, std::Compare<E>: comp)`<br>`(It: first, It: last, const T&: value)` | `Range<It>` | In a sorted range, the run of elements equal to `value` |
+| `binary_search<It, T, E>` | `(It: first, It: last, const T&: value, std::Compare<E>: comp)`<br>`(It: first, It: last, const T&: value)`<br>`(C&&: items, const T&: value)` | `bool` | Whether a sorted range holds `value` |
+| `binary_find<It, T, E>` | `(It: first, It: last, const T&: value, std::Compare<E>: comp)`<br>`(It: first, It: last, const T&: value)` | `It` | An element equal to `value` in a sorted range, or `last` |
+| `exponential_search<It, T, E>` | `(It: first, It: last, const T&: value, std::Compare<E>: comp)`<br>`(It: first, It: last, const T&: value)` | `It` | Finds `value` in a sorted range by doubling steps and then a binary search; good when it's near the front |
+| `interpolation_search<It, T>` | `(It: first, It: last, const T&: value)` | `It` | Finds a number in a sorted, evenly spread range by guessing its position; or `last` |
+| `fibonacci_search<It, T, E>` | `(It: first, It: last, const T&: value, std::Compare<E>: comp)`<br>`(It: first, It: last, const T&: value)` | `It` | Finds `value` in a sorted range with Fibonacci-sized steps; or `last` |
+| `merge<A, B, Out, E>` | `(A: first, A: last, B: o_first, B: o_last, Out: out, std::Compare<E>: comp)`<br>`(A: first, A: last, B: o_first, B: o_last, Out: out)` | `Out` | Merges two sorted ranges into `out` |
+| `inplace_merge<It, E>` | `(It: first, It: middle, It: last, std::Compare<E>: comp)`<br>`(It: first, It: middle, It: last)` | `void` | Merges the sorted halves before and after `middle` in place |
+| `set_union<A, B, Out>` | `(A: first, A: last, B: o_first, B: o_last, Out: out)` | `Out` | Writes the elements in either sorted range to `out` |
+| `set_intersection<A, B, Out>` | `(A: first, A: last, B: o_first, B: o_last, Out: out)` | `Out` | Writes the elements in both sorted ranges to `out` |
+| `set_difference<A, B, Out>` | `(A: first, A: last, B: o_first, B: o_last, Out: out)` | `Out` | Writes the elements of the first sorted range that aren't in the second to `out` |
+| `includes<A, B>` | `(A: first, A: last, B: o_first, B: o_last)` | `bool` | Whether every element of the second sorted range is in the first |
+
+### `std::algorithms::Range<It>` (struct)
+
+A pair of iterators, as `minmax_element` and `equal_range` give.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `first` (field) | | `It` | The start |
+| `last` (field) | | `It` | The end |
+| `Range(...)` | `()`<br>`(It: a, It: b)` | — | An empty range, or from `a` to `b` |
+| `begin` | `()` | `It` | The start |
+| `end` | `()` | `It` | The end |
+| `empty` | `()` | `bool` | Whether it holds nothing |

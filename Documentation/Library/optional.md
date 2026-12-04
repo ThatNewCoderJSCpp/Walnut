@@ -168,3 +168,116 @@ function main() -> int {
 ```
 
 This prints `problem: value() on an empty Optional`.
+
+## Reference
+
+Every public name in `optional`, with its parameters and what it gives back. Overloads share a row, one line per overload. The sections above explain how the pieces fit together.
+
+### `std::errors::optional_error` (class)
+
+Thrown when a value is asked for and there is none, or a `Result` holds an error where a value was expected.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `optional_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::optional`
+
+| Name | Parameters | Returns | What it does |
+|---|---|---|---|
+| `none` (constant) | `= None{}` | `const None` | Nothing. It converts to an empty `Optional` of any type, so it can be returned or assigned |
+| `some<T>` | `(const T&: value)` | `Optional<T>` | An `Optional` holding `value`, with `T` worked out from it |
+| `make_optional<T>` | `(const T&: value)` | `Optional<T>` | The same as `some` |
+| `nothing<T>` | `()` | `Optional<T>` | An empty `Optional<T>` |
+| `ok<T>` | `(const T&: value)` | `Ok<T>` | A value that converts to any `Result` whose value type is the type of `value` |
+| `error<E>` | `(const E&: error)` | `Err<E>` | An error that converts to any `Result` whose error type is the type of `error` |
+
+### `std::optional::None` (struct)
+
+The type of `std::optional::none`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `operator Optional<T>` | `()` | `Optional<T>` | Converts to an empty `Optional<T>` |
+| `operator==` | `(const None&: other)` | `bool` | True when the two are equal |
+
+### `std::optional::Optional<T>` (class)
+
+A value of type `T` that may or may not be there, like C++'s `std::optional`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `Optional(...)` | `()`<br>`(const T&: value)`<br>`(T&&: value)`<br>`(const None&: nothing)` | — | Empty, or holding `value` |
+| `has_value` | `()` | `bool` | True when there is a value |
+| `reset` | `()` | `void` | Empties it |
+| `empty` | `()` | `bool` | True when there is no value |
+| `is_some` | `()` | `bool` | True when there is a value |
+| `is_none` | `()` | `bool` | True when there is no value |
+| `operator bool` | `()` | `bool` | The same as `has_value()`. It's `explicit`, so an `Optional<bool>` is never mistaken for its value |
+| `value` | `()` | `T&`<br>`const T&` | The value. Throws an `optional_error` when there is none |
+| `expect` | `(const string&: message)` | `const T&` | The value, or throws an `optional_error` with your `message` |
+| `operator*` | `()` | `T&`<br>`const T&` | The same as `value()` |
+| `get` | `()` | `T*`<br>`const T*` | A pointer to the value, or `nullptr` |
+| `value_or` | `(const T&: fallback)` | `T` | The value, or `fallback` when there is none |
+| `value_or_else` | `(std::Supplier<T>: make)` | `T` | The value, or `make()` when there is none |
+| `set` | `(const T&: value)`<br>`(T&&: value)` | `void` | Stores `value`, replacing any old one |
+| `emplace` | `(const T&: value)` | `T&` | Stores `value` and gives back a reference to it |
+| `take` | `()` | `T` | Moves the value out and leaves it empty. Throws an `optional_error` when there is none |
+| `take_or` | `(const T&: fallback)` | `T` | Moves the value out, or gives `fallback` when there is none |
+| `replace` | `(const T&: value)` | `Optional` | Stores `value` and gives back the old `Optional` |
+| `contains` | `(const T&: value)` | `bool` | Whether it holds a value equal to `value` |
+| `map<U>` | `(std::Transform<T, U>: func)` | `Optional<U>` | An `Optional` of `func(value)`, or an empty one |
+| `and_then<R>` | `(std::Transform<T, R>: func)` | `R` | `func(value)`, where `func` itself returns an `Optional`, or an empty one |
+| `or_else` | `(std::Supplier<Optional>: func)` | `Optional` | Itself when it has a value, otherwise `func()` |
+| `filter` | `(std::Predicate<T>: pred)` | `Optional` | Itself when it has a value that passes `pred`, otherwise an empty one |
+| `if_present` | `(std::Action<T>: func)` | `void` | Calls `func(value)` when there is a value |
+| `or_value` | `(const Optional&: other)` | `Optional` | Itself when it has a value, otherwise `other` |
+| `swap` | `(Optional&: other)` | `void` | Exchanges with another `Optional` |
+| `to_string` | `()` | `string` | The value as a string, or `"none"` |
+| `operator==` | `(const Optional&: other)`<br>`(const None&: nothing)` | `bool` | Equal when both are empty, or both hold equal values |
+| `operator!=` | `(const Optional&: other)`<br>`(const None&: nothing)` | `bool` | True when the two differ |
+
+### `std::optional::Result<T, E>` (class)
+
+Either a value of type `T` or an error of type `E`, for functions that can fail.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value_type` (type) | | `T` | `T` |
+| `error_type` (type) | | `E` | `E` |
+| `Result(...)` | `()` | — | Neither a value nor an error until one is assigned |
+| `ok` (static) | `(const T&: value)` | `Result` | A `Result` holding `value` |
+| `err` (static) | `(const E&: error)` | `Result` | A `Result` holding `error` |
+| `is_ok` | `()` | `bool` | True when it holds a value |
+| `is_err` | `()` | `bool` | True when it holds an error |
+| `operator bool` | `()` | `bool` | The same as `is_ok()` |
+| `value` | `()` | `const T&` | The value. Throws an `optional_error` when it holds an error |
+| `error` | `()` | `const E&` | The error. Throws an `optional_error` when it holds a value |
+| `value_or` | `(const T&: fallback)` | `T` | The value, or `fallback` when it holds an error |
+| `ok_value` | `()` | `Optional<T>` | The value as an `Optional`, empty when it holds an error |
+| `err_value` | `()` | `Optional<E>` | The error as an `Optional`, empty when it holds a value |
+| `map<U>` | `(std::Transform<T, U>: func)` | `Result<U, E>` | A `Result` with `func` applied to the value, keeping an error as it is |
+| `map_error<F>` | `(std::Transform<E, F>: func)` | `Result<T, F>` | A `Result` with `func` applied to the error, keeping a value as it is |
+| `to_string` | `()` | `string` | `ok(value)` or `error(e)` as text |
+| `operator==` | `(const Result&: other)` | `bool` | True when the two are equal |
+| `operator!=` | `(const Result&: other)` | `bool` | True when the two differ |
+
+### `std::optional::Ok<T>` (struct)
+
+What `std::optional::ok` gives: a value waiting to become a `Result`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `value` (field) | | `T` | The value |
+| `operator Result<T, E>` | `()` | `Result<T, E>` | Converts to a `Result` holding the value |
+
+### `std::optional::Err<E>` (struct)
+
+What `std::optional::error` gives: an error waiting to become a `Result`
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `error` (field) | | `E` | The error |
+| `operator Result<T, E>` | `()` | `Result<T, E>` | Converts to a `Result` holding the error |

@@ -22,18 +22,18 @@ namespace std {
 
             operator(++) function(self&) noexcept -> Pointer& {
                 if constexpr (Reverse) then {
-                    self.index -= 1;
+                    --self.index;
                 } else then {
-                    self.index += 1;
+                    ++self.index;
                 }
                 return *this;
             }
 
             operator(--) function(self&) noexcept -> Pointer& {
                 if constexpr (Reverse) then {
-                    self.index += 1;
+                    ++self.index;
                 } else then {
-                    self.index -= 1;
+                    --self.index;
                 }
                 return *this;
             }
@@ -97,18 +97,18 @@ namespace std {
 
             operator(++) function(self&) -> Indexed& {
                 if constexpr (Reverse) then {
-                    self.index -= 1;
+                    --self.index;
                 } else then {
-                    self.index += 1;
+                    ++self.index;
                 }
                 return *this;
             }
 
             operator(--) function(self&) -> Indexed& {
                 if constexpr (Reverse) then {
-                    self.index += 1;
+                    ++self.index;
                 } else then {
-                    self.index -= 1;
+                    --self.index;
                 }
                 return *this;
             }
@@ -301,11 +301,11 @@ namespace std {
             function settle(self&) -> void {
                 if constexpr (Reverse) then {
                     while (self.index > 0 && self.state[self.index - 1] != self.filled) {
-                        self.index -= 1;
+                        --self.index;
                     }
                 } else then {
                     while (self.index < self.capacity && self.state[self.index] != self.filled) {
-                        self.index += 1;
+                        ++self.index;
                     }
                 }
             } end function settle
@@ -351,9 +351,9 @@ namespace std {
 
             operator(++) function(self&) -> Sparse& {
                 if constexpr (Reverse) then {
-                    self.index -= 1;
+                    --self.index;
                 } else then {
-                    self.index += 1;
+                    ++self.index;
                 }
                 self.settle();
                 return *this;
@@ -462,7 +462,7 @@ namespace std {
             function count(iterable<T>: items) -> unsigned long int {
                 unsigned long int: n = 0;
                 for (const T&: item in items) {
-                    n += 1;
+                    ++n;
                 }
                 return n;
             } end function count
@@ -472,7 +472,7 @@ namespace std {
                 unsigned long int: n = 0;
                 for (const T&: item in items) {
                     if (keep(item)) then {
-                        n += 1;
+                        ++n;
                     }
                 }
                 return n;
@@ -520,7 +520,7 @@ namespace std {
                     if (item == value) then {
                         return at;
                     }
-                    at += 1;
+                    ++at;
                 }
                 return std::npos;
             } end function index_of
@@ -532,7 +532,7 @@ namespace std {
                     if (test(item)) then {
                         return at;
                     }
-                    at += 1;
+                    ++at;
                 }
                 return std::npos;
             } end function index_if
@@ -638,7 +638,7 @@ namespace std {
 
                 function put(self&, const T&: item) -> void {
                     self.items[self.size] = item;
-                    self.size += 1;
+                    ++self.size;
                 } end function put
 
                 function at(const self&, unsigned long int: index) -> const T& {
@@ -665,13 +665,13 @@ namespace std {
             } end function range
 
             function range(long int: start, long int: stop) -> generator<long int> {
-                for (long int: i = start; i < stop; i += 1) {
+                for (long int: i = start; i < stop; ++i) {
                     co_yield i;
                 }
             } end function range
 
             function range(long int: stop) -> generator<long int> {
-                for (long int: i = 0; i < stop; i += 1) {
+                for (long int: i = 0; i < stop; ++i) {
                     co_yield i;
                 }
             } end function range
@@ -681,7 +681,7 @@ namespace std {
                 unsigned long int: i = start;
                 for (const T&: item in items) {
                     co_yield Numbered<T>{i, item};
-                    i += 1;
+                    ++i;
                 }
             } end function enumerate
 
@@ -689,7 +689,7 @@ namespace std {
             function zip(iterable<A>: a, iterable<B>: b) -> generator<Zipped<A, B>> {
                 unsigned long int: n = 0;
                 for (const B&: item in b) {
-                    n += 1;
+                    ++n;
                 }
                 detail::Held<B>: held(n);
                 for (const B&: item in b) {
@@ -701,7 +701,7 @@ namespace std {
                         break;
                     }
                     co_yield Zipped<A, B>{item, held.at(j)};
-                    j += 1;
+                    ++j;
                 }
             } end function zip
 
@@ -723,7 +723,7 @@ namespace std {
                         break;
                     }
                     co_yield item;
-                    given += 1;
+                    ++given;
                 }
             } end function take
 
@@ -732,7 +732,7 @@ namespace std {
                 unsigned long int: seen = 0;
                 for (const T&: item in items) {
                     if (seen < n) then {
-                        seen += 1;
+                        ++seen;
                         continue;
                     }
                     co_yield item;
@@ -792,14 +792,14 @@ namespace std {
 
             template <typename T>
             function repeat(const T&: value, unsigned long int: times) -> generator<T> {
-                for (unsigned long int: i = 0; i < times; i += 1) {
+                for (unsigned long int: i = 0; i < times; ++i) {
                     co_yield value;
                 }
             } end function repeat
 
             template <typename T>
             function cycle(iterable<T>: items, unsigned long int: times) -> generator<T> {
-                for (unsigned long int: i = 0; i < times; i += 1) {
+                for (unsigned long int: i = 0; i < times; ++i) {
                     for (const T&: item in items) {
                         co_yield item;
                     }
