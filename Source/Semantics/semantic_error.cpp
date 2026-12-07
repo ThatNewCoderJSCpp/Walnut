@@ -102,12 +102,22 @@ SemanticError SemanticError::duplicate_destructor(
     return make_and_report(reporter, file_id, line, ss.str());
 }
 
+namespace {
+
+std::string quoted_callee(std::string_view name) {
+    const std::size_t mark = name.find('\x1f');
+    if (mark == std::string_view::npos) return "'" + std::string(name) + "'";
+    return "'" + std::string(name.substr(0, mark)) + "' (another name for '" + std::string(name.substr(mark + 1)) + "')";
+}
+
+} // namespace
+
 SemanticError SemanticError::no_matching_overload(
     ErrorReporter& reporter, FileId file_id, std::size_t line, std::string_view name
 ) {
     std::stringstream ss;
     ss << build_error_header(line, "Overload");
-    ss << "no matching overload for call to '" << name << "'";
+    ss << "no matching overload for call to " << quoted_callee(name);
     return make_and_report(reporter, file_id, line, ss.str());
 }
 
@@ -116,7 +126,7 @@ SemanticError SemanticError::no_matching_overload(
 ) {
     std::stringstream ss;
     ss << build_error_header(line, "Overload");
-    ss << "no matching overload for call to '" << name << "'" << details;
+    ss << "no matching overload for call to " << quoted_callee(name) << details;
     return make_and_report(reporter, file_id, line, ss.str());
 }
 
@@ -125,7 +135,7 @@ SemanticError SemanticError::ambiguous_call(
 ) {
     std::stringstream ss;
     ss << build_error_header(line, "Overload");
-    ss << "ambiguous call to '" << name << "': more than one overload matches equally well; make an argument's type match one of them exactly (for example with 'static_cast<int>(value)') to pick it";
+    ss << "ambiguous call to " << quoted_callee(name) << ": more than one overload matches equally well; make an argument's type match one of them exactly (for example with 'static_cast<int>(value)') to pick it";
     return make_and_report(reporter, file_id, line, ss.str());
 }
 
@@ -245,7 +255,7 @@ SemanticError SemanticError::constraints_not_satisfied(
 ) {
     std::stringstream ss;
     ss << build_error_header(line, "Constraint")
-       << "constraints not satisfied for '" << name << "'";
+       << "constraints not satisfied for " << quoted_callee(name);
     if (!what.empty()) ss << ": " << what << " is not satisfied";
     return make_and_report(reporter, file_id, line, ss.str());
 }

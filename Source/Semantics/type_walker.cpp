@@ -1046,6 +1046,13 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
 
         case K::QualifiedIdentifier: {
             auto* q = static_cast<nodes::QualifiedIdentifier*>(e);
+            if (Symbol* named = q->via ? q->via : q->resolved; named && named->owner && named->owner->kind == Scope::Kind::Record) {
+                bool open = false;
+                if (named->kind == SymbolKind::Function) {
+                    for (const Symbol* o = named; o; o = o->next_overload) if (o->member_access == 0) open = true;
+                }
+                if (!open) check_member_access(named, q);
+            }
             if (!q->resolved && q->dependent_head) {
                 Type* ht = q->dependent_head->kind == SymbolKind::TypeAlias
                          ? m_types.strip_cv(m_types.canonicalize(*q->dependent_head->type))

@@ -683,6 +683,7 @@ private:
     }
 
     static std::string_view callee_name(nodes::ASTNode* n);
+    std::string callee_label(nodes::ASTNode* n);
 };
 
 } // namespace semantics

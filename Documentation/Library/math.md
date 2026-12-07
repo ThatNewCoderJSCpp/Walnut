@@ -65,7 +65,7 @@ Each function works on:
 
 The other functions that take several numbers need them all to be the same type.
 
-These functions take only real numbers (floats, `BigFloat` or integers), not complex ones: `atan2` and `atan(y, x)`, `expm1`, `log1p`, `fmod`, `remainder`, `mod_floor`, `mod_euclid`, `hypot`, `radians`, `degrees`, `sign`, the inverse beta functions, the inverse regularized gamma functions, and the generalized Gaussian integral and moment.
+These functions take only real numbers (floats, `BigFloat` or integers), not complex ones: `atan2` and `atan(y, x)`, `fmod`, `remainder`, `mod_floor`, `mod_euclid`, `hypot`, `radians`, `degrees`, `sign`, the inverse beta functions, the inverse regularized gamma functions, and the generalized Gaussian integral and moment.
 
 ## Basic functions
 
@@ -89,11 +89,11 @@ These functions take only real numbers (floats, `BigFloat` or integers), not com
 | `nth_root(x, n)` | The `n`th root; `n` is a `long int` or the same type as `x` |
 | `pow(x, y)` | `x` to the power `y`; `y` is a `long int`, the same type as `x`, or another number type (see [above](#which-types-the-functions-take)) |
 | `pow2(x)`, `pow10(x)` | 2 or 10 to the power `x` |
-| `exp(x)`, `expm1(x)` | e to the power `x`, and that minus 1 (accurate for `x` near 0) |
+| `exp(x)`, `expm1(x)` | e to the power `x`, and that minus 1 (accurate for `x` near 0, complex `x` too) |
 | `ln(x)` or `log(x)` | The natural logarithm |
 | `log(x, base)` | The logarithm to any base |
 | `log2(x)`, `log10(x)` | Base 2 and base 10 logarithms |
-| `log1p(x)` | `ln(1 + x)`, accurate for `x` near 0 |
+| `log1p(x)` | `ln(1 + x)`, accurate for `x` near 0, complex `x` too; for a complex `x` its branch cut is the real numbers below -1, like `ln`'s below 0 |
 
 ## Trigonometry
 
@@ -102,10 +102,10 @@ Angles are in radians.
 | Functions | |
 |---|---|
 | `sin`, `cos`, `tan`, `csc`, `sec`, `cot` | Trigonometric functions |
-| `arcsin`, `arccos`, `arctan`, `arccot`, `arcsec`, `arccsc` | Their inverses; `asin`, `acos` and `atan` are other names for the first three |
+| `arcsin`, `arccos`, `arctan`, `arccot`, `arcsec`, `arccsc` | Their inverses; `asin`, `acos`, `atan`, `acot`, `asec` and `acsc` are other names for them |
 | `atan2(y, x)` or `atan(y, x)` | The angle of the point `(x, y)`, from `-pi` to `pi` |
 | `sinh`, `cosh`, `tanh`, `csch`, `sech`, `coth` | Hyperbolic functions |
-| `arcsinh`, `arccosh`, `arctanh`, `arccoth`, `arcsech`, `arccsch` | Their inverses; `asinh`, `acosh` and `atanh` are other names for the first three |
+| `arcsinh`, `arccosh`, `arctanh`, `arccoth`, `arcsech`, `arccsch` | Their inverses; `asinh`, `acosh`, `atanh`, `acoth`, `asech` and `acsch` are other names for them |
 | `sinc`, `normalized_sinc` | `sin(x) / x` and `sin(pi x) / (pi x)` |
 | `gudermannian`, `inv_gudermannian` | The Gudermannian function and its inverse |
 
@@ -272,7 +272,7 @@ These stop the program with a runtime error:
 - The functions work on every Walnut float width, `BigFloat` and complex numbers, not only `float`, `double` and `long double`.
 - Integers are turned into `float`, Walnut's 128-bit float, instead of `double`.
 - `ln` is the natural logarithm, and `log(x)` is another name for it. `log(x, base)` takes a base.
-- The inverse trigonometric functions are `arcsin` and so on; `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` work too.
+- The inverse trigonometric functions are `arcsin` and so on; the short names `asin`, `acos`, `atan`, `acot`, `asec`, `acsc`, `asinh`, `acosh`, `atanh`, `acoth`, `asech` and `acsch` work too.
 - Constants such as `pi` and `e` are in their own module, [constants](constants.md).
 - `round` rounds halves away from zero, like C++'s `std::round`; `ceiling` is also called `ceil`.
 
@@ -377,6 +377,12 @@ Every public name in `math`, with its parameters and what it gives back. Overloa
 | `asinh<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arcsinh` |
 | `acosh<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arccosh` |
 | `atanh<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arctanh` |
+| `asec<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arcsec` |
+| `acsc<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arccsc` |
+| `acot<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arccot` |
+| `asech<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arcsech` |
+| `acsch<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arccsch` |
+| `acoth<T>` | `(const T&: x)` | `float`<br>`T` | The same as `arccoth` |
 | `ceil<T>` | `(const T&: x)` | `float`<br>`T` | The same as `ceiling` |
 | `atan2<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)` | `float`<br>`T`<br>`U` | The angle of the point (x, y), from −π to π |
 | `pow<T>` | `(const T&: x, const T&: y)`<br>`(const T&: x, const U&: y)`<br>`(const T&: x, long int: n)` | `float`<br>`T`<br>`U` | `x` to the power `y` |

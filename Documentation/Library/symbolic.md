@@ -85,8 +85,8 @@ Every function takes and gives an `Expression`.
 | `sqrt`, `cbrt`, `root(x, n)`, `pow(base, exponent)`, `exp` | Powers and roots |
 | `ln`, `log(x, base)`, `log2`, `log10` | Logarithms |
 | `sin`, `cos`, `tan`, `sec`, `csc`, `cot` | Trigonometry |
-| `arcsin`, `arccos`, `arctan`, `arcsec`, `arccsc`, `arccot` | Inverse trigonometry |
-| `sinh`, `cosh`, `tanh`, `sech`, `csch`, `coth`, `arcsinh`, `arccosh`, `arctanh`, `arcsech`, `arccsch`, `arccoth` | Hyperbolic functions |
+| `arcsin`, `arccos`, `arctan`, `arcsec`, `arccsc`, `arccot` | Inverse trigonometry; `asin`, `acos`, `atan`, `asec`, `acsc` and `acot` are other names for them |
+| `sinh`, `cosh`, `tanh`, `sech`, `csch`, `coth`, `arcsinh`, `arccosh`, `arctanh`, `arcsech`, `arccsch`, `arccoth` | Hyperbolic functions; `asinh`, `acosh`, `atanh`, `asech`, `acsch` and `acoth` are other names for the inverses |
 | `abs`, `sign`, `floor`, `ceiling`, `round`, `trunc`, `fractional_part`, `unit_step` | Pieces of numbers |
 | `factorial`, `gamma`, `beta(a, b)`, `digamma`, `trigamma`, `polygamma(n, x)`, `combination(n, k)`, `permutation(n, k)` | Factorials and gamma |
 | `erf`, `erfc`, `erfi`, `inv_erf`, `inv_erfc`, `inv_erfi` | Error functions |
@@ -250,6 +250,18 @@ Thrown for text that isn't a number, an expression that can't be evaluated, or a
 | `arccsch` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic cosecant |
 | `arcsech` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic secant |
 | `arccoth` | `(const Expression&: x)` | `Expression` | Inverse hyperbolic cotangent |
+| `asin` | `(const Expression&: x)` | `Expression` | The same as `arcsin` |
+| `acos` | `(const Expression&: x)` | `Expression` | The same as `arccos` |
+| `atan` | `(const Expression&: x)` | `Expression` | The same as `arctan` |
+| `acsc` | `(const Expression&: x)` | `Expression` | The same as `arccsc` |
+| `asec` | `(const Expression&: x)` | `Expression` | The same as `arcsec` |
+| `acot` | `(const Expression&: x)` | `Expression` | The same as `arccot` |
+| `asinh` | `(const Expression&: x)` | `Expression` | The same as `arcsinh` |
+| `acosh` | `(const Expression&: x)` | `Expression` | The same as `arccosh` |
+| `atanh` | `(const Expression&: x)` | `Expression` | The same as `arctanh` |
+| `acsch` | `(const Expression&: x)` | `Expression` | The same as `arccsch` |
+| `asech` | `(const Expression&: x)` | `Expression` | The same as `arcsech` |
+| `acoth` | `(const Expression&: x)` | `Expression` | The same as `arccoth` |
 | `sinc` | `(const Expression&: x)` | `Expression` | sin(x) / x |
 | `normalized_sinc` | `(const Expression&: x)` | `Expression` | sin(πx) / (πx) |
 | `erf` | `(const Expression&: x)` | `Expression` | The error function |

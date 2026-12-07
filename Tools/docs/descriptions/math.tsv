@@ -94,6 +94,12 @@ atan	The same as `arctan`; with two arguments, the same as `atan2`
 asinh	The same as `arcsinh`
 acosh	The same as `arccosh`
 atanh	The same as `arctanh`
+acsc	The same as `arccsc`
+asec	The same as `arcsec`
+acot	The same as `arccot`
+acsch	The same as `arccsch`
+asech	The same as `arcsech`
+acoth	The same as `arccoth`
 ceil	The same as `ceiling`
 atan2	The angle of the point (x, y), from −π to π
 pow	`x` to the power `y`

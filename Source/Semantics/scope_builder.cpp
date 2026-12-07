@@ -135,6 +135,7 @@ Symbol* ScopeBuilder::member_symbol(nodes::ASTNode* n) {
         case K::ConstructorDeclaration:      return static_cast<nodes::ConstructorDeclaration*>(n)->symbol;
         case K::RecordDeclaration:           return static_cast<nodes::RecordDeclaration*>(n)->symbol;
         case K::EnumDeclaration:             return static_cast<nodes::EnumDeclaration*>(n)->symbol;
+        case K::UsingDeclaration:            return static_cast<nodes::UsingDeclaration*>(n)->symbol;
         case K::TemplateDeclaration:         return member_symbol(static_cast<nodes::TemplateDeclaration*>(n)->m_declaration);
         default:                             return nullptr;
     }
@@ -453,7 +454,7 @@ void ScopeBuilder::build_variable(nodes::VariableDeclaration* var) {
 
 void ScopeBuilder::build_callable_scope(Symbol* sym, const nodes::FunctionParameters* params, nodes::ASTNode* body, const ArenaVector<nodes::ASTNode*>* init_list) {
     Scope* fs = push_scope(Scope::Kind::Function);
-    if (sym) { sym->inner_scope = fs; }
+    if (sym) { sym->inner_scope = fs; fs->node = sym->decl; }
     declare_parameters(params);
     if (init_list) { for (nodes::ASTNode* e : *init_list) { walk_expr(e); }}
 

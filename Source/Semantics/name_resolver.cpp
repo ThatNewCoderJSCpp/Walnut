@@ -1,4 +1,5 @@
 #include "Semantics/name_resolver.hpp"
+#include "Semantics/conversion.hpp"
 
 namespace walnut {
 namespace semantics {
@@ -141,6 +142,163 @@ bool NameResolver::check_order(const Symbol* s, const nodes::ASTNode* use) {
     return false;
 }
 
+bool NameResolver::bind_entity_alias(nodes::UsingDeclaration* u) {
+    const parser_types::TypeInfo& info = u->aliased_type;
+    if (!u->symbol || !info.type || info.has_modifiers() || info.has_indirection() || info.has_template_args() || info.has_angle_args || info.pack_expansion) return false;
+
+    std::vector<std::string_view> parts;
+    bool global = false;
+    if (info.type->is_user_defined()) {
+        const auto* ud = static_cast<const parser_types::UserDefinedType*>(info.type);
+        for (std::string_view p : ud->parts()) parts.push_back(p);
+        global = ud->is_global();
+    } else if (info.type->is_qualified()) {
+        const auto* qt = static_cast<const parser_types::QualifiedType*>(info.type);
+        if (qt->has_prefix()) return false;
+        for (const auto& c : qt->components()) {
+            if (c.has_args()) return false;
+            parts.push_back(c.name);
+        }
+        global = qt->is_global();
+    } else {
+        return false;
+    }
+
+    Symbol* s = resolve_name(m_current, m_root, parts, global, u);
+    Symbol* c = s ? chase(s) : nullptr;
+    if (!c) return false;
+
+    const bool entity = c->kind == SymbolKind::Function || c->kind == SymbolKind::Variable || c->kind == SymbolKind::Parameter
+                     || c->kind == SymbolKind::EnumConstant || c->kind == SymbolKind::Namespace || c->kind == SymbolKind::Module
+                     || c->kind == SymbolKind::Concept || (c->kind == SymbolKind::Type && c->template_decl);
+    if (!entity) return false;
+
+    check_visibility(parts, global, u);
+    u->symbol->kind          = (c->kind == SymbolKind::Namespace || c->kind == SymbolKind::Module) ? SymbolKind::Namespace : SymbolKind::Import;
+    u->symbol->is_imported   = true;
+    u->symbol->import_target = c;
+    if (c->inner_scope) u->symbol->inner_scope = c->inner_scope;
+    u->entity_alias          = true;
+    return true;
+}
+
+std::string NameResolver::join_type_name(const parser_types::TypeInfo& info) {
+    if (info.type && info.type->is_user_defined()) {
+        const auto* ud = static_cast<const parser_types::UserDefinedType*>(info.type);
+        return join(ud->parts(), ud->is_global());
+    }
+    if (info.type && info.type->is_qualified()) {
+        const auto* qt = static_cast<const parser_types::QualifiedType*>(info.type);
+        std::string out = qt->is_global() ? "::" : "";
+        for (std::size_t i = 0; i < qt->components().size(); ++i) {
+            if (i) out += "::";
+            out += std::string(qt->components()[i].name);
+        }
+        return out;
+    }
+    return info.resolved ? std::string(info.resolved->name) : std::string();
+}
+
+void NameResolver::check_type_access(const Symbol* found, const nodes::ASTNode* use) {
+    if (!found || !use || m_quiet || found->member_access == 0) return;
+    Scope* owner = found->owner;
+    if (!owner || owner->kind != Scope::Kind::Record) return;
+    const bool is_private = found->member_access == static_cast<std::uint8_t>(nodes::AccessLevel::Private);
+
+    for (Scope* sc = m_current; sc; sc = sc->parent) {
+        if (sc->kind != Scope::Kind::Record) continue;
+        if (sc == owner) return;
+        if (!is_private && scope_derives_from(sc, owner)) return;
+    }
+
+    if (owner->node && owner->node->kind == nodes::ASTNode::Kind::RecordDeclaration) {
+        using RM = modifiers::RawModifiers;
+        std::string_view fn_name;
+        nodes::OverloadableOperator site_op = nodes::OverloadableOperator::None;
+        for (Scope* sc = m_current; sc; sc = sc->parent) {
+            if (sc->kind != Scope::Kind::Function || !sc->node) continue;
+            if (sc->node->kind == nodes::ASTNode::Kind::FunctionDeclaration) {
+                auto* fd = static_cast<nodes::FunctionDeclaration*>(sc->node);
+                if (fd->m_lowered_operator != nodes::OverloadableOperator::None) site_op = fd->m_lowered_operator;
+                else fn_name = fd->get_name();
+            } else if (sc->node->kind == nodes::ASTNode::Kind::OperatorFunctionDeclaration) {
+                site_op = static_cast<nodes::OperatorFunctionDeclaration*>(sc->node)->get_overload();
+            }
+            break;
+        }
+        for (const auto& member : static_cast<nodes::RecordDeclaration*>(owner->node)->get_members()) {
+            nodes::ASTNode* n = member.node;
+            if (n && n->kind == nodes::ASTNode::Kind::TemplateDeclaration) n = static_cast<nodes::TemplateDeclaration*>(n)->m_declaration;
+            if (!n) continue;
+            if (n->kind == nodes::ASTNode::Kind::FunctionDeclaration) {
+                auto* f = static_cast<nodes::FunctionDeclaration*>(n);
+                if (!f->get_modifiers().has(RM::Friend)) continue;
+                if (!fn_name.empty() && f->get_name() == fn_name) return;
+                if (site_op != nodes::OverloadableOperator::None && f->m_lowered_operator == site_op) return;
+            } else if (n->kind == nodes::ASTNode::Kind::OperatorFunctionDeclaration) {
+                auto* o = static_cast<nodes::OperatorFunctionDeclaration*>(n);
+                if (o->get_modifiers().has(RM::Friend) && site_op != nodes::OverloadableOperator::None && o->get_overload() == site_op) return;
+            } else if (n->kind == nodes::ASTNode::Kind::RecordDeclaration) {
+                auto* r = static_cast<nodes::RecordDeclaration*>(n);
+                if (!r->get_modifiers().has(RM::Friend)) continue;
+                for (Scope* sc = m_current; sc; sc = sc->parent) {
+                    if (sc->kind == Scope::Kind::Record && sc->owner_symbol && sc->owner_symbol->name == r->get_name()) return;
+                }
+            }
+        }
+    }
+
+    std::string_view rec = owner->owner_symbol ? owner->owner_symbol->name : std::string_view{"<record>"};
+    SemanticError::inaccessible_member(m_reporter, use->file_id, use->line, found->name, is_private, rec);
+}
+
+void NameResolver::error_not_a_type(const nodes::ASTNode* use, std::string_view name, const Symbol* what) {
+    if (!use || m_quiet) { return; }
+    const auto* alias = nodes::node_cast<nodes::UsingDeclaration>(use);
+    if (alias && !(alias->is_typedef() || alias->is_alias())) alias = nullptr;
+    const std::string other = alias ? std::string(alias->name) : std::string("other");
+    std::string kind = "not a type";
+    std::string hint;
+    switch (what->kind) {
+        case SymbolKind::Function:
+            kind = "a function";
+            hint = "to call it by another name, write a function that calls it";
+            break;
+        case SymbolKind::Variable:
+        case SymbolKind::Parameter:
+            kind = "a variable";
+            hint = "to use it by another name, make a reference to it, such as 'auto&: " + other + " = " + std::string(name) + ";'";
+            break;
+        case SymbolKind::EnumConstant:
+            kind = "an enum value";
+            hint = "to use it by another name, make a constant, such as 'constexpr auto: " + other + " = " + std::string(name) + ";'";
+            break;
+        case SymbolKind::Namespace:
+        case SymbolKind::Module:
+            kind = "a namespace";
+            hint = "to give a namespace another name, write 'namespace " + other + " = " + std::string(name) + ";'";
+            break;
+        case SymbolKind::Concept:
+            kind = "a concept";
+            hint = "to give a concept another name, write 'template <typename T> concept " + other + " = " + std::string(name) + "<T>'";
+            break;
+        default:
+            break;
+    }
+    std::string message = "'" + std::string(name) + "' is " + kind + ", not a type";
+    if (alias) {
+        const parser_types::TypeInfo& info = alias->aliased_type;
+        message = "'" + std::string(name) + "' is " + kind;
+        if (info.has_template_args() || info.has_angle_args) {
+            message += ", so 'using " + other + " = ...' can only name all of it; leave out the template arguments, as in 'using " + other + " = " + std::string(name) + ";' (picking one version isn't supported)";
+        } else {
+            message += ", so 'using " + other + " = ...' can only name it as it is; '*', '&' and 'const' only go with types";
+            if (what->kind == SymbolKind::Variable || what->kind == SymbolKind::Parameter) message += " (for a reference with its own rules, write 'const auto&: " + other + " = " + std::string(name) + ";')";
+        }
+    }
+    SemanticError::emit(m_reporter, use->file_id, use->line, "Name", message);
+}
+
 void NameResolver::error_unresolved(const nodes::ASTNode* use, std::string_view name) {
     if (!use || m_quiet) { return; }
     if (!name.empty() && name.rfind("::", 0) != 0) {
@@ -153,7 +311,9 @@ void NameResolver::error_unresolved(const nodes::ASTNode* use, std::string_view 
             }
         }
     }
-    SemanticError::unresolved_name(m_reporter, use->file_id, use->line, name, suggest_similar(m_current, name, false));
+    std::string suggestion = suggest_similar(m_current, name, false);
+    if (const auto* u = nodes::node_cast<nodes::UsingDeclaration>(use); u && !u->name.empty() && suggestion == "; did you mean '" + std::string(u->name) + "'?") suggestion.clear();
+    SemanticError::unresolved_name(m_reporter, use->file_id, use->line, name, suggestion);
 }
 
 void NameResolver::resolve_type(parser_types::TypeInfo& info, const nodes::ASTNode* use, bool allow_value) {
@@ -165,9 +325,11 @@ void NameResolver::resolve_type(parser_types::TypeInfo& info, const nodes::ASTNo
         if (s) {
             Symbol* c = chase(s);
             info.resolved = c;
+            if (is_type_symbol(c->kind)) check_type_access(s, use);
             const bool value_ok = allow_value && c && (c->kind == SymbolKind::Variable || c->kind == SymbolKind::Parameter || c->kind == SymbolKind::EnumConstant);
             if (c && !is_type_symbol(c->kind) && !value_ok) {
-                error_unresolved(use, join(ud->parts(), ud->is_global()));
+                error_not_a_type(use, join(ud->parts(), ud->is_global()), c);
+                info.resolved = nullptr;
             }
         } else if (Symbol* head = (!ud->is_global() && ud->parts().size() == 2 && info.template_args.empty()) ? resolve_lexical_visible(m_current, ud->parts()[0], use) : nullptr;
                    head && head->kind == SymbolKind::TemplateParam) {
@@ -234,7 +396,8 @@ void NameResolver::resolve_qualified(parser_types::TypeInfo& info, const nodes::
     if (last_args == comps.size()) {
         Symbol* s = resolve_name(m_current, m_root, names, qt->is_global(), use);
         if (s) check_visibility(names, qt->is_global(), use);
-        if (s && is_type_symbol(chase(s)->kind)) info.resolved = chase(s);
+        if (s && is_type_symbol(chase(s)->kind)) { info.resolved = chase(s); check_type_access(s, use); }
+        else if (s && chase(s)) error_not_a_type(use, join(names, qt->is_global()), chase(s));
         else error_unresolved(use, join(names, qt->is_global()));
         return;
     }
@@ -292,7 +455,7 @@ void NameResolver::walk_expr(nodes::ASTNode* e) {
                 break;
             }
             Symbol* s = resolve_lexical_visible(m_current, id->name, id);
-            if (s) { check_symbols({ s }, id); id->resolved = chase(s); }
+            if (s) { check_symbols({ s }, id); id->resolved = chase(s); if (s->is_imported && s != id->resolved) id->via = s; }
             else   { error_unresolved(id, id->name); }
             break;
         }
@@ -300,7 +463,7 @@ void NameResolver::walk_expr(nodes::ASTNode* e) {
         case K::QualifiedIdentifier: {
             auto* q = static_cast<nodes::QualifiedIdentifier*>(e);
             Symbol* s = resolve_name(m_current, m_root, q->parts(), q->is_global(), q);
-            if (s) { if (!q->from_compiler && check_order(s, q)) check_visibility(q->parts(), q->is_global(), q); q->resolved = chase(s); break; }
+            if (s) { if (!q->from_compiler && check_order(s, q)) check_visibility(q->parts(), q->is_global(), q); q->resolved = chase(s); if (s->is_imported && s != q->resolved) q->via = s; break; }
             if (!q->is_global() && q->parts().size() > 1) {
                 Symbol* head = resolve_lexical_visible(m_current, q->parts()[0], q);
                 if (head && (head->kind == SymbolKind::TemplateParam || (head->kind == SymbolKind::TypeAlias && head->type && !head->template_decl))) { q->dependent_head = head; break; }
@@ -313,7 +476,7 @@ void NameResolver::walk_expr(nodes::ASTNode* e) {
             auto* b = static_cast<nodes::BinaryExpression*>(e);
             if (b->named_argument) {
                 auto* id = static_cast<nodes::Identifier*>(b->left);
-                if (Symbol* s = resolve_lexical_visible(m_current, id->name, id)) id->resolved = chase(s);
+                if (Symbol* s = resolve_lexical_visible(m_current, id->name, id)) { id->resolved = chase(s); if (s->is_imported && s != id->resolved) id->via = s; }
                 walk_expr(b->right);
                 break;
             }
@@ -806,8 +969,16 @@ void NameResolver::build(nodes::ASTNode* node) {
 
             if (u->is_alias()) {
                 walk_expr(u->aliased_expr);                       // using X = <expr>
+            } else if (u->is_typedef() && bind_entity_alias(u)) {
             } else if (u->is_typedef()) {
                 resolve_type(u->aliased_type, u);                 // typedef <type> X
+                const parser_types::Type* at = u->aliased_type.type;
+                const bool named = at && (at->is_user_defined() || (at->is_qualified() && !static_cast<const parser_types::QualifiedType*>(at)->has_prefix()));
+                if (named && u->aliased_type.resolved && u->aliased_type.resolved->kind == SymbolKind::Concept) {
+                    error_not_a_type(u, join_type_name(u->aliased_type), u->aliased_type.resolved);
+                    u->aliased_type.resolved = nullptr;
+                }
+                if (named && !u->aliased_type.resolved && u->symbol) u->symbol->is_broken = true;
             } else if (u->is_namespace_alias()) {                 // namespace X = a::b;
                 Symbol* target = resolve_name(m_current, m_root, u->target_parts, u->target_global, u);
                 if (target) check_visibility(u->target_parts, u->target_global, u);

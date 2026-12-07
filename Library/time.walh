@@ -33,6 +33,9 @@ safe(compile) {
                     class Native as "walnut_rt::clock::api" {
                     public:
                         static function now_unix_nanos() -> long int as "walnut_rt::clock::now_unix_nanos";
+                        static function now_unix_seconds() -> long int as "walnut_rt::clock::now_unix_seconds";
+                        static function last_unix_subsecond_nanos() -> long int as "walnut_rt::clock::last_unix_subsecond_nanos";
+                        static function local_offset_known(long int: unix_seconds) -> bool as "walnut_rt::clock::local_offset_known";
                         static function steady_nanos() -> long int as "walnut_rt::clock::steady_nanos";
                         static function local_offset(long int: unix_seconds) -> long int as "walnut_rt::clock::local_offset";
                         static function zone_name(long int: unix_seconds) -> string as "walnut_rt::clock::zone_name";
@@ -623,13 +626,12 @@ safe(compile) {
                 } end function epoch
 
                 static function today() -> Date {
-                    return from_days(detail::floor_div(detail::Native::now_unix_nanos(), detail::ns_per_day));
+                    return from_days(detail::floor_div(detail::Native::now_unix_seconds(), 86400));
                 } end function today
 
                 static function today_local() -> Date {
-                    const long int: now = detail::Native::now_unix_nanos();
-                    const long int: offset = detail::Native::local_offset(detail::floor_div(now, detail::ns_per_second));
-                    return from_days(detail::floor_div(now + offset * detail::ns_per_second, detail::ns_per_day));
+                    const long int: now = detail::Native::now_unix_seconds();
+                    return from_days(detail::floor_div(now + detail::Native::local_offset(now), 86400));
                 } end function today_local
 
                 static function nth_weekday(long int: year, unsigned long int: month, Weekday: weekday, unsigned long int: n) -> Date {
@@ -1032,14 +1034,21 @@ safe(compile) {
                     return out;
                 } end function from_unix_milliseconds
 
+                static function from_unix(long int: seconds, unsigned long int: nanoseconds) -> DateTime {
+                    DateTime: out = from_unix_seconds(seconds + static_cast<long int>(nanoseconds / 1000000000));
+                    out.nanos_of_day = out.nanos_of_day + nanoseconds % 1000000000;
+                    return out;
+                } end function from_unix
+
                 static function now() -> DateTime {
-                    return from_unix_nanoseconds(detail::Native::now_unix_nanos());
+                    const long int: s = detail::Native::now_unix_seconds();
+                    return from_unix(s, static_cast<unsigned long int>(detail::Native::last_unix_subsecond_nanos()));
                 } end function now
 
                 static function now_local() -> DateTime {
-                    const long int: now = detail::Native::now_unix_nanos();
-                    const long int: offset = detail::Native::local_offset(detail::floor_div(now, detail::ns_per_second));
-                    return from_unix_nanoseconds(now + offset * detail::ns_per_second);
+                    const long int: s = detail::Native::now_unix_seconds();
+                    const unsigned long int: ns = static_cast<unsigned long int>(detail::Native::last_unix_subsecond_nanos());
+                    return from_unix(s + detail::Native::local_offset(s), ns);
                 } end function now_local
 
                 static function epoch() -> DateTime {
@@ -1128,6 +1137,10 @@ safe(compile) {
                 function unix_nanoseconds(const self&) noexcept -> long int {
                     return self.day_count * detail::ns_per_day + self.nanos_of_day;
                 } end function unix_nanoseconds
+
+                function unix_subsecond_nanoseconds(const self&) noexcept -> unsigned long int {
+                    return self.nanos_of_day % 1000000000;
+                } end function unix_subsecond_nanoseconds
 
                 function since_epoch(const self&) -> Duration {
                     return Duration(self.unix_nanoseconds());
@@ -1301,6 +1314,23 @@ safe(compile) {
             function local_utc_offset() -> Duration {
                 return seconds(detail::Native::local_offset(DateTime::now().unix_seconds()));
             } end function local_utc_offset
+
+            function local_utc_offset(const DateTime&: when) -> Duration {
+                return seconds(detail::Native::local_offset(when.unix_seconds()));
+            } end function local_utc_offset
+
+            function try_local_utc_offset(const DateTime&: when, Duration&: offset) -> bool {
+                const long int: s = when.unix_seconds();
+                if (!detail::Native::local_offset_known(s)) then {
+                    return false;
+                }
+                offset = seconds(detail::Native::local_offset(s));
+                return true;
+            } end function try_local_utc_offset
+
+            function try_local_utc_offset(Duration&: offset) -> bool {
+                return try_local_utc_offset(DateTime::now(), offset);
+            } end function try_local_utc_offset
 
             function local_zone_name() -> string {
                 return detail::Native::zone_name(DateTime::now().unix_seconds());

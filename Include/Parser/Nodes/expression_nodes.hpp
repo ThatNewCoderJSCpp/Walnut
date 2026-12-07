@@ -25,6 +25,7 @@ struct Literal : ASTNode {
 struct Identifier : ASTNode {
     std::string_view name;
     semantics::Symbol* resolved = nullptr; 
+    semantics::Symbol* via      = nullptr;
     std::uint32_t pack_offset = 0;
 
     Identifier(std::string_view n, std::uint32_t ln = 0) : ASTNode(Kind::Identifier, ln), name(n) {}
@@ -45,6 +46,7 @@ struct QualifiedIdentifier : ASTNode {
     ArenaVector<std::string_view> m_parts;
     bool m_is_global;
     semantics::Symbol* resolved = nullptr; 
+    semantics::Symbol* via      = nullptr;
     semantics::Symbol* dependent_head = nullptr;
     bool from_compiler = false;
 

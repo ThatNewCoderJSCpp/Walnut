@@ -57,6 +57,7 @@ struct Symbol {
 
     std::uint64_t                 decl_order  = 0;    
     bool                          is_hoisted  = false;
+    bool                          is_broken   = false;
     std::uint8_t                  member_access = 0;
 
     bool                          is_imported   = false;

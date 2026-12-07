@@ -1070,6 +1070,59 @@ function main() -> int {
 } end function main
 ```
 
+### Giving other things another name
+
+`using X = name;` works for anything with a name, not just types. `X` is another name for it, decided while compiling: nothing is copied and nothing exists at runtime.
+
+```walnut
+import module.math
+import module.collections
+
+namespace counts {
+    int: total = 0;
+    constexpr int: limit = 10;
+} end namespace counts
+
+enum Color { Red, Green }
+
+template <typename T>
+concept Small = sizeof(T) < 4
+
+using asec = std::math::arcsec;
+using total = counts::total;
+using limit = counts::limit;
+using Go = Color::Green;
+using Tiny = Small;
+using m = std::math;
+using Vec = std::collections::Vector;
+
+template <typename T>
+    requires Tiny<T>
+function halve(T: x) -> T { return x / 2; } end function halve
+
+function main() -> int {
+    float: angle = asec(2.0);
+    total = total + 1;
+    static_assert(limit == 10, "an alias of a constant is still a constant");
+    Vec<int>: v;
+    v.push_back(halve(static_cast<short int>(m::floor(8.0))));
+    return (Go == Color::Green && counts::total == 1 && v[0] == 4 && angle > 1.0) ? 0 : 1;
+} end function main
+```
+
+- **Functions:** the alias is the whole overload set, templates included, so `asec(2)`, `asec(2.0)` and `asec` of a complex number all work.
+- **Variables:** the alias is the variable itself, not a copy or a reference. Changing `total` changes `counts::total`, and an alias of a constant can be used where a constant is needed.
+- **Enum values, concepts and namespaces:** the alias works everywhere the original does. `using m = std::math;` is the same as `namespace m = std::math;`.
+- **Class templates:** written without arguments, the alias takes them later: `Vec<int>`.
+- **Errors:** they show both names, as in `constraints not satisfied for 'asec' (another name for 'std::math::arcsec')`.
+
+The rules:
+- Only a name goes on the right. `using two = 1 + 1;` is an error; give a value a name with `constexpr auto: two = 1 + 1;` instead.
+- A function, variable or other non-type is named as a whole: no template arguments, and no `*`, `&` or `const`.
+- An alias inside a class follows `public:` and `private:` like any member. A private alias can only be used inside the class, even when what it names is public.
+- An alias can't share its name with anything else in the same scope. `using f = g;` followed by your own `function f(...)` is an error, rather than one overload set mixing both.
+- An alias of an alias is fine: it ends up at the original.
+
 ### Variants
 
 `variant(T1, T2, ...)` holds one value of one of the listed types at a time.

@@ -553,6 +553,18 @@ safe(compile) {
             function arccsch(const Expression&: x) -> Expression { return Expression(detail::Api::arccsch(x.node())); } end function arccsch
             function arcsech(const Expression&: x) -> Expression { return Expression(detail::Api::arcsech(x.node())); } end function arcsech
             function arccoth(const Expression&: x) -> Expression { return Expression(detail::Api::arccoth(x.node())); } end function arccoth
+            function asin(const Expression&: x) -> Expression { return Expression(detail::Api::arcsin(x.node())); } end function asin
+            function acos(const Expression&: x) -> Expression { return Expression(detail::Api::arccos(x.node())); } end function acos
+            function atan(const Expression&: x) -> Expression { return Expression(detail::Api::arctan(x.node())); } end function atan
+            function acsc(const Expression&: x) -> Expression { return Expression(detail::Api::arccsc(x.node())); } end function acsc
+            function asec(const Expression&: x) -> Expression { return Expression(detail::Api::arcsec(x.node())); } end function asec
+            function acot(const Expression&: x) -> Expression { return Expression(detail::Api::arccot(x.node())); } end function acot
+            function asinh(const Expression&: x) -> Expression { return Expression(detail::Api::arcsinh(x.node())); } end function asinh
+            function acosh(const Expression&: x) -> Expression { return Expression(detail::Api::arccosh(x.node())); } end function acosh
+            function atanh(const Expression&: x) -> Expression { return Expression(detail::Api::arctanh(x.node())); } end function atanh
+            function acsch(const Expression&: x) -> Expression { return Expression(detail::Api::arccsch(x.node())); } end function acsch
+            function asech(const Expression&: x) -> Expression { return Expression(detail::Api::arcsech(x.node())); } end function asech
+            function acoth(const Expression&: x) -> Expression { return Expression(detail::Api::arccoth(x.node())); } end function acoth
             function sinc(const Expression&: x) -> Expression { return Expression(detail::Api::sinc(x.node())); } end function sinc
             function normalized_sinc(const Expression&: x) -> Expression { return Expression(detail::Api::normalized_sinc(x.node())); } end function normalized_sinc
             function erf(const Expression&: x) -> Expression { return Expression(detail::Api::erf(x.node())); } end function erf

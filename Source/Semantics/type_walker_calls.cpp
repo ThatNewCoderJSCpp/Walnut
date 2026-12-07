@@ -865,13 +865,13 @@ Type* TypeWalker::type_call(nodes::CallExpression* c, const std::vector<Type*>& 
 
         if (sel.status == SelectStatus::NoMatch) {
             if (m_inst && m_inst->constraint_failures != constraint_failures_before) {
-                SemanticError::constraints_not_satisfied(m_reporter, file_of(c), c->line, callee_name(c->m_callee), m_last_constraint_failure);
+                SemanticError::constraints_not_satisfied(m_reporter, file_of(c), c->line, callee_label(c->m_callee), m_last_constraint_failure);
             } else {
-                SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_name(c->m_callee), candidate_notes(callee_sym, args, &c->m_arguments, callee_name(c->m_callee)));
+                SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_label(c->m_callee), candidate_notes(callee_sym, args, &c->m_arguments, callee_name(c->m_callee)));
             }
             return nullptr;
         }
-        if (sel.status == SelectStatus::Ambiguous) { SemanticError::ambiguous_call(m_reporter, file_of(c), c->line, callee_name(c->m_callee)); return nullptr; }
+        if (sel.status == SelectStatus::Ambiguous) { SemanticError::ambiguous_call(m_reporter, file_of(c), c->line, callee_label(c->m_callee)); return nullptr; }
         Symbol* chosen = cand_syms[sel.index];
         ensure_member_body(chosen);
         c->resolved = chosen;
@@ -914,12 +914,12 @@ Type* TypeWalker::type_call(nodes::CallExpression* c, const std::vector<Type*>& 
     if (FunctionType* ft = as_function_type(callee_type)) {
         const std::vector<Type*>& params = ft->params();
         if (ft->has_param_info()) {
-            if (!match_arguments(shapes_of_function_type(ft), args, m_types).viable) SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_name(c->m_callee));
+            if (!match_arguments(shapes_of_function_type(ft), args, m_types).viable) SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_label(c->m_callee));
             return decay_ref(ft->ret(), vc);
         }
 
         if (args.size() != params.size()) {
-            SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_name(c->m_callee));
+            SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_label(c->m_callee));
         } else {
             for (std::size_t i = 0; i < args.size(); ++i) if (args[i] && params[i]) check_binding(c->m_arguments[i], args[i], params[i], c, false);
         }

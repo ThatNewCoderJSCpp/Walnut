@@ -20,6 +20,17 @@ struct api {};
 using Parsed = fc::ParsedCivil;
 
 inline long long now_unix_nanos() { return static_cast<long long>(fc::system_unix_nanoseconds()); }
+inline long long& last_unix_subsecond() {
+    static thread_local long long value = 0;
+    return value;
+}
+inline long long now_unix_seconds() {
+    const fc::UnixTime t = fc::system_unix_time();
+    last_unix_subsecond() = static_cast<long long>(t.nanoseconds);
+    return static_cast<long long>(t.seconds);
+}
+inline long long last_unix_subsecond_nanos() { return last_unix_subsecond(); }
+inline bool local_offset_known(long long unix_seconds) { return fc::try_local_utc_offset_seconds(unix_seconds).has_value(); }
 inline long long steady_nanos() { return static_cast<long long>(fc::steady_nanoseconds()); }
 inline long long local_offset(long long unix_seconds) { return static_cast<long long>(fc::local_utc_offset_seconds(unix_seconds)); }
 inline std::string zone_name(long long unix_seconds) { return fc::local_zone_name(unix_seconds); }

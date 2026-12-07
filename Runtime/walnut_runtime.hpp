@@ -1242,19 +1242,52 @@ template <typename T, overflow_mode M>
 
 template <typename T, overflow_mode M = default_overflow_mode>
 WALNUT_FORCE_INLINE T int_add_any(const T& a, const T& b, bool negate_b) {
-    if constexpr (int_info<T>::bits <= 128) return int_finish<T, M>(int_add_parts(a, b, negate_b), negate_b ? "-" : "+");
-    else return int_add_wide<T, M>(a, b, negate_b);
+    if constexpr (int_info<T>::bits <= 64) {
+        using Mag = typename T::mag_type;
+        constexpr std::uint64_t top = int_info<T>::bits >= 64 ? ~std::uint64_t(0) : (std::uint64_t(1) << int_info<T>::bits) - 1u;
+        const std::uint64_t x = a.magnitude().to_u64();
+        const std::uint64_t y = b.magnitude().to_u64();
+        if constexpr (int_info<T>::is_signed) {
+            const bool na = a.is_negative();
+            const bool nb = b.is_negative() != negate_b;
+            if (na == nb) {
+                std::uint64_t r = 0;
+                bool c = __builtin_add_overflow(x, y, &r);
+                if constexpr (int_info<T>::bits < 64) c = c || r > top;
+                if (WALNUT_LIKELY(!c)) return T::from_magnitude(Mag(r), na);
+            } else {
+                return (x >= y) ? T::from_magnitude(Mag(x - y), na) : T::from_magnitude(Mag(y - x), nb);
+            }
+        } else if (negate_b) {
+            if (WALNUT_LIKELY(x >= y)) return T::from_magnitude(Mag(x - y), false);
+        } else {
+            std::uint64_t r = 0;
+            bool c = __builtin_add_overflow(x, y, &r);
+            if constexpr (int_info<T>::bits < 64) c = c || r > top;
+            if (WALNUT_LIKELY(!c)) return T::from_magnitude(Mag(r), false);
+        }
+        return int_finish<T, M>(int_add_parts(a, b, negate_b), negate_b ? "-" : "+");
+    } else if constexpr (int_info<T>::bits <= 128) {
+        return int_finish<T, M>(int_add_parts(a, b, negate_b), negate_b ? "-" : "+");
+    } else {
+        return int_add_wide<T, M>(a, b, negate_b);
+    }
+}
+
+template <typename T>
+WALNUT_FORCE_INLINE bool int_any_special(const T& a, const T& b) noexcept {
+    return (static_cast<unsigned>(a.kind()) | static_cast<unsigned>(b.kind())) != 0u;
 }
 
 template <typename T> WALNUT_FORCE_INLINE T op_add(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) return hw_wrap<T>(static_cast<unsigned long long>(a) + static_cast<unsigned long long>(b));
-    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_add(a, b); return int_add_any<T>(a, b, false); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(int_any_special(a, b))) return special_add(a, b); return int_add_any<T>(a, b, false); }
     else return a + b;
 }
 
 template <typename T> WALNUT_FORCE_INLINE T op_sub(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) return hw_wrap<T>(static_cast<unsigned long long>(a) - static_cast<unsigned long long>(b));
-    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_sub(a, b); return int_add_any<T>(a, b, true); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(int_any_special(a, b))) return special_sub(a, b); return int_add_any<T>(a, b, true); }
     else return a - b;
 }
 
@@ -1612,13 +1645,13 @@ inline T hardware_overflow(const char* op) {
 
 template <typename T> WALNUT_FORCE_INLINE T op_add(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) { T r; if (__builtin_add_overflow(a, b, &r)) return hardware_overflow<T>("+"); return r; }
-    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_add(a, b); return int_add_any<T, overflow_mode::fail_safe>(a, b, false); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(int_any_special(a, b))) return special_add(a, b); return int_add_any<T, overflow_mode::fail_safe>(a, b, false); }
     else return walnut_rt::op_add(a, b);
 }
 
 template <typename T> WALNUT_FORCE_INLINE T op_sub(const T& a, const T& b) {
     if constexpr (is_hardware_int_v<T>) { T r; if (__builtin_sub_overflow(a, b, &r)) return hardware_overflow<T>("-"); return r; }
-    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(a.is_special() || b.is_special())) return special_sub(a, b); return int_add_any<T, overflow_mode::fail_safe>(a, b, true); }
+    else if constexpr (is_int_v<T>) { if (WALNUT_UNLIKELY(int_any_special(a, b))) return special_sub(a, b); return int_add_any<T, overflow_mode::fail_safe>(a, b, true); }
     else return walnut_rt::op_sub(a, b);
 }
 

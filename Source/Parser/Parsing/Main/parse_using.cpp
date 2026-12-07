@@ -106,9 +106,19 @@ nodes::ASTNode* Parser::parse_using_declaration() {
         );
     }
 
+    using TK = tokenizing::Token::Kind;
+    const std::string only_names = "only a name can come after 'using " + std::string(name) + " =' (a type, function, variable, constant, enum value, namespace, concept or template); to give a value a name, write 'constexpr auto: " + std::string(name) + " = ...;' instead";
+    const TK first = current_token().kind();
+    if (first == TK::Integer || first == TK::Float || first == TK::String || first == TK::TextLiteral || first == TK::Character
+        || first == TK::LeftParen || first == TK::Minus || first == TK::ExclamationMark || first == TK::True || first == TK::False || first == TK::NullptrKeyword) {
+        throw ParserError::invalid_expression(reporter, current_token(), only_names);
+    }
+
     parser_types::TypeInfo type_info = parse_type_info();
 
     if (!concrete_match(tokenizing::Token::Kind::Semicolon) && !concrete_match(tokenizing::Token::Kind::DoubleSemicolon)) {
+        const TK next = current_token().kind();
+        if (next != TK::Identifier && next != TK::RightCurly) throw ParserError::invalid_expression(reporter, current_token(), only_names);
         throw ParserError::missing_token(
             reporter, current_token(), tokenizing::Token::Kind::Semicolon,
             "using-alias declaration must end with a semicolon"

@@ -2841,6 +2841,21 @@ bool TypeWalker::reject_type_as_value(nodes::ASTNode* e) {
     return true;
 }
 
+std::string TypeWalker::callee_label(nodes::ASTNode* n) {
+    std::string out(callee_name(n));
+    const Symbol* target = nullptr;
+    if (n && n->kind == K::Identifier) target = static_cast<nodes::Identifier*>(n)->resolved;
+    else if (n && n->kind == K::QualifiedIdentifier) target = static_cast<nodes::QualifiedIdentifier*>(n)->resolved;
+    if (!target) return out;
+    while (target->is_imported && target->import_target) target = target->import_target;
+    if (target->name == out) return out;
+    std::string path(target->name);
+    for (const Scope* sc = target->owner; sc; sc = sc->parent) {
+        if (sc->owner_symbol && !sc->owner_symbol->name.empty()) path = std::string(sc->owner_symbol->name) + "::" + path;
+    }
+    return out + '\x1f' + path;
+}
+
 std::string_view TypeWalker::callee_name(nodes::ASTNode* n) {
     if (!n) return "<callee>";
     switch (n->kind) {

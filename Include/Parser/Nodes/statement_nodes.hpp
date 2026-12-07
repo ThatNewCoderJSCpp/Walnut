@@ -481,6 +481,7 @@ struct UsingDeclaration : ASTNode {
     ArenaVector<std::string_view> target_parts;
     bool target_global = false;
     bool hoisted = false;
+    bool entity_alias = false;
     semantics::Symbol* symbol = nullptr; 
 
     UsingDeclaration(std::string_view n, ASTNode* expr, std::uint32_t ln = 0) : ASTNode(Kind::UsingDeclaration, ln), variant(Variant::Alias), name(n), aliased_expr(expr) {}

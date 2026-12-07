@@ -44,6 +44,18 @@ arctanh	Inverse hyperbolic tangent
 arccsch	Inverse hyperbolic cosecant
 arcsech	Inverse hyperbolic secant
 arccoth	Inverse hyperbolic cotangent
+asin	The same as `arcsin`
+acos	The same as `arccos`
+atan	The same as `arctan`
+acsc	The same as `arccsc`
+asec	The same as `arcsec`
+acot	The same as `arccot`
+asinh	The same as `arcsinh`
+acosh	The same as `arccosh`
+atanh	The same as `arctanh`
+acsch	The same as `arccsch`
+asech	The same as `arcsech`
+acoth	The same as `arccoth`
 sinc	sin(x) / x
 normalized_sinc	sin(πx) / (πx)
 erf	The error function

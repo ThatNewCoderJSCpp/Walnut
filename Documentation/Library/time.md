@@ -105,12 +105,17 @@ A `DateTime` is a date and a time of day, with no time zone. Times from the cloc
 | `DateTime(date, time)` | From a `Date` and a `TimeOfDay` |
 | `DateTime::now()`, `DateTime::now_local()` | The current time in UTC, or in the computer's time zone |
 | `DateTime::from_unix_seconds(s)`, `from_unix_milliseconds(ms)`, `from_unix_nanoseconds(ns)` | From a Unix time |
+| `DateTime::from_unix(s, ns)` | From whole Unix seconds plus nanoseconds, for any date; `ns` past a second carries into `s` |
 | `DateTime::parse(text, pattern = "%Y-%m-%dT%H:%M:%S")` | Read from text. When the pattern has `%z` the result is converted to UTC |
 | `DateTime::from_iso_string(text)` | Read from ISO 8601, with or without fractions of a second and an offset (`Z`, `+02:00`) |
 
-It has `date()`, `time()`, every part (`year()`, `month()`, `day()`, `weekday()`, `hour()`, `minute()`, `second()`, `millisecond()`, `nanosecond()`, `day_of_year()`), `unix_seconds()`, `unix_milliseconds()`, `unix_nanoseconds()`, `since_epoch()`, `add_months(n)`, `add_years(n)`, `start_of_day()`, `format(pattern)`, `to_iso_string()` (`2026-10-15T14:05:09.123Z`) and `to_string()` (`2026-10-15 14:05:09.123`). `+` and `-` with a `Duration`, `-` between two date-times, and the comparisons all work.
+It has `date()`, `time()`, every part (`year()`, `month()`, `day()`, `weekday()`, `hour()`, `minute()`, `second()`, `millisecond()`, `nanosecond()`, `day_of_year()`), `unix_seconds()`, `unix_milliseconds()`, `unix_nanoseconds()`, `unix_subsecond_nanoseconds()`, `since_epoch()`, `add_months(n)`, `add_years(n)`, `start_of_day()`, `format(pattern)`, `to_iso_string()` (`2026-10-15T14:05:09.123Z`) and `to_string()` (`2026-10-15 14:05:09.123`). `+` and `-` with a `Duration`, `-` between two date-times, and the comparisons all work.
 
-**Time zones.** `to_local()` treats the date-time as UTC and gives the computer's local time; `to_utc_from_local()` goes the other way. `std::time::local_utc_offset()` and `local_zone_name()` describe the computer's zone.
+**Time zones.** `to_local()` treats the date-time as UTC and gives the computer's local time; `to_utc_from_local()` goes the other way. `std::time::local_utc_offset()` and `local_zone_name()` describe the computer's zone, and `local_utc_offset(when)` gives the offset at any other date-time, using the zone's history (daylight saving, and local mean time before standard time).
+
+`local_utc_offset` gives `0` when the system can't say. To tell that apart from a real UTC zone, use `try_local_utc_offset(offset)` or `try_local_utc_offset(when, offset)`, which return `false` and leave `offset` alone in that case. On Linux and macOS the offset comes from the system's zone files and follows `TZ`. On Windows it comes from C++'s time zone database, with Windows' own (1970 to 3000 only) as a fallback.
+
+**Range.** A `Date` or `DateTime` can be any day, before 1970 too: it counts days since 1970-01-01, negative before it, in the Gregorian calendar extended backwards (year 0 is 1 BC). The `unix_nanoseconds` values are a 64-bit count of nanoseconds, so they only reach from 1677-09-21 to 2262-04-11; `unix_seconds`, `from_unix_seconds` and `from_unix(s, ns)` cover any date. `now()` reads the clock as seconds and nanoseconds, so it keeps working after 2262.
 
 A `ZonedDateTime` is a UTC `DateTime` together with an offset in seconds and a zone name: `ZonedDateTime(utc, offset_seconds, "IST")`. `ZonedDateTime::now_local()` reads the computer's zone, and `ZonedDateTime::from_local(local, offset, name)` starts from a local time. It has `local()`, `offset()`, `with_offset(seconds, name)`, `offset_string()` (`+05:30`), `format(pattern)`, `to_iso_string()` (`2026-10-15T19:35:09+05:30`) and `to_string()`. Two of them are equal when they are the same instant.
 
@@ -225,7 +230,8 @@ Thrown when a date or time doesn't exist or text can't be read as one, such as `
 | `from_seconds` | `(float: count)` | `Duration` | A duration from a `float` number of seconds, with the fraction |
 | `from_milliseconds` | `(float: count)` | `Duration` | A duration from a `float` number of milliseconds, with the fraction |
 | `from_parts` | `(unsigned long int: h, unsigned long int: m, unsigned long int: s, unsigned long int: ns = 0)` | `Duration` | A duration of `h` hours, `m` minutes, `s` seconds and `ns` nanoseconds |
-| `local_utc_offset` | `()` | `Duration` | How far the computer's time zone is ahead of UTC right now |
+| `local_utc_offset` | `()`<br>`(const DateTime&: when)` | `Duration` | How far the computer's time zone is ahead of UTC right now |
+| `try_local_utc_offset` | `(const DateTime&: when, Duration&: offset)`<br>`(Duration&: offset)` | `bool` | Sets `offset` to the local offset from UTC (now, or at `when`); `false` if the system can't tell |
 | `local_zone_name` | `()` | `string` | The computer's time zone abbreviation right now, such as `CST` |
 | `sleep` | `(const Duration&: d)` | `bool` | Lets other programs run for `d`. Gives whether the sleep worked |
 | `sleep_until` | `(const Instant&: deadline)` | `bool` | Sleeps until the steady clock reaches `deadline` |
@@ -419,6 +425,7 @@ A date and a time of day with no time zone. Times from the clock are UTC.
 | `from_unix_nanoseconds` (static) | `(long int: nanos)` | `DateTime` | The date-time `nanos` nanoseconds after 1970-01-01 00:00 UTC |
 | `from_unix_seconds` (static) | `(long int: seconds)` | `DateTime` | The date-time from Unix seconds |
 | `from_unix_milliseconds` (static) | `(long int: millis)` | `DateTime` | The date-time from Unix milliseconds |
+| `from_unix` (static) | `(long int: seconds, unsigned long int: nanoseconds)` | `DateTime` | The date-time `seconds` plus `nanoseconds` after 1970-01-01 00:00 UTC, for any date |
 | `now` (static) | `()` | `DateTime` | The current time in UTC |
 | `now_local` (static) | `()` | `DateTime` | The current time in the computer's time zone |
 | `epoch` (static) | `()` | `DateTime` | 1970-01-01 00:00 |
@@ -439,6 +446,7 @@ A date and a time of day with no time zone. Times from the clock are UTC.
 | `unix_seconds` | `()` | `long int` | Whole seconds since 1970-01-01 00:00 UTC |
 | `unix_milliseconds` | `()` | `long int` | Milliseconds since 1970-01-01 00:00 UTC |
 | `unix_nanoseconds` | `()` | `long int` | Nanoseconds since 1970-01-01 00:00 UTC |
+| `unix_subsecond_nanoseconds` | `()` | `unsigned long int` | The nanoseconds past the whole second, to go with `unix_seconds()` |
 | `since_epoch` | `()` | `Duration` | The time since 1970-01-01 00:00 as a `Duration` |
 | `add_months` | `(long int: count)` | `DateTime` | The same time `count` months later or earlier, with the day clamped like `Date::add_months` |
 | `add_years` | `(long int: count)` | `DateTime` | The same time `count` years later or earlier |

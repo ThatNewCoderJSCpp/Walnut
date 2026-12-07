@@ -563,6 +563,7 @@ ASTNode* UsingDeclaration::clone_into(Arena& a) const {
 
     c->target_global = target_global;
     c->hoisted = hoisted;
+    c->entity_alias = entity_alias;
     copy_base_to(c);
     return c;
 }

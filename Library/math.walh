@@ -758,7 +758,7 @@ safe(compile) {
             } end function log1p
 
             template <typename T>
-            requires detail::RealValue<T>
+            requires detail::MathValue<T>
             function log1p(const T&: x) -> T {
                 return detail::Fn<T>::log1p(x);
             } end function log1p
@@ -770,7 +770,7 @@ safe(compile) {
             } end function expm1
 
             template <typename T>
-            requires detail::RealValue<T>
+            requires detail::MathValue<T>
             function expm1(const T&: x) -> T {
                 return detail::Fn<T>::expm1(x);
             } end function expm1
@@ -1482,6 +1482,78 @@ safe(compile) {
             function atanh(const T&: x) -> T {
                 return detail::Fn<T>::arctanh(x);
             } end function atanh
+
+            template <typename T>
+            requires std::traits::is_builtin_integer<T>
+            function asec(const T&: x) -> float {
+                return detail::Fn<float>::arcsec(static_cast<float>(x));
+            } end function asec
+
+            template <typename T>
+            requires detail::MathValue<T>
+            function asec(const T&: x) -> T {
+                return detail::Fn<T>::arcsec(x);
+            } end function asec
+
+            template <typename T>
+            requires std::traits::is_builtin_integer<T>
+            function acsc(const T&: x) -> float {
+                return detail::Fn<float>::arccsc(static_cast<float>(x));
+            } end function acsc
+
+            template <typename T>
+            requires detail::MathValue<T>
+            function acsc(const T&: x) -> T {
+                return detail::Fn<T>::arccsc(x);
+            } end function acsc
+
+            template <typename T>
+            requires std::traits::is_builtin_integer<T>
+            function acot(const T&: x) -> float {
+                return detail::Fn<float>::arccot(static_cast<float>(x));
+            } end function acot
+
+            template <typename T>
+            requires detail::MathValue<T>
+            function acot(const T&: x) -> T {
+                return detail::Fn<T>::arccot(x);
+            } end function acot
+
+            template <typename T>
+            requires std::traits::is_builtin_integer<T>
+            function asech(const T&: x) -> float {
+                return detail::Fn<float>::arcsech(static_cast<float>(x));
+            } end function asech
+
+            template <typename T>
+            requires detail::MathValue<T>
+            function asech(const T&: x) -> T {
+                return detail::Fn<T>::arcsech(x);
+            } end function asech
+
+            template <typename T>
+            requires std::traits::is_builtin_integer<T>
+            function acsch(const T&: x) -> float {
+                return detail::Fn<float>::arccsch(static_cast<float>(x));
+            } end function acsch
+
+            template <typename T>
+            requires detail::MathValue<T>
+            function acsch(const T&: x) -> T {
+                return detail::Fn<T>::arccsch(x);
+            } end function acsch
+
+            template <typename T>
+            requires std::traits::is_builtin_integer<T>
+            function acoth(const T&: x) -> float {
+                return detail::Fn<float>::arccoth(static_cast<float>(x));
+            } end function acoth
+
+            template <typename T>
+            requires detail::MathValue<T>
+            function acoth(const T&: x) -> T {
+                return detail::Fn<T>::arccoth(x);
+            } end function acoth
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>

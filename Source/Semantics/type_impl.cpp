@@ -490,7 +490,9 @@ Type* TypeContext::canonicalize(const parser_types::TypeInfo& info) {
     Symbol* sym = info.resolved;
     while (sym && sym->is_imported && sym->import_target) sym = sym->import_target;
 
-    if (sym && sym->kind == SymbolKind::TypeAlias && sym->type && sym->type != &info) {
+    if (sym && sym->is_broken) {
+        base = error_();
+    } else if (sym && sym->kind == SymbolKind::TypeAlias && sym->type && sym->type != &info) {
         if (sym->template_decl) computed = true;
         Type* target = sym->template_decl ? alias_template_target(sym, info) : canonicalize(*sym->type);
         if (target) {

@@ -69,6 +69,10 @@ private:
 
     bool check_order(const Symbol* s, const nodes::ASTNode* use);
     void error_unresolved(const nodes::ASTNode* use, std::string_view name);
+    void error_not_a_type(const nodes::ASTNode* use, std::string_view name, const Symbol* what);
+    static std::string join_type_name(const parser_types::TypeInfo& info);
+    bool bind_entity_alias(nodes::UsingDeclaration* u);
+    void check_type_access(const Symbol* found, const nodes::ASTNode* use);
 
     void check_visibility(Span<std::string_view const> parts, bool is_global, const nodes::ASTNode* use);
 
