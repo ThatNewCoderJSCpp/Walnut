@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <exception>
 #include <string>
+#include <unordered_set>
 #include <type_traits>
 #include <vector>
 
@@ -67,23 +68,23 @@ inline W int_any_with(fizmo::RandomGenerator& g) {
 template <typename F>
 inline F float_between(const F& a, const F& b) {
     check_bounds(a, b, "random_float");
-    return guarded([&] { return fizmo::random_real<F>(a, b); });
+    return guarded([&] { return fizmo::random_real_inclusive<F>(a, b); });
 }
 
 template <typename F>
 inline F float_unit() {
-    return guarded([&] { return fizmo::random_real<F>(); });
+    return guarded([&] { return fizmo::random_unit_inclusive<F>(); });
 }
 
 template <typename F>
 inline F float_between_with(fizmo::RandomGenerator& g, const F& a, const F& b) {
     check_bounds(a, b, "random_float");
-    return guarded([&] { return g.random_real(a, b); });
+    return guarded([&] { return g.random_real_inclusive(a, b); });
 }
 
 template <typename F>
 inline F float_unit_with(fizmo::RandomGenerator& g) {
-    return guarded([&] { return g.random_unit<F>(); });
+    return guarded([&] { return g.random_unit_inclusive<F>(); });
 }
 
 template <typename F>
@@ -273,6 +274,130 @@ inline std::string string_from_with(fizmo::RandomGenerator& g, long long length,
 
 inline long long index_below(long long n) { return static_cast<long long>(fizmo::random_int<std::uint64_t>(0, static_cast<std::uint64_t>(n - 1))); }
 inline long long index_below_with(fizmo::RandomGenerator& g, long long n) { return static_cast<long long>(g.below(static_cast<std::uint64_t>(n))); }
+
+namespace charset {
+
+struct span {
+    char32_t lo;
+    char32_t hi;
+};
+
+inline const std::vector<std::vector<span>>& groups() {
+    static const std::vector<std::vector<span>> table = {
+        { { U'a', U'z' } },
+        { { U'A', U'Z' } },
+        { { U'0', U'9' } },
+        { { 0x21, 0x2F }, { 0x3A, 0x40 }, { 0x5B, 0x60 }, { 0x7B, 0x7E } },
+        { { U' ', U' ' } },
+        { { 0x03B1, 0x03C1 }, { 0x03C3, 0x03C9 } },
+        { { 0x0391, 0x03A1 }, { 0x03A3, 0x03A9 } },
+        { { 0x2190, 0x21FF } },
+        { { 0x2200, 0x22FF } },
+        { { 0x24, 0x24 }, { 0xA2, 0xA5 }, { 0x20A0, 0x20C0 } },
+        { { 0x2500, 0x257F } },
+    };
+    return table;
+}
+
+inline const std::u32string& lookalikes() {
+    static const std::u32string chars = U"0Oo1lI|ΑΒΕΖΗΙΚΜΝΟΡΤΥΧο";
+    return chars;
+}
+
+inline const char* group_name(std::size_t g) {
+    static const char* const names[] = { "lowercase", "uppercase", "digits", "symbols", "space", "greek_lower", "greek_upper", "arrows", "math", "currency", "box_drawing" };
+    return g < sizeof(names) / sizeof(names[0]) ? names[g] : "unknown";
+}
+
+inline bool in_group(std::size_t g, char32_t c) {
+    for (const span& r : groups()[g]) {
+        if (c >= r.lo && c <= r.hi) return true;
+    }
+    return false;
+}
+
+inline std::size_t group_count() { return groups().size(); }
+
+inline std::string build(unsigned long long mask, const std::string& extra, const std::string& removed, bool no_lookalikes) {
+    std::u32string chars;
+    for (std::size_t g = 0; g < group_count(); ++g) {
+        if (((mask >> g) & 1ull) == 0) continue;
+        for (const span& r : groups()[g]) {
+            for (char32_t c = r.lo; c <= r.hi; ++c) chars.push_back(c);
+        }
+    }
+    const std::u32string more = guarded([&] { return fizmo::detail::random_decode_utf8(extra); });
+    chars.append(more);
+    std::unordered_set<char32_t> drop;
+    for (char32_t c : guarded([&] { return fizmo::detail::random_decode_utf8(removed); })) drop.insert(c);
+    if (no_lookalikes) {
+        for (char32_t c : lookalikes()) drop.insert(c);
+    }
+    std::unordered_set<char32_t> seen;
+    std::string out;
+    for (char32_t c : chars) {
+        if (drop.count(c) != 0 || !seen.insert(c).second) continue;
+        fizmo::detail::random_append_utf8(out, c);
+    }
+    return out;
+}
+
+inline long long size(const std::string& alphabet) {
+    return static_cast<long long>(fizmo::detail::random_decode_utf8(alphabet).size());
+}
+
+inline bool contains(const std::string& alphabet, char32_t c) {
+    return fizmo::detail::random_decode_utf8(alphabet).find(c) != std::u32string::npos;
+}
+
+template <typename Below>
+inline std::string generate(const char* what, long long length, const std::string& alphabet, unsigned long long required, Below&& below) {
+    if (length < 0) fail(std::string(what) + ": the length " + std::to_string(length) + " is negative");
+    const std::u32string chars = fizmo::detail::random_decode_utf8(alphabet);
+    if (chars.empty()) fail(std::string(what) + ": the CharSet is empty; turn groups on with with(...) or add characters with add(...)");
+    std::vector<unsigned long long> member(chars.size(), 0);
+    unsigned long long covered = 0;
+    std::size_t needed = 0;
+    for (std::size_t g = 0; g < group_count(); ++g) {
+        if (((required >> g) & 1ull) == 0) continue;
+        ++needed;
+        bool any = false;
+        for (std::size_t i = 0; i < chars.size(); ++i) {
+            if (in_group(g, chars[i])) {
+                member[i] |= 1ull << g;
+                any = true;
+            }
+        }
+        if (!any) fail(std::string(what) + ": CharGroup::" + group_name(g) + " is required, but none of its characters are left in the CharSet");
+        covered |= 1ull << g;
+    }
+    if (static_cast<unsigned long long>(length) < needed) fail(std::string(what) + ": the length " + std::to_string(length) + " is too short to hold one character from each of the " + std::to_string(needed) + " required groups");
+    std::vector<std::size_t> picks(static_cast<std::size_t>(length));
+    for (unsigned long long attempt = 0; attempt < 1000000ull; ++attempt) {
+        unsigned long long seen = 0;
+        for (std::size_t i = 0; i < picks.size(); ++i) {
+            picks[i] = static_cast<std::size_t>(below(static_cast<std::uint64_t>(chars.size())));
+            seen |= member[picks[i]];
+        }
+        if ((seen & covered) == covered) {
+            std::string out;
+            for (std::size_t i : picks) fizmo::detail::random_append_utf8(out, chars[i]);
+            for (std::size_t& i : picks) i = 0;
+            return out;
+        }
+    }
+    fail(std::string(what) + ": couldn't satisfy the required groups; make the string longer or require fewer groups");
+}
+
+} // namespace charset
+
+inline std::string charset_build(unsigned long long mask, const std::string& extra, const std::string& removed, bool no_lookalikes) { return charset::build(mask, extra, removed, no_lookalikes); }
+inline long long charset_size(const std::string& alphabet) { return guarded([&] { return charset::size(alphabet); }); }
+inline bool charset_contains(const std::string& alphabet, char32_t c) { return guarded([&] { return charset::contains(alphabet, c); }); }
+inline std::string string_charset(long long length, const std::string& alphabet, unsigned long long required) { return guarded([&] { return charset::generate("random_string", length, alphabet, required, [](std::uint64_t n) { return fizmo::detail::secure_below(n); }); }); }
+inline std::string string_charset_with(fizmo::RandomGenerator& g, long long length, const std::string& alphabet, unsigned long long required) { return guarded([&] { return charset::generate("random_string", length, alphabet, required, [&](std::uint64_t n) { return g.below(n); }); }); }
+inline char32_t char_charset(const std::string& alphabet) { return guarded([&] { return fizmo::detail::random_decode_utf8(charset::generate("random_char", 1, alphabet, 0, [](std::uint64_t n) { return fizmo::detail::secure_below(n); }))[0]; }); }
+inline char32_t char_charset_with(fizmo::RandomGenerator& g, const std::string& alphabet) { return guarded([&] { return fizmo::detail::random_decode_utf8(charset::generate("random_char", 1, alphabet, 0, [&](std::uint64_t n) { return g.below(n); }))[0]; }); }
 
 } // namespace random
 } // namespace walnut_rt

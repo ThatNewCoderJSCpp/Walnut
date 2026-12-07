@@ -70,6 +70,35 @@ safe(compile) {
                     return a - floor_div(a, b) * b;
                 } end function floor_mod
 
+                constexpr long long int: wide_ns_per_us = 1000;
+                constexpr long long int: wide_ns_per_ms = 1000000;
+                constexpr long long int: wide_ns_per_second = 1000000000;
+                constexpr long long int: wide_ns_per_minute = 60000000000;
+                constexpr long long int: wide_ns_per_hour = 3600000000000;
+                constexpr long long int: wide_ns_per_day = 86400000000000;
+
+                function floor_div_wide(long long int: a, long long int: b) noexcept -> long long int {
+                    const long long int: q = a / b;
+                    if (a % b != 0 && ((a < 0) != (b < 0))) then {
+                        return q - 1;
+                    }
+                    return q;
+                } end function floor_div_wide
+
+                function floor_mod_wide(long long int: a, long long int: b) noexcept -> long long int {
+                    return a - floor_div_wide(a, b) * b;
+                } end function floor_mod_wide
+
+                function native_nanos(long long int: nanos) noexcept -> long int {
+                    if (nanos > static_cast<long long int>(std::traits::integer_traits<long int>::max)) then {
+                        return std::traits::integer_traits<long int>::max;
+                    }
+                    if (nanos < static_cast<long long int>(std::traits::integer_traits<long int>::lowest)) then {
+                        return std::traits::integer_traits<long int>::lowest;
+                    }
+                    return static_cast<long int>(nanos);
+                } end function native_nanos
+
                 function pad(long int: value, unsigned long int: width) -> string {
                     const bool: negative = value < 0;
                     string: digits = std::core::to_string(negative ? -value : value);
@@ -238,14 +267,18 @@ safe(compile) {
 
             struct HoursMinutesSeconds {
                 bool: negative = false;
-                unsigned long int: hours = 0;
+                unsigned long long int: hours = 0;
                 unsigned long int: minutes = 0;
                 unsigned long int: seconds = 0;
                 unsigned long int: nanoseconds = 0;
 
                 function to_string(const self&) -> string {
                     string: out = self.negative ? "-" : "";
-                    out += detail::pad(self.hours, 2) + ":" + detail::pad(self.minutes, 2) + ":" + detail::pad(self.seconds, 2);
+                    string: hh = std::core::to_string(self.hours);
+                    if (hh.size() < 2) then {
+                        hh = "0" + hh;
+                    }
+                    out += hh + ":" + detail::pad(self.minutes, 2) + ":" + detail::pad(self.seconds, 2);
                     if (self.nanoseconds != 0) then {
                         string: frac = detail::pad(self.nanoseconds, 9);
                         while (frac.size() > 0 && frac.substr(frac.size() - 1, 1) == "0") {
@@ -258,78 +291,78 @@ safe(compile) {
             } end struct HoursMinutesSeconds
 
             struct Duration {
-                long int: nanos = 0;
+                long long int: nanos = 0;
 
                 constructor() noexcept { }
 
-                constructor(long int: total_nanoseconds) noexcept : nanos = total_nanoseconds { }
+                constructor(long long int: total_nanoseconds) noexcept : nanos = total_nanoseconds { }
 
                 static function zero() -> Duration {
                     return Duration(0);
                 } end function zero
 
                 static function max() -> Duration {
-                    return Duration(9223372036854775807);
+                    return Duration(std::traits::integer_traits<long long int>::max);
                 } end function max
 
                 static function min() -> Duration {
-                    return Duration(-9223372036854775807 - 1);
+                    return Duration(std::traits::integer_traits<long long int>::lowest);
                 } end function min
 
-                function total_nanoseconds(const self&) noexcept -> long int {
+                function total_nanoseconds(const self&) noexcept -> long long int {
                     return self.nanos;
                 } end function total_nanoseconds
 
-                function total_microseconds(const self&) noexcept -> long int {
-                    return self.nanos / detail::ns_per_us;
+                function total_microseconds(const self&) noexcept -> long long int {
+                    return self.nanos / detail::wide_ns_per_us;
                 } end function total_microseconds
 
-                function total_milliseconds(const self&) noexcept -> long int {
-                    return self.nanos / detail::ns_per_ms;
+                function total_milliseconds(const self&) noexcept -> long long int {
+                    return self.nanos / detail::wide_ns_per_ms;
                 } end function total_milliseconds
 
-                function total_seconds(const self&) noexcept -> long int {
-                    return self.nanos / detail::ns_per_second;
+                function total_seconds(const self&) noexcept -> long long int {
+                    return self.nanos / detail::wide_ns_per_second;
                 } end function total_seconds
 
-                function total_minutes(const self&) noexcept -> long int {
-                    return self.nanos / detail::ns_per_minute;
+                function total_minutes(const self&) noexcept -> long long int {
+                    return self.nanos / detail::wide_ns_per_minute;
                 } end function total_minutes
 
-                function total_hours(const self&) noexcept -> long int {
-                    return self.nanos / detail::ns_per_hour;
+                function total_hours(const self&) noexcept -> long long int {
+                    return self.nanos / detail::wide_ns_per_hour;
                 } end function total_hours
 
-                function total_days(const self&) noexcept -> long int {
-                    return self.nanos / detail::ns_per_day;
+                function total_days(const self&) noexcept -> long long int {
+                    return self.nanos / detail::wide_ns_per_day;
                 } end function total_days
 
-                function total_weeks(const self&) noexcept -> long int {
-                    return self.nanos / (7 * detail::ns_per_day);
+                function total_weeks(const self&) noexcept -> long long int {
+                    return self.nanos / (7 * detail::wide_ns_per_day);
                 } end function total_weeks
 
                 function as_seconds(const self&) noexcept -> float {
-                    return static_cast<float>(self.nanos) / static_cast<float>(detail::ns_per_second);
+                    return static_cast<float>(self.nanos) / static_cast<float>(detail::wide_ns_per_second);
                 } end function as_seconds
 
                 function as_milliseconds(const self&) noexcept -> float {
-                    return static_cast<float>(self.nanos) / static_cast<float>(detail::ns_per_ms);
+                    return static_cast<float>(self.nanos) / static_cast<float>(detail::wide_ns_per_ms);
                 } end function as_milliseconds
 
                 function as_microseconds(const self&) noexcept -> float {
-                    return static_cast<float>(self.nanos) / static_cast<float>(detail::ns_per_us);
+                    return static_cast<float>(self.nanos) / static_cast<float>(detail::wide_ns_per_us);
                 } end function as_microseconds
 
                 function as_minutes(const self&) noexcept -> float {
-                    return static_cast<float>(self.nanos) / static_cast<float>(detail::ns_per_minute);
+                    return static_cast<float>(self.nanos) / static_cast<float>(detail::wide_ns_per_minute);
                 } end function as_minutes
 
                 function as_hours(const self&) noexcept -> float {
-                    return static_cast<float>(self.nanos) / static_cast<float>(detail::ns_per_hour);
+                    return static_cast<float>(self.nanos) / static_cast<float>(detail::wide_ns_per_hour);
                 } end function as_hours
 
                 function as_days(const self&) noexcept -> float {
-                    return static_cast<float>(self.nanos) / static_cast<float>(detail::ns_per_day);
+                    return static_cast<float>(self.nanos) / static_cast<float>(detail::wide_ns_per_day);
                 } end function as_days
 
                 function is_zero(const self&) noexcept -> bool {
@@ -352,7 +385,7 @@ safe(compile) {
                     if (unit.nanos <= 0) then {
                         throw std::errors::time_error("floor_to() needs a positive unit");
                     }
-                    return Duration(detail::floor_div(self.nanos, unit.nanos) * unit.nanos);
+                    return Duration(detail::floor_div_wide(self.nanos, unit.nanos) * unit.nanos);
                 } end function floor_to
 
                 function ceil_to(const self&, const Duration&: unit) -> Duration {
@@ -362,25 +395,25 @@ safe(compile) {
 
                 function round_to(const self&, const Duration&: unit) -> Duration {
                     const Duration: floored = self.floor_to(unit);
-                    const long int: below = self.nanos - floored.nanos;
-                    const long int: above = unit.nanos - below;
+                    const long long int: below = self.nanos - floored.nanos;
+                    const long long int: above = unit.nanos - below;
                     if (below < above) then {
                         return floored;
                     }
                     if (above < below) then {
                         return Duration(floored.nanos + unit.nanos);
                     }
-                    return detail::floor_mod(detail::floor_div(self.nanos, unit.nanos), 2) == 0 ? floored : Duration(floored.nanos + unit.nanos);
+                    return detail::floor_mod_wide(detail::floor_div_wide(self.nanos, unit.nanos), 2) == 0 ? floored : Duration(floored.nanos + unit.nanos);
                 } end function round_to
 
                 function split(const self&) -> HoursMinutesSeconds {
                     HoursMinutesSeconds: out;
                     out.negative = self.nanos < 0;
-                    const unsigned long int: mag = static_cast<unsigned long int>(self.nanos < 0 ? -self.nanos : self.nanos);
+                    const unsigned long long int: mag = static_cast<unsigned long long int>(self.nanos < 0 ? -self.nanos : self.nanos);
                     out.hours = mag / 3600000000000;
-                    out.minutes = (mag / 60000000000) % 60;
-                    out.seconds = (mag / 1000000000) % 60;
-                    out.nanoseconds = mag % 1000000000;
+                    out.minutes = static_cast<unsigned long int>((mag / 60000000000) % 60);
+                    out.seconds = static_cast<unsigned long int>((mag / 1000000000) % 60);
+                    out.nanoseconds = static_cast<unsigned long int>(mag % 1000000000);
                     return out;
                 } end function split
 
@@ -401,7 +434,7 @@ safe(compile) {
                 }
 
                 operator(*) function(const self&, float: k) -> Duration {
-                    return Duration(static_cast<long int>(static_cast<float>(self.nanos) * k));
+                    return Duration(static_cast<long long int>(static_cast<float>(self.nanos) * k));
                 }
 
                 operator(/) function(const self&, long int: k) -> Duration {
@@ -411,7 +444,7 @@ safe(compile) {
                     return Duration(self.nanos / k);
                 }
 
-                operator(/) function(const self&, const Duration&: o) -> long int {
+                operator(/) function(const self&, const Duration&: o) -> long long int {
                     if (o.nanos == 0) then {
                         throw std::errors::time_error("a Duration divided by a zero Duration");
                     }
@@ -479,8 +512,8 @@ safe(compile) {
                     }
                     const HoursMinutesSeconds: s = self.split();
                     string: out = s.negative ? "-" : "";
-                    const unsigned long int: days = s.hours / 24;
-                    const unsigned long int: hours = s.hours % 24;
+                    const unsigned long long int: days = s.hours / 24;
+                    const unsigned long int: hours = static_cast<unsigned long int>(s.hours % 24);
                     if (days > 0) then {
                         out += std::core::to_string(days) + "d ";
                     }
@@ -507,8 +540,8 @@ safe(compile) {
                 function to_iso_string(const self&) -> string {
                     const HoursMinutesSeconds: s = self.split();
                     string: out = s.negative ? "-P" : "P";
-                    const unsigned long int: days = s.hours / 24;
-                    const unsigned long int: hours = s.hours % 24;
+                    const unsigned long long int: days = s.hours / 24;
+                    const unsigned long int: hours = static_cast<unsigned long int>(s.hours % 24);
                     if (days > 0) then {
                         out += std::core::to_string(days) + "D";
                     }
@@ -541,48 +574,48 @@ safe(compile) {
                 return d * k;
             }
 
-            function nanoseconds(long int: count) -> Duration {
+            function nanoseconds(long long int: count) -> Duration {
                 return Duration(count);
             } end function nanoseconds
 
             function microseconds(long int: count) -> Duration {
-                return Duration(count * detail::ns_per_us);
+                return Duration(static_cast<long long int>(count) * detail::wide_ns_per_us);
             } end function microseconds
 
             function milliseconds(long int: count) -> Duration {
-                return Duration(count * detail::ns_per_ms);
+                return Duration(static_cast<long long int>(count) * detail::wide_ns_per_ms);
             } end function milliseconds
 
             function seconds(long int: count) -> Duration {
-                return Duration(count * detail::ns_per_second);
+                return Duration(static_cast<long long int>(count) * detail::wide_ns_per_second);
             } end function seconds
 
             function minutes(long int: count) -> Duration {
-                return Duration(count * detail::ns_per_minute);
+                return Duration(static_cast<long long int>(count) * detail::wide_ns_per_minute);
             } end function minutes
 
             function hours(long int: count) -> Duration {
-                return Duration(count * detail::ns_per_hour);
+                return Duration(static_cast<long long int>(count) * detail::wide_ns_per_hour);
             } end function hours
 
             function days(long int: count) -> Duration {
-                return Duration(count * detail::ns_per_day);
+                return Duration(static_cast<long long int>(count) * detail::wide_ns_per_day);
             } end function days
 
             function weeks(long int: count) -> Duration {
-                return Duration(count * 7 * detail::ns_per_day);
+                return Duration(static_cast<long long int>(count) * 7 * detail::wide_ns_per_day);
             } end function weeks
 
             function from_seconds(float: count) -> Duration {
-                return Duration(static_cast<long int>(count * 1000000000.0));
+                return Duration(static_cast<long long int>(count * 1000000000.0));
             } end function from_seconds
 
             function from_milliseconds(float: count) -> Duration {
-                return Duration(static_cast<long int>(count * 1000000.0));
+                return Duration(static_cast<long long int>(count * 1000000.0));
             } end function from_milliseconds
 
             function from_parts(unsigned long int: h, unsigned long int: m, unsigned long int: s, unsigned long int: ns = 0) -> Duration {
-                return Duration(h * detail::ns_per_hour + m * detail::ns_per_minute + s * detail::ns_per_second + ns);
+                return Duration(static_cast<long long int>(h) * detail::wide_ns_per_hour + static_cast<long long int>(m) * detail::wide_ns_per_minute + static_cast<long long int>(s) * detail::wide_ns_per_second + static_cast<long long int>(ns));
             } end function from_parts
 
             struct IsoWeek {
@@ -793,11 +826,11 @@ safe(compile) {
                 } end function years_until
 
                 operator(+) function(const self&, const Duration&: d) -> Date {
-                    return self.add_days(d.total_days());
+                    return self.add_days(static_cast<long int>(d.total_days()));
                 }
 
                 operator(-) function(const self&, const Duration&: d) -> Date {
-                    return self.add_days(-d.total_days());
+                    return self.add_days(static_cast<long int>(-d.total_days()));
                 }
 
                 operator(-) function(const self&, const Date&: o) -> Duration {
@@ -929,15 +962,19 @@ safe(compile) {
                 } end function since_midnight
 
                 function until_midnight(const self&) -> Duration {
-                    return Duration(detail::ns_per_day - self.nanos_since_midnight);
+                    return Duration(detail::wide_ns_per_day - static_cast<long long int>(self.nanos_since_midnight));
                 } end function until_midnight
 
                 operator(+) function(const self&, const Duration&: d) -> TimeOfDay {
-                    return from_nanoseconds(self.nanos_since_midnight + d.nanos);
+                    TimeOfDay: out;
+                    out.nanos_since_midnight = static_cast<unsigned long int>(detail::floor_mod_wide(static_cast<long long int>(self.nanos_since_midnight) + d.nanos, detail::wide_ns_per_day));
+                    return out;
                 }
 
                 operator(-) function(const self&, const Duration&: d) -> TimeOfDay {
-                    return from_nanoseconds(self.nanos_since_midnight - d.nanos);
+                    TimeOfDay: out;
+                    out.nanos_since_midnight = static_cast<unsigned long int>(detail::floor_mod_wide(static_cast<long long int>(self.nanos_since_midnight) - d.nanos, detail::wide_ns_per_day));
+                    return out;
                 }
 
                 operator(-) function(const self&, const TimeOfDay&: o) -> Duration {
@@ -1013,10 +1050,10 @@ safe(compile) {
                     self.nanos_of_day = detail::time_nanos(hour, minute, second, nanosecond);
                 }
 
-                static function from_unix_nanoseconds(long int: nanos) -> DateTime {
+                static function from_unix_nanoseconds(long long int: nanos) -> DateTime {
                     DateTime: out;
-                    out.day_count = detail::floor_div(nanos, detail::ns_per_day);
-                    out.nanos_of_day = static_cast<unsigned long int>(detail::floor_mod(nanos, detail::ns_per_day));
+                    out.day_count = static_cast<long int>(detail::floor_div_wide(nanos, detail::wide_ns_per_day));
+                    out.nanos_of_day = static_cast<unsigned long int>(detail::floor_mod_wide(nanos, detail::wide_ns_per_day));
                     return out;
                 } end function from_unix_nanoseconds
 
@@ -1134,8 +1171,8 @@ safe(compile) {
                     return self.day_count * 86400000 + static_cast<long int>(self.nanos_of_day / 1000000);
                 } end function unix_milliseconds
 
-                function unix_nanoseconds(const self&) noexcept -> long int {
-                    return self.day_count * detail::ns_per_day + self.nanos_of_day;
+                function unix_nanoseconds(const self&) noexcept -> long long int {
+                    return static_cast<long long int>(self.day_count) * detail::wide_ns_per_day + static_cast<long long int>(self.nanos_of_day);
                 } end function unix_nanoseconds
 
                 function unix_subsecond_nanoseconds(const self&) noexcept -> unsigned long int {
@@ -1187,15 +1224,20 @@ safe(compile) {
                 } end function has_leap_second
 
                 operator(+) function(const self&, const Duration&: d) -> DateTime {
-                    return from_unix_nanoseconds(self.unix_nanoseconds() + d.nanos);
+                    const long long int: total = static_cast<long long int>(self.nanos_of_day) + d.nanos;
+                    DateTime: out;
+                    out.day_count = static_cast<long int>(static_cast<long long int>(self.day_count) + detail::floor_div_wide(total, detail::wide_ns_per_day));
+                    out.nanos_of_day = static_cast<unsigned long int>(detail::floor_mod_wide(total, detail::wide_ns_per_day));
+                    return out;
                 }
 
                 operator(-) function(const self&, const Duration&: d) -> DateTime {
-                    return from_unix_nanoseconds(self.unix_nanoseconds() - d.nanos);
+                    return *this + (-d);
                 }
 
                 operator(-) function(const self&, const DateTime&: o) -> Duration {
-                    return Duration((self.day_count - o.day_count) * detail::ns_per_day + (self.nanos_of_day - o.nanos_of_day));
+                    const long long int: days = static_cast<long long int>(self.day_count) - static_cast<long long int>(o.day_count);
+                    return Duration(days * detail::wide_ns_per_day + (static_cast<long long int>(self.nanos_of_day) - static_cast<long long int>(o.nanos_of_day)));
                 }
 
                 operator(+=) function(self&, const Duration&: d) -> DateTime& {
@@ -1337,7 +1379,7 @@ safe(compile) {
             } end function local_zone_name
 
             struct Instant {
-                long int: ticks = 0;
+                long long int: ticks = 0;
 
                 static function now() -> Instant {
                     Instant: out;
@@ -1391,20 +1433,20 @@ safe(compile) {
             } end struct Instant
 
             function sleep(const Duration&: d) -> bool {
-                return detail::Native::sleep_nanos(d.nanos);
+                return detail::Native::sleep_nanos(detail::native_nanos(d.nanos));
             } end function sleep
 
             function sleep_until(const Instant&: deadline) -> bool {
                 const Duration: left = deadline - Instant::now();
-                return left.is_positive() ? detail::Native::sleep_nanos(left.nanos) : true;
+                return left.is_positive() ? detail::Native::sleep_nanos(detail::native_nanos(left.nanos)) : true;
             } end function sleep_until
 
             function wait(const Duration&: d) -> bool {
-                return detail::Native::wait_nanos(d.nanos);
+                return detail::Native::wait_nanos(detail::native_nanos(d.nanos));
             } end function wait
 
             function precise_wait(const Duration&: d) -> bool {
-                return detail::Native::precise_wait_nanos(d.nanos);
+                return detail::Native::precise_wait_nanos(detail::native_nanos(d.nanos));
             } end function precise_wait
 
             function yield_now() -> void {
@@ -1422,7 +1464,7 @@ safe(compile) {
                 long int: banked = 0;
                 bool: running = false;
                 std::collections::Vector<Duration>: lap_times;
-                long int: last_lap = 0;
+                long long int: last_lap = 0;
 
             public:
                 constructor() noexcept { }
@@ -1471,7 +1513,7 @@ safe(compile) {
                 } end function elapsed
 
                 function lap(self&) -> Duration {
-                    const long int: now = self.elapsed().nanos;
+                    const long long int: now = self.elapsed().nanos;
                     const Duration: piece = Duration(now - self.last_lap);
                     self.last_lap = now;
                     self.lap_times.push_back(piece);
@@ -1562,7 +1604,7 @@ safe(compile) {
 
             class RepeatingTimer {
                 Duration: period;
-                long int: next_tick = 0;
+                long long int: next_tick = 0;
                 unsigned long int: count = 0;
 
             public:
@@ -1581,16 +1623,16 @@ safe(compile) {
                     ++self.count;
                     self.next_tick += self.period.nanos;
                     if (self.next_tick <= now) then {
-                        const long int: behind = (now - self.next_tick) / self.period.nanos + 1;
+                        const long long int: behind = (now - self.next_tick) / self.period.nanos + 1;
                         self.next_tick += behind * self.period.nanos;
                     }
                     return true;
                 } end function ready
 
                 function wait_for_next(self&) -> void {
-                    const long int: left = self.next_tick - detail::Native::steady_nanos();
+                    const long long int: left = self.next_tick - detail::Native::steady_nanos();
                     if (left > 0) then {
-                        detail::Native::sleep_nanos(left);
+                        detail::Native::sleep_nanos(detail::native_nanos(left));
                     }
                     self.ready();
                 } end function wait_for_next
@@ -1600,7 +1642,7 @@ safe(compile) {
                 } end function ticks
 
                 function until_next(const self&) -> Duration {
-                    const long int: left = self.next_tick - detail::Native::steady_nanos();
+                    const long long int: left = self.next_tick - detail::Native::steady_nanos();
                     return Duration(left > 0 ? left : 0);
                 } end function until_next
             } end class RepeatingTimer

@@ -45,7 +45,7 @@ Thursday 15 October 2026 at 02:05 PM
 
 ## Duration
 
-A `Duration` is a signed count of nanoseconds, so it reaches about 292 years either way. It is made with the free functions `nanoseconds(n)`, `microseconds(n)`, `milliseconds(n)`, `seconds(n)`, `minutes(n)`, `hours(n)`, `days(n)` and `weeks(n)`; with `from_seconds(x)` and `from_milliseconds(x)` from a `float`; with `from_parts(h, m, s, ns)`; or with `Duration::zero()`, `max()` and `min()`.
+A `Duration` is a signed 128-bit count of nanoseconds, so it reaches about 10²² years (10 sextillion) either way: more than the gap between any two `DateTime`s, so subtracting dates never overflows. It is made with the free functions `nanoseconds(n)`, `microseconds(n)`, `milliseconds(n)`, `seconds(n)`, `minutes(n)`, `hours(n)`, `days(n)` and `weeks(n)`; with `from_seconds(x)` and `from_milliseconds(x)` from a `float`; with `from_parts(h, m, s, ns)`; or with `Duration::zero()`, `max()` and `min()`.
 
 | Method | Gives |
 |---|---|
@@ -115,7 +115,7 @@ It has `date()`, `time()`, every part (`year()`, `month()`, `day()`, `weekday()`
 
 `local_utc_offset` gives `0` when the system can't say. To tell that apart from a real UTC zone, use `try_local_utc_offset(offset)` or `try_local_utc_offset(when, offset)`, which return `false` and leave `offset` alone in that case. On Linux and macOS the offset comes from the system's zone files and follows `TZ`. On Windows it comes from C++'s time zone database, with Windows' own (1970 to 3000 only) as a fallback.
 
-**Range.** A `Date` or `DateTime` can be any day, before 1970 too: it counts days since 1970-01-01, negative before it, in the Gregorian calendar extended backwards (year 0 is 1 BC). The `unix_nanoseconds` values are a 64-bit count of nanoseconds, so they only reach from 1677-09-21 to 2262-04-11; `unix_seconds`, `from_unix_seconds` and `from_unix(s, ns)` cover any date. `now()` reads the clock as seconds and nanoseconds, so it keeps working after 2262.
+**Range.** A `Date` or `DateTime` can be any day, before 1970 too: it counts days since 1970-01-01, negative before it, in the Gregorian calendar extended backwards (year 0 is 1 BC). `unix_nanoseconds` and `from_unix_nanoseconds` use a 128-bit count of nanoseconds, so they cover any date too. `unix_milliseconds` is a 64-bit count and reaches about 292 million years either side of 1970; `unix_seconds` reaches about 292 billion. `now()` reads the clock as seconds and nanoseconds, so it keeps working after 2262.
 
 A `ZonedDateTime` is a UTC `DateTime` together with an offset in seconds and a zone name: `ZonedDateTime(utc, offset_seconds, "IST")`. `ZonedDateTime::now_local()` reads the computer's zone, and `ZonedDateTime::from_local(local, offset, name)` starts from a local time. It has `local()`, `offset()`, `with_offset(seconds, name)`, `offset_string()` (`+05:30`), `format(pattern)`, `to_iso_string()` (`2026-10-15T19:35:09+05:30`) and `to_string()`. Two of them are equal when they are the same instant.
 
@@ -219,7 +219,7 @@ Thrown when a date or time doesn't exist or text can't be read as one, such as `
 | `make12` | `(unsigned long int: hour)` | `unsigned long int` | A 24-hour clock hour on the 12-hour clock, 1 to 12 |
 | `make24` | `(unsigned long int: hour12, bool: pm)` | `unsigned long int` | A 12-hour clock hour and AM/PM on the 24-hour clock |
 | `operator*` | `(long int: k, const Duration&: d)` | `Duration` | `k * d`, the duration `k` times over |
-| `nanoseconds` | `(long int: count)` | `Duration` | A duration of `count` nanoseconds |
+| `nanoseconds` | `(long long int: count)` | `Duration` | A duration of `count` nanoseconds |
 | `microseconds` | `(long int: count)` | `Duration` | A duration of `count` microseconds |
 | `milliseconds` | `(long int: count)` | `Duration` | A duration of `count` milliseconds |
 | `seconds` | `(long int: count)` | `Duration` | A duration of `count` seconds |
@@ -255,7 +255,7 @@ A duration split into hours, minutes, seconds and nanoseconds, like C++'s `hh_mm
 | Member | Parameters | Returns | What it does |
 |---|---|---|---|
 | `negative` (field) | | `bool` | Whether the duration was negative |
-| `hours` (field) | | `unsigned long int` | Whole hours, not limited to 24 |
+| `hours` (field) | | `unsigned long long int` | Whole hours, not limited to 24 |
 | `minutes` (field) | | `unsigned long int` | Minutes, 0 to 59 |
 | `seconds` (field) | | `unsigned long int` | Seconds, 0 to 59 |
 | `nanoseconds` (field) | | `unsigned long int` | The rest, in nanoseconds |
@@ -263,23 +263,23 @@ A duration split into hours, minutes, seconds and nanoseconds, like C++'s `hh_mm
 
 ### `std::time::Duration` (struct)
 
-A signed count of nanoseconds, reaching about 292 years either way.
+A signed 128-bit count of nanoseconds, reaching about 10²² years either way.
 
 | Member | Parameters | Returns | What it does |
 |---|---|---|---|
-| `nanos` (field) | | `long int` | The length in nanoseconds |
-| `Duration(...)` | `()`<br>`(long int: total_nanoseconds)` | — | A zero duration, or one of `total_nanoseconds` |
+| `nanos` (field) | | `long long int` | The length in nanoseconds |
+| `Duration(...)` | `()`<br>`(long long int: total_nanoseconds)` | — | A zero duration, or one of `total_nanoseconds` |
 | `zero` (static) | `()` | `Duration` | The zero duration |
 | `max` (static) | `()` | `Duration` | The longest duration |
 | `min` (static) | `()` | `Duration` | The most negative duration |
-| `total_nanoseconds` | `()` | `long int` | The length in nanoseconds |
-| `total_microseconds` | `()` | `long int` | Whole microseconds, cut toward zero |
-| `total_milliseconds` | `()` | `long int` | Whole milliseconds, cut toward zero |
-| `total_seconds` | `()` | `long int` | Whole seconds, cut toward zero |
-| `total_minutes` | `()` | `long int` | Whole minutes, cut toward zero |
-| `total_hours` | `()` | `long int` | Whole hours, cut toward zero |
-| `total_days` | `()` | `long int` | Whole days, cut toward zero |
-| `total_weeks` | `()` | `long int` | Whole weeks, cut toward zero |
+| `total_nanoseconds` | `()` | `long long int` | The length in nanoseconds |
+| `total_microseconds` | `()` | `long long int` | Whole microseconds, cut toward zero |
+| `total_milliseconds` | `()` | `long long int` | Whole milliseconds, cut toward zero |
+| `total_seconds` | `()` | `long long int` | Whole seconds, cut toward zero |
+| `total_minutes` | `()` | `long long int` | Whole minutes, cut toward zero |
+| `total_hours` | `()` | `long long int` | Whole hours, cut toward zero |
+| `total_days` | `()` | `long long int` | Whole days, cut toward zero |
+| `total_weeks` | `()` | `long long int` | Whole weeks, cut toward zero |
 | `as_seconds` | `()` | `float` | Seconds as a `float`, with the fraction |
 | `as_milliseconds` | `()` | `float` | Milliseconds as a `float`, with the fraction |
 | `as_microseconds` | `()` | `float` | Microseconds as a `float`, with the fraction |
@@ -297,7 +297,7 @@ A signed count of nanoseconds, reaching about 292 years either way.
 | `operator+` | `(const Duration&: o)` | `Duration` | The sum of two durations |
 | `operator-` | `(const Duration&: o)`<br>`()` | `Duration` | The difference of two durations, or the negated duration |
 | `operator*` | `(long int: k)`<br>`(float: k)` | `Duration` | The duration `k` times over; with a `float`, rounded to the nanosecond |
-| `operator/` | `(long int: k)`<br>`(const Duration&: o)` | `Duration`<br>`long int` | Divided by `k`, or how many whole `o` fit in this duration |
+| `operator/` | `(long int: k)`<br>`(const Duration&: o)` | `Duration`<br>`long long int` | Divided by `k`, or how many whole `o` fit in this duration |
 | `operator%` | `(const Duration&: o)` | `Duration` | What is left after taking out every whole `o` |
 | `ratio` | `(const Duration&: o)` | `float` | This duration divided by `o`, as a `float` |
 | `operator+=` | `(const Duration&: o)` | `Duration&` | `a += b` is `a = a + b` |
@@ -422,7 +422,7 @@ A date and a time of day with no time zone. Times from the clock are UTC.
 | `day_count` (field) | | `long int` | Days since 1970-01-01 |
 | `nanos_of_day` (field) | | `unsigned long int` | Nanoseconds since midnight |
 | `DateTime(...)` | `()`<br>`(const Date&: date, const TimeOfDay&: time = TimeOfDay())`<br>`(long int: year, unsigned long int: month, unsigned long int: day)`<br>`(long int: year, unsigned long int: month, unsigned long int: day, unsigned long int: hour, unsigned long int: minute)`<br>`(long int: year, unsigned long int: month, unsigned long int: day, unsigned long int: hour, unsigned long int: minute, unsigned long int: second)`<br>`(long int: year, unsigned long int: month, unsigned long int: day, unsigned long int: hour, unsigned long int: minute, unsigned long int: second, unsigned long int: nanosecond)` | — | 1970-01-01 00:00, a `Date` and a `TimeOfDay`, or the year, month, day and optionally hour, minute, second and nanosecond |
-| `from_unix_nanoseconds` (static) | `(long int: nanos)` | `DateTime` | The date-time `nanos` nanoseconds after 1970-01-01 00:00 UTC |
+| `from_unix_nanoseconds` (static) | `(long long int: nanos)` | `DateTime` | The date-time `nanos` nanoseconds after 1970-01-01 00:00 UTC |
 | `from_unix_seconds` (static) | `(long int: seconds)` | `DateTime` | The date-time from Unix seconds |
 | `from_unix_milliseconds` (static) | `(long int: millis)` | `DateTime` | The date-time from Unix milliseconds |
 | `from_unix` (static) | `(long int: seconds, unsigned long int: nanoseconds)` | `DateTime` | The date-time `seconds` plus `nanoseconds` after 1970-01-01 00:00 UTC, for any date |
@@ -445,7 +445,7 @@ A date and a time of day with no time zone. Times from the clock are UTC.
 | `day_of_year` | `()` | `unsigned long int` | The day number in its year, 1 to 366 |
 | `unix_seconds` | `()` | `long int` | Whole seconds since 1970-01-01 00:00 UTC |
 | `unix_milliseconds` | `()` | `long int` | Milliseconds since 1970-01-01 00:00 UTC |
-| `unix_nanoseconds` | `()` | `long int` | Nanoseconds since 1970-01-01 00:00 UTC |
+| `unix_nanoseconds` | `()` | `long long int` | Nanoseconds since 1970-01-01 00:00 UTC |
 | `unix_subsecond_nanoseconds` | `()` | `unsigned long int` | The nanoseconds past the whole second, to go with `unix_seconds()` |
 | `since_epoch` | `()` | `Duration` | The time since 1970-01-01 00:00 as a `Duration` |
 | `add_months` | `(long int: count)` | `DateTime` | The same time `count` months later or earlier, with the day clamped like `Date::add_months` |
@@ -500,7 +500,7 @@ A reading of the steady clock, which never jumps. Only differences between two a
 
 | Member | Parameters | Returns | What it does |
 |---|---|---|---|
-| `ticks` (field) | | `long int` | The steady clock reading, in nanoseconds |
+| `ticks` (field) | | `long long int` | The steady clock reading, in nanoseconds |
 | `now` (static) | `()` | `Instant` | The steady clock's current reading |
 | `elapsed` | `()` | `Duration` | The time since this reading |
 | `since` | `(const Instant&: earlier)` | `Duration` | The time from `earlier` to this reading |

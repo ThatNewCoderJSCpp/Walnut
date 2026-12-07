@@ -15,10 +15,11 @@ Everything in `random` is in the namespace `std::random`. The functions use Fizm
 3. [Booleans](#booleans)
 4. [Characters](#characters)
 5. [Strings and text](#strings-and-text)
-6. [Shuffling](#shuffling)
-7. [Generator](#generator)
-8. [While compiling](#while-compiling)
-9. [Errors](#errors)
+6. [Character sets](#character-sets)
+7. [Shuffling](#shuffling)
+8. [Generator](#generator)
+9. [While compiling](#while-compiling)
+10. [Errors](#errors)
 
 ## A first example
 
@@ -47,12 +48,13 @@ function main() -> int {
 |---|---|
 | `random_int(lo, hi)` | An integer from `lo` to `hi`, both included. `lo` and `hi` have the same integer type, which is also the result's type |
 | `random_int<T>()` | Any value of the integer type `T` |
-| `random_float(lo, hi)` | A float between `lo` and `hi`, of the same float type as the bounds |
-| `random_float<T>()` | A float of type `T` from `0` up to (but not including) `1` |
+| `random_float(lo, hi)` | A float from `lo` to `hi`, both included, of the same float type as the bounds |
+| `random_float<T>()` | A float of type `T` from `0` to `1`, both included |
 | `random_float(lo, hi, decimals)` | A number with at most `decimals` digits after the point, from `lo` to `hi` including both, each possible value equally likely: `random_float(1.0, 9.99, 2u)` gives prices such as `3.61` or `9.99`. `decimals` can be any `unsigned int`. Every value the float type can tell apart counts, so `random_float(0.0, 1.0, 30u)` works with a `double` and the wider float types take even more; once `decimals` is finer than the type can store near the bounds, the result is an ordinary random float rounded to the nearest number with that many decimals. If no such number lies between the bounds, such as `random_float(0.12, 0.125, 2u)`, it's a runtime error |
 
 - Every integer and float width works, from `short short int` to `long long integer` and from `short short float` to `long long double`. Wide types get random bits for their whole width, not just 64 of them.
 - The bounds can be given in either order.
+- `random_float` picks a point evenly from `lo` to `hi` and rounds it to the nearest value the float type can hold, so every float between the bounds can come up, each as often as its share of the range. The bounds themselves can come up too, but each is only as likely as any one value next to it, so with the wider float types an exact `0` or `1` is very rare.
 - Every value in the range is equally likely.
 
 ## Booleans
@@ -66,6 +68,7 @@ function main() -> int {
 | `random_char()` | A letter (`A`-`Z`, `a`-`z`) or a digit (`0`-`9`) |
 | `random_char(lo, hi)` | A character from `lo` to `hi`, both included, such as `random_char('a', 'z')`. Any Unicode range works; the surrogate code points `U+D800`-`U+DFFF` are skipped |
 | `random_char(alphabet)` | One of the characters of the string `alphabet`, each equally likely |
+| `random_char(set)` | One of the characters of a [`CharSet`](#character-sets), each equally likely |
 
 ## Strings and text
 
@@ -73,7 +76,8 @@ function main() -> int {
 |---|---|
 | `random_string(length)` | `length` random letters and digits |
 | `random_string(length, alphabet)` | `length` characters picked from `alphabet` |
-| `random_text(...)` | The same two forms, giving a `text` (the alphabet is a `text` too) |
+| `random_string(length, set)` | `length` characters picked from a [`CharSet`](#character-sets), with one from each group the set requires |
+| `random_text(...)` | The same three forms, giving a `text` (the alphabet is a `text` too) |
 
 ```walnut
 import module.random
@@ -86,6 +90,60 @@ function main() -> int {
 ```
 
 Here `code` is six digits and `greek` is four Greek letters. Lengths and alphabets count characters, not bytes.
+
+## Character sets
+
+A `CharSet` says which characters `random_string`, `random_text` and `random_char` pick from, without writing them out. It starts empty: every group is opt-in, so adding a group to Walnut later never changes what an existing program makes.
+
+```walnut
+import module.random
+
+using std::random::CharSet;
+using std::random::CharGroup;
+using std::random::random_string;
+
+function main() -> int {
+    string: id   = random_string(12, CharSet::alphanumeric());
+    string: pin  = random_string(6, CharSet().with(CharGroup::digits));
+    string: pass = random_string(16, CharSet::password().without_lookalikes().require(CharGroup::digits, CharGroup::symbols));
+    string: fun  = random_string(8, CharSet().with(CharGroup::greek_lower, CharGroup::arrows).add("★☆"));
+    return 0;
+} end function main
+```
+
+Every method gives back a new `CharSet`, so they chain, and the original stays as it was.
+
+| Method | Does |
+|---|---|
+| `with(groups...)` | Turns groups on |
+| `without(groups...)` | Turns groups off (and stops requiring them) |
+| `require(groups...)` | Turns groups on and makes every string have at least one character from each |
+| `add(characters)` | Adds single characters, such as `add("★☆")` |
+| `remove(characters)` | Takes characters out, even ones a group turned on |
+| `without_lookalikes()` | Takes out characters that are easy to misread: `0 O o 1 l I \|` and the Greek letters that look like Latin ones (`Α Β Ε Ζ Η Ι Κ Μ Ν Ο Ρ Τ Υ Χ ο`) |
+
+The groups:
+
+| `CharGroup` | Characters |
+|---|---|
+| `lowercase` | `a`-`z` |
+| `uppercase` | `A`-`Z` |
+| `digits` | `0`-`9` |
+| `symbols` | The 32 ASCII symbols: ``!"#$%&'()*+,-./:;<=>?@[\]^_`{\|}~`` |
+| `space` | The space character |
+| `greek_lower` | `α`-`ω` (24 letters, without the final `ς`) |
+| `greek_upper` | `Α`-`Ω` (24 letters) |
+| `arrows` | The Unicode Arrows block, `U+2190`-`U+21FF` (112) |
+| `math` | The Unicode Mathematical Operators block, `U+2200`-`U+22FF` (256) |
+| `currency` | `$ ¢ £ ¤ ¥` and the Currency Symbols block, `U+20A0`-`U+20C0` |
+| `box_drawing` | The Unicode Box Drawing block, `U+2500`-`U+257F` (128) |
+
+Ready-made sets, each a static function on `CharSet`: `none()` (empty, the same as `CharSet()`), `letters()`, `alphanumeric()`, `hex()` (digits and `a`-`f`), and `password()` (lowercase, uppercase, digits and symbols). Your own presets are ordinary functions that give back a `CharSet`.
+
+- A character that two groups share, such as `$` in `symbols` and `currency`, is counted once, so it isn't more likely than the others.
+- `require` doesn't make the required characters more likely, and it doesn't put them in fixed places: Walnut makes whole strings and keeps the first one that has every required group, so the result is evenly random among all the strings that follow the rules. It's an error if the string is shorter than the number of required groups, or if `remove` or `without_lookalikes` took out every character of a required group.
+- The list of characters is built once, when the set is made or changed, so using the same set in a loop doesn't rebuild it.
+- To make and hash a password in one step, see `generate_password` in [crypto](crypto.md#passwords).
 
 ## Shuffling
 
@@ -168,6 +226,7 @@ These stop the program with a runtime error:
 - a `random_int` or `random_float` bound that is `inf`, `nan`, `undefined` or `indeterminate`;
 - a negative length for `random_string` or `random_text`;
 - an empty alphabet, or one that isn't valid UTF-8;
+- an empty `CharSet`, a length shorter than the number of groups a `CharSet` requires, or a required group with none of its characters left in the set;
 - a `random_char(lo, hi)` range that goes past `U+10FFFF` or holds only surrogates.
 
 ## Reference
@@ -179,12 +238,42 @@ Every public name in `random`, with its parameters and what it gives back. Overl
 | Name | Parameters | Returns | What it does |
 |---|---|---|---|
 | `random_int<T>` | `(const T&: lo, const T&: hi)`<br>`()` | `T` | An integer from `lo` to `hi`, both included and in either order, every value equally likely; with no bounds, any value of `T` |
-| `random_float<T>` | `(const T&: lo, const T&: hi)`<br>`(const T&: lo, const T&: hi, unsigned int: decimals)`<br>`()` | `T` | A float between `lo` and `hi`; with `decimals`, one with at most that many digits after the point, from `lo` to `hi` including both; with no bounds, from 0 up to but not including 1 |
+| `random_float<T>` | `(const T&: lo, const T&: hi)`<br>`(const T&: lo, const T&: hi, unsigned int: decimals)`<br>`()` | `T` | A float from `lo` to `hi`, both included; with `decimals`, one with at most that many digits after the point, from `lo` to `hi` including both; with no bounds, from 0 to 1, both included |
 | `random_bool` | `()`<br>`(short float: probability)` | `bool` | `true` half the time, or with the given probability from 0 (never) to 1 (always) |
-| `random_char` | `()`<br>`(char: lo, char: hi)`<br>`(const string&: alphabet)` | `char` | A letter or digit; a character from `lo` to `hi` (skipping the surrogates); or one of the characters of `alphabet` |
-| `random_string` | `(unsigned long int: length)`<br>`(unsigned long int: length, const string&: alphabet)` | `string` | `length` random letters and digits, or `length` characters picked from `alphabet` |
-| `random_text` | `(unsigned long int: length)`<br>`(unsigned long int: length, const text&: alphabet)` | `text` | The same as `random_string`, giving a `text` |
+| `random_char` | `()`<br>`(char: lo, char: hi)`<br>`(const string&: alphabet)`<br>`(const CharSet&: set)` | `char` | A letter or digit; a character from `lo` to `hi` (skipping the surrogates); or one of the characters of `alphabet` or `set` |
+| `random_string` | `(unsigned long int: length)`<br>`(unsigned long int: length, const string&: alphabet)`<br>`(unsigned long int: length, const CharSet&: set)` | `string` | `length` random letters and digits, or `length` characters picked from `alphabet` or `set` (with one from each group `set` requires) |
+| `random_text` | `(unsigned long int: length)`<br>`(unsigned long int: length, const text&: alphabet)`<br>`(unsigned long int: length, const CharSet&: set)` | `text` | The same as `random_string`, giving a `text` |
 | `shuffle<C>` | `(C&: items)` | `void` | Puts the elements of anything with `size()` and `[]` in a random order, every order equally likely |
+
+#### `CharGroup` (enum)
+
+`lowercase`, `uppercase`, `digits`, `symbols`, `space`, `greek_lower`, `greek_upper`, `arrows`, `math`, `currency`, `box_drawing`. See [Character sets](#character-sets) for what each holds.
+
+### `std::random::CharSet` (class)
+
+Which characters to pick from. Starts empty; every method gives back a new set.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `CharSet` (constructor) | `()` | | An empty set |
+| `none` (static) | `()` | `CharSet` | An empty set |
+| `letters` (static) | `()` | `CharSet` | `lowercase` and `uppercase` |
+| `alphanumeric` (static) | `()` | `CharSet` | `lowercase`, `uppercase` and `digits` |
+| `hex` (static) | `()` | `CharSet` | `digits` and `a`-`f` |
+| `password` (static) | `()` | `CharSet` | `lowercase`, `uppercase`, `digits` and `symbols` |
+| `with` | `(CharGroup...: groups)` | `CharSet` | These groups turned on |
+| `without` | `(CharGroup...: groups)` | `CharSet` | These groups turned off and no longer required |
+| `require` | `(CharGroup...: groups)` | `CharSet` | These groups turned on, with at least one character from each in every string |
+| `add` | `(const string&: characters)` | `CharSet` | These characters added |
+| `remove` | `(const string&: characters)` | `CharSet` | These characters taken out |
+| `without_lookalikes` | `()` | `CharSet` | Easily misread characters taken out |
+| `has` | `(CharGroup: g)` | `bool` | Whether the group is on |
+| `requires_group` | `(CharGroup: g)` | `bool` | Whether the group is required |
+| `contains` | `(char: c)` | `bool` | Whether `c` can be picked |
+| `size` | `()` | `unsigned long int` | How many different characters can be picked |
+| `empty` | `()` | `bool` | Whether no character can be picked |
+| `characters` | `()` | `string` | Every character that can be picked, each once |
+| `required_mask` | `()` | `unsigned long int` | The required groups as bits, bit `n` for the group with value `n` |
 
 ### `std::random::Generator` (class)
 
@@ -198,7 +287,7 @@ A seeded random number generator (a 64-bit Mersenne Twister) with every function
 | `random_int<T>` | `(const T&: lo, const T&: hi)`<br>`()` | `T` | Like `std::random::random_int`, from this generator |
 | `random_float<T>` | `(const T&: lo, const T&: hi)`<br>`(const T&: lo, const T&: hi, unsigned int: decimals)`<br>`()` | `T` | Like `std::random::random_float`, from this generator |
 | `random_bool` | `()`<br>`(short float: probability)` | `bool` | Like `std::random::random_bool`, from this generator |
-| `random_char` | `()`<br>`(char: lo, char: hi)`<br>`(const string&: alphabet)` | `char` | Like `std::random::random_char`, from this generator |
-| `random_string` | `(unsigned long int: length)`<br>`(unsigned long int: length, const string&: alphabet)` | `string` | Like `std::random::random_string`, from this generator |
-| `random_text` | `(unsigned long int: length)`<br>`(unsigned long int: length, const text&: alphabet)` | `text` | Like `std::random::random_text`, from this generator |
+| `random_char` | `()`<br>`(char: lo, char: hi)`<br>`(const string&: alphabet)`<br>`(const CharSet&: set)` | `char` | Like `std::random::random_char`, from this generator |
+| `random_string` | `(unsigned long int: length)`<br>`(unsigned long int: length, const string&: alphabet)`<br>`(unsigned long int: length, const CharSet&: set)` | `string` | Like `std::random::random_string`, from this generator |
+| `random_text` | `(unsigned long int: length)`<br>`(unsigned long int: length, const text&: alphabet)`<br>`(unsigned long int: length, const CharSet&: set)` | `text` | Like `std::random::random_text`, from this generator |
 | `shuffle<C>` | `(C&: items)` | `void` | Like `std::random::shuffle`, from this generator |

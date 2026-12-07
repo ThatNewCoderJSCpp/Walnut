@@ -1,3 +1,5 @@
+import module.random
+
 safe(compile) {
     namespace std {
         namespace errors {
@@ -345,6 +347,33 @@ safe(compile) {
             function verify_password(const string&: password, const string&: password_hash) -> bool {
                 return Native::verify_password(password, password_hash);
             } end function verify_password
+
+            struct GeneratedPassword {
+                string: password;
+                string: hash;
+            } end struct GeneratedPassword
+
+            function default_password_set() -> std::random::CharSet {
+                return std::random::CharSet::password().without_lookalikes().require(std::random::CharGroup::lowercase, std::random::CharGroup::uppercase, std::random::CharGroup::digits, std::random::CharGroup::symbols);
+            } end function default_password_set
+
+            function generate_password(unsigned long int: length, const std::random::CharSet&: set, const PasswordSettings&: settings) -> GeneratedPassword {
+                if (length < 8) then {
+                    throw std::errors::crypto_error("generate_password: a password needs at least 8 characters");
+                }
+                GeneratedPassword: result;
+                result.password = std::random::random_string(length, set);
+                result.hash = hash_password(result.password, settings);
+                return result;
+            } end function generate_password
+
+            function generate_password(unsigned long int: length, const std::random::CharSet&: set, Strength: strength = Strength::interactive) -> GeneratedPassword {
+                return generate_password(length, set, PasswordSettings::of(strength));
+            } end function generate_password
+
+            function generate_password(unsigned long int: length = 16, Strength: strength = Strength::interactive) -> GeneratedPassword {
+                return generate_password(length, default_password_set(), PasswordSettings::of(strength));
+            } end function generate_password
 
             function is_password_hash(const string&: candidate) -> bool {
                 return Native::is_password_hash(candidate);

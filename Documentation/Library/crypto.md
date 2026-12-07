@@ -88,6 +88,19 @@ This prints something like `$argon2id$v=19$m=65536,t=2,p=1$c2FsdHNhbHRzYWx0c2Fsd
 | `verify_password_with_pepper(password, stored, pepper)` | Checks a hash made with that pepper |
 | `generate_salt(length = 16)` | `length` random bytes (8 to 1024) from the operating system, for `argon2id`, `derive_key` and `pbkdf2` |
 
+**Making a password for someone.** `generate_password` makes a random password and hashes it in one call, so the password always comes from the operating system's secure random source (never a seeded `Generator`) and is always hashed with Argon2id and a new salt:
+
+```walnut
+import module.crypto
+
+function main() -> int {
+    auto: made = std::crypto::generate_password();
+    return 0;
+} end function main
+```
+
+`made.password` is the password to give to the person, and `made.hash` is what to store. With no arguments it's 16 characters from `CharSet::password()` without lookalikes, with at least one lowercase letter, uppercase letter, digit and symbol. Pass a length, a [`CharSet`](random.md#character-sets), and a `Strength` or `PasswordSettings` to change those. It's an error to ask for fewer than 8 characters. The password has to be returned, because someone needs to know it, so keep it only as long as you need to show or send it.
+
 **Salts and peppers.** `hash_password` makes a new random salt for every hash and stores it in the result, so two people with the same password get different hashes and nothing about the salt needs handling. Where you pass a salt yourself (`argon2id`, `derive_key`, `pbkdf2`), it has to be at least 8 bytes, and `generate_salt()` makes a good 16-byte one; use a new salt for each password, never a fixed one. A pepper is a secret that isn't stored with the hashes, such as a key kept in a server's configuration, so a stolen database alone can't be attacked. It has to be at least 16 bytes (`generate_key()` makes a 32-byte one), and the same pepper is needed to check the password later: if it's lost, every hash made with it is useless. `verify_password` and `verify_password_with_pepper` refuse stored hashes whose settings are beyond 16 GiB of memory, 1024 passes or 255 lanes, so a planted hash can't make a login use all the server's memory.
 
 **How slow.** `Strength` picks how much memory and time each hash takes. Slower is safer, but a login waits that long too:
@@ -300,6 +313,8 @@ Thrown for bad input: text that isn't valid hex or base64, a salt or key of the 
 | `fnv1a64` | `(const string&: data)` | `unsigned long int` | The 64-bit FNV-1a hash. Not for security |
 | `adler32` | `(const string&: data)` | `unsigned long int` | The Adler-32 checksum. Not for security |
 | `generate_salt` | `(unsigned long int: length = 16)` | `string` | `length` random bytes (8 to 1024) for `argon2id`, `derive_key` and `pbkdf2` |
+| `generate_password` | `(unsigned long int: length = 16, Strength: strength = Strength::interactive)`<br>`(unsigned long int: length, const std::random::CharSet&: set, Strength: strength = Strength::interactive)`<br>`(unsigned long int: length, const std::random::CharSet&: set, const PasswordSettings&: settings)` | `GeneratedPassword` | Makes a random password from the operating system's secure source and hashes it with Argon2id. At least 8 characters |
+| `default_password_set` | `()` | `std::random::CharSet` | The set `generate_password` uses by default: `CharSet::password()` without lookalikes, requiring lowercase, uppercase, digits and symbols |
 | `hash_password` | `(const string&: password, const PasswordSettings&: settings)`<br>`(const string&: password, Strength: strength = Strength::interactive)` | `string` | Hashes a password with Argon2id and a new random salt, at a `Strength` or with `PasswordSettings`. The result holds everything needed to check it |
 | `hash_password_with_pepper` | `(const string&: password, const string&: pepper, const PasswordSettings&: settings)`<br>`(const string&: password, const string&: pepper, Strength: strength = Strength::interactive)` | `string` | Like `hash_password`, with a secret pepper of at least 16 bytes mixed in |
 | `verify_password_with_pepper` | `(const string&: password, const string&: password_hash, const string&: pepper)` | `bool` | Checks a password against a hash made with that pepper |
@@ -376,6 +391,15 @@ Argon2id settings: memory, passes, lanes and lengths.
 | `hash_length` (field) | | `unsigned long int` | The length of the hash in bytes |
 | `salt_length` (field) | | `unsigned long int` | The length of the random salt in bytes |
 | `of` (static) | `(Strength: strength)` | `PasswordSettings` | The settings for a `Strength` |
+
+### `std::crypto::GeneratedPassword` (struct)
+
+What `generate_password` gives back.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `password` (field) | | `string` | The new password, to give to the person |
+| `hash` (field) | | `string` | Its Argon2id hash, to store |
 
 ### `std::crypto::ScryptSettings` (struct)
 

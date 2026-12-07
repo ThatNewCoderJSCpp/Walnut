@@ -44,9 +44,132 @@ safe(compile) {
                         static function string_of_with(Engine&: engine, unsigned long int: length) -> string as "walnut_rt::random::string_of_with";
                         static function string_from_with(Engine&: engine, unsigned long int: length, const string&: alphabet) -> string as "walnut_rt::random::string_from_with";
                         static function index_below_with(Engine&: engine, unsigned long int: count) -> unsigned long int as "walnut_rt::random::index_below_with";
+                        static function charset_build(unsigned long int: groups, const string&: extra, const string&: removed, bool: no_lookalikes) -> string as "walnut_rt::random::charset_build";
+                        static function charset_size(const string&: characters) -> unsigned long int as "walnut_rt::random::charset_size";
+                        static function charset_contains(const string&: characters, char: c) -> bool as "walnut_rt::random::charset_contains";
+                        static function string_charset(unsigned long int: length, const string&: characters, unsigned long int: required) -> string as "walnut_rt::random::string_charset";
+                        static function string_charset_with(Engine&: engine, unsigned long int: length, const string&: characters, unsigned long int: required) -> string as "walnut_rt::random::string_charset_with";
+                        static function char_charset(const string&: characters) -> char as "walnut_rt::random::char_charset";
+                        static function char_charset_with(Engine&: engine, const string&: characters) -> char as "walnut_rt::random::char_charset_with";
                     } end class Api
                 } end extern
             } end namespace detail
+
+            enum CharGroup { lowercase, uppercase, digits, symbols, space, greek_lower, greek_upper, arrows, math, currency, box_drawing }
+
+            class CharSet {
+                std::Flags<CharGroup>: m_groups = std::Flags<CharGroup>::none();
+                std::Flags<CharGroup>: m_required = std::Flags<CharGroup>::none();
+                string: m_extra = "";
+                string: m_removed = "";
+                bool: m_no_lookalikes = false;
+                string: m_characters = "";
+
+                function rebuild(self&) -> void {
+                    self.m_characters = detail::Api::charset_build(static_cast<unsigned long int>(self.m_groups.mask()), self.m_extra, self.m_removed, self.m_no_lookalikes);
+                } end function rebuild
+
+            public:
+                constructor() noexcept { }
+
+                static function none() -> CharSet {
+                    return CharSet();
+                } end function none
+
+                static function letters() -> CharSet {
+                    return CharSet().with(CharGroup::lowercase, CharGroup::uppercase);
+                } end function letters
+
+                static function alphanumeric() -> CharSet {
+                    return CharSet().with(CharGroup::lowercase, CharGroup::uppercase, CharGroup::digits);
+                } end function alphanumeric
+
+                static function hex() -> CharSet {
+                    return CharSet().with(CharGroup::digits).add("abcdef");
+                } end function hex
+
+                static function password() -> CharSet {
+                    return CharSet().with(CharGroup::lowercase, CharGroup::uppercase, CharGroup::digits, CharGroup::symbols);
+                } end function password
+
+                function with(const self&, CharGroup...: groups) -> CharSet {
+                    CharSet: result = self;
+                    for (CharGroup: g in groups) {
+                        result.m_groups.set(g);
+                    }
+                    result.rebuild();
+                    return result;
+                } end function with
+
+                function without(const self&, CharGroup...: groups) -> CharSet {
+                    CharSet: result = self;
+                    for (CharGroup: g in groups) {
+                        result.m_groups.clear(g);
+                        result.m_required.clear(g);
+                    }
+                    result.rebuild();
+                    return result;
+                } end function without
+
+                function require(const self&, CharGroup...: groups) -> CharSet {
+                    CharSet: result = self;
+                    for (CharGroup: g in groups) {
+                        result.m_groups.set(g);
+                        result.m_required.set(g);
+                    }
+                    result.rebuild();
+                    return result;
+                } end function require
+
+                function add(const self&, const string&: characters) -> CharSet {
+                    CharSet: result = self;
+                    result.m_extra += characters;
+                    result.rebuild();
+                    return result;
+                } end function add
+
+                function remove(const self&, const string&: characters) -> CharSet {
+                    CharSet: result = self;
+                    result.m_removed += characters;
+                    result.rebuild();
+                    return result;
+                } end function remove
+
+                function without_lookalikes(const self&) -> CharSet {
+                    CharSet: result = self;
+                    result.m_no_lookalikes = true;
+                    result.rebuild();
+                    return result;
+                } end function without_lookalikes
+
+                function has(const self&, CharGroup: g) -> bool {
+                    return self.m_groups.is_on(g);
+                } end function has
+
+                function requires_group(const self&, CharGroup: g) -> bool {
+                    return self.m_required.is_on(g);
+                } end function requires_group
+
+                function contains(const self&, char: c) -> bool {
+                    return detail::Api::charset_contains(self.m_characters, c);
+                } end function contains
+
+                function size(const self&) -> unsigned long int {
+                    return detail::Api::charset_size(self.m_characters);
+                } end function size
+
+                function empty(const self&) -> bool {
+                    return self.m_characters.empty();
+                } end function empty
+
+                function characters(const self&) -> string {
+                    return self.m_characters;
+                } end function characters
+
+                function required_mask(const self&) -> unsigned long int {
+                    return static_cast<unsigned long int>(self.m_required.mask());
+                } end function required_mask
+            } end class CharSet
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
@@ -105,6 +228,18 @@ safe(compile) {
             function random_string(unsigned long int: length, const string&: alphabet) -> string {
                 return detail::Api::string_from(length, alphabet);
             } end function random_string
+
+            function random_string(unsigned long int: length, const CharSet&: set) -> string {
+                return detail::Api::string_charset(length, set.characters(), set.required_mask());
+            } end function random_string
+
+            function random_char(const CharSet&: set) -> char {
+                return detail::Api::char_charset(set.characters());
+            } end function random_char
+
+            function random_text(unsigned long int: length, const CharSet&: set) -> text {
+                return static_cast<text>(detail::Api::string_charset(length, set.characters(), set.required_mask()));
+            } end function random_text
 
             function random_text(unsigned long int: length) -> text {
                 return static_cast<text>(detail::Api::string_of(length));
@@ -199,6 +334,18 @@ safe(compile) {
                 function random_string(self&, unsigned long int: length, const string&: alphabet) -> string {
                     return detail::Api::string_from_with(self.m_engine, length, alphabet);
                 } end function random_string
+
+                function random_string(self&, unsigned long int: length, const CharSet&: set) -> string {
+                    return detail::Api::string_charset_with(self.m_engine, length, set.characters(), set.required_mask());
+                } end function random_string
+
+                function random_char(self&, const CharSet&: set) -> char {
+                    return detail::Api::char_charset_with(self.m_engine, set.characters());
+                } end function random_char
+
+                function random_text(self&, unsigned long int: length, const CharSet&: set) -> text {
+                    return static_cast<text>(detail::Api::string_charset_with(self.m_engine, length, set.characters(), set.required_mask()));
+                } end function random_text
 
                 function random_text(self&, unsigned long int: length) -> text {
                     return static_cast<text>(detail::Api::string_of_with(self.m_engine, length));
