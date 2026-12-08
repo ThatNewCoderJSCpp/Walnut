@@ -29,6 +29,18 @@ inline long long code_points_before(const std::string& s, std::size_t byte) {
     return n;
 }
 
+inline char32_t next_code_point(const std::string& s, std::size_t& i) {
+    const unsigned char c = static_cast<unsigned char>(s[i]);
+    std::size_t extra = 0;
+    char32_t cp = c;
+    if (c >= 0xF0) { extra = 3; cp = c & 0x07; }
+    else if (c >= 0xE0) { extra = 2; cp = c & 0x0F; }
+    else if (c >= 0xC0) { extra = 1; cp = c & 0x1F; }
+    ++i;
+    for (std::size_t k = 0; k < extra && i < s.size() && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80; ++k, ++i) cp = (cp << 6) | (static_cast<unsigned char>(s[i]) & 0x3F);
+    return cp;
+}
+
 inline std::size_t byte_of(const std::string& s, long long index) {
     if (index <= 0) return 0;
     std::size_t i = 0;
@@ -105,12 +117,82 @@ private:
     bool m_found = false;
 };
 
+class charset;
+
 class regex {
 public:
     regex() = default;
-    regex(const std::string& pattern) : m_re(pattern) {}
-    regex(const std::string& pattern, long long flags) : m_re(pattern, static_cast<fizmo::RegexFlags>(static_cast<unsigned>(flags))) {}
-    explicit regex(fizmo::Regex re) : m_re(std::move(re)) {}
+    regex(const std::string& pattern) : m_p(fizmo::Pattern::raw(pattern)), m_re(pattern) {}
+    regex(const std::string& pattern, long long flags) : m_p(fizmo::Pattern::raw(pattern)), m_flags(flag_bits(flags)), m_re(pattern, static_cast<fizmo::RegexFlags>(flag_bits(flags))) {}
+    explicit regex(fizmo::Regex re) : m_p(fizmo::Pattern::raw(re.pattern())), m_re(std::move(re)) {}
+    regex(fizmo::Pattern p, unsigned flags) : m_p(std::move(p)), m_flags(flags), m_re(m_p.compile(static_cast<fizmo::RegexFlags>(flags))) {}
+
+    static regex literal(const std::string& words) { return regex(fizmo::Pattern::text(words), 0); }
+    static regex any_of(const std::string& chars) { return regex(fizmo::Pattern::one_of(chars), 0); }
+    static regex any_of(const charset& set);
+    static regex none_of(const std::string& chars) { return regex(fizmo::Pattern::not_one_of(chars), 0); }
+    static regex none_of(const charset& set);
+    static regex digit() { return regex(fizmo::Pattern::digit(), 0); }
+    static regex letter() { return regex(fizmo::Pattern::letter(), 0); }
+    static regex space() { return regex(fizmo::Pattern::whitespace(), 0); }
+    static regex word_char() { return regex(fizmo::Pattern::word_character(), 0); }
+    static regex any_char() { return regex(fizmo::Pattern::any_character(), 0); }
+    static regex any_but_newline() { return regex(fizmo::Pattern::any_except_newline(), 0); }
+    static regex text_start() { return regex(fizmo::Pattern::start_of_text(), 0); }
+    static regex text_end() { return regex(fizmo::Pattern::end_of_text(), 0); }
+    static regex line_start() { return regex(fizmo::Pattern::start_of_line(), 0); }
+    static regex line_end() { return regex(fizmo::Pattern::end_of_line(), 0); }
+    static regex word_edge() { return regex(fizmo::Pattern::word_boundary(), 0); }
+    static regex either(const regex& a, const regex& b) { return regex(fizmo::Pattern::either({ a.m_p, b.m_p }), a.m_flags | b.m_flags); }
+    static regex same_as(const std::string& group_name) { return regex(fizmo::Pattern::same_as(group_name), 0); }
+    static regex same_as(long long number) { return regex(fizmo::Pattern::same_as(count(number)), 0); }
+    static regex digits(long long at_least) { return regex(fizmo::Pattern::digits(count(at_least)), 0); }
+    static regex integer_number() { return regex(fizmo::Pattern::integer(), 0); }
+    static regex unsigned_integer() { return regex(fizmo::Pattern::integer(false), 0); }
+    static regex decimal_number() { return regex(fizmo::Pattern::decimal(), 0); }
+    static regex identifier() { return regex(fizmo::Pattern::identifier(), 0); }
+    static regex hex_number() { return regex(fizmo::Pattern::hex_number(), 0); }
+    static regex hex_color() { return regex(fizmo::Pattern::hex_color(), 0); }
+    static regex email() { return regex(fizmo::Pattern::email(), 0); }
+    static regex word() { return regex(fizmo::Pattern::word(), 0); }
+
+    regex and_then(const regex& next) const { fizmo::Pattern p = m_p; p.then(next.m_p); return regex(std::move(p), m_flags | next.m_flags); }
+    regex and_then(const std::string& words) const { fizmo::Pattern p = m_p; p.then(words); return regex(std::move(p), m_flags); }
+    regex and_then(const charset& set) const;
+    regex or_else(const regex& other) const { fizmo::Pattern p = m_p; p.or_else(other.m_p); return regex(std::move(p), m_flags | other.m_flags); }
+    regex or_else(const std::string& words) const { return or_else(literal(words)); }
+    regex or_else(const charset& set) const;
+    regex optional() const { return regex(m_p.optional(), m_flags); }
+    regex one_or_more() const { return regex(m_p.one_or_more(), m_flags); }
+    regex zero_or_more() const { return regex(m_p.zero_or_more(), m_flags); }
+    regex times(long long n) const { return regex(m_p.repeat(count(n)), m_flags); }
+    regex times(long long min, long long max) const { return regex(m_p.repeat(count(min), count(max)), m_flags); }
+    regex at_least(long long n) const { return regex(m_p.at_least(count(n)), m_flags); }
+    regex at_most(long long n) const { return regex(m_p.at_most(count(n)), m_flags); }
+    regex as_few_as_possible() const { return regex(m_p.lazy(), m_flags); }
+    regex no_backtracking() const { return regex(m_p.possessive(), m_flags); }
+    regex capture() const { return regex(m_p.capture(), m_flags); }
+    regex capture(const std::string& name) const { return regex(m_p.capture(name), m_flags); }
+    regex group() const { return regex(m_p.group(), m_flags); }
+    regex followed_by(const regex& next) const { return regex(m_p.followed_by(next.m_p), m_flags | next.m_flags); }
+    regex not_followed_by(const regex& next) const { return regex(m_p.not_followed_by(next.m_p), m_flags | next.m_flags); }
+    regex preceded_by(const regex& before) const { return regex(m_p.preceded_by(before.m_p), m_flags | before.m_flags); }
+    regex not_preceded_by(const regex& before) const { return regex(m_p.not_preceded_by(before.m_p), m_flags | before.m_flags); }
+    regex whole_text() const { return regex(m_p.whole(), m_flags); }
+
+    regex ignore_case() const { return with_flags(1); }
+    regex multiline() const { return with_flags(2); }
+    regex dot_all() const { return with_flags(4); }
+    regex extended() const { return with_flags(8); }
+    regex unicode_classes() const { return with_flags(16); }
+    regex with_flags(long long flags) const { return regex(m_p, m_flags | flag_bits(flags)); }
+    long long flags() const noexcept { return static_cast<long long>(m_flags); }
+
+    match find(const std::string& text) const { return search(text); }
+    match find_from(const std::string& text, long long start) const { return search_from(text, start); }
+    match find_at(const std::string& text, long long position) const { return match_at(text, position); }
+    match match_whole(const std::string& text) const { return whole(text); }
+    std::string replace_all(const std::string& text, const std::string& replacement) const { return replace(text, replacement); }
 
     bool ok() const noexcept { return m_re.ok(); }
     std::string error() const { return m_re.error(); }
@@ -150,8 +232,13 @@ public:
     const fizmo::Regex& native() const noexcept { return m_re; }
 
 private:
+    static unsigned flag_bits(long long flags) noexcept { return flags < 0 ? 0u : static_cast<unsigned>(flags) & 31u; }
+    static std::size_t count(long long n) noexcept { return n < 0 ? 0 : static_cast<std::size_t>(n); }
+
     match wrap(const std::string& text, const std::optional<fizmo::RegexMatch>& m) const { return m ? match(text, *m, m_re.group_names()) : match(); }
 
+    fizmo::Pattern m_p;
+    unsigned m_flags = 0;
     fizmo::Regex m_re;
 };
 
@@ -227,6 +314,75 @@ public:
 
     std::string filter(const std::string& text) const { return m_set.filter(text); }
     charset inverted() const { return charset(m_set.inverted()); }
+
+    bool any_in(const std::string& text) const { return first_in(text) >= 0; }
+
+    long long first_in(const std::string& text) const {
+        long long index = 0;
+        for (std::size_t i = 0; i < text.size(); ++index) if (m_set.contains(next_code_point(text, i))) return index;
+        return -1;
+    }
+
+    long long last_in(const std::string& text) const {
+        long long index = 0, last = -1;
+        for (std::size_t i = 0; i < text.size(); ++index) if (m_set.contains(next_code_point(text, i))) last = index;
+        return last;
+    }
+
+    long long count_in(const std::string& text) const {
+        long long n = 0;
+        for (std::size_t i = 0; i < text.size();) if (m_set.contains(next_code_point(text, i))) ++n;
+        return n;
+    }
+
+    std::string remove_from(const std::string& text) const { return replace_in(text, std::string()); }
+
+    std::string replace_in(const std::string& text, const std::string& with) const {
+        std::string out;
+        out.reserve(text.size());
+        for (std::size_t i = 0; i < text.size();) {
+            const std::size_t from = i;
+            if (m_set.contains(next_code_point(text, i))) out += with;
+            else out.append(text, from, i - from);
+        }
+        return out;
+    }
+
+    std::string trim(const std::string& text) const { return trim_end(trim_start(text)); }
+
+    std::string trim_start(const std::string& text) const {
+        std::size_t i = 0;
+        while (i < text.size()) {
+            const std::size_t from = i;
+            if (!m_set.contains(next_code_point(text, i))) return text.substr(from);
+        }
+        return std::string();
+    }
+
+    std::string trim_end(const std::string& text) const {
+        std::size_t keep = 0;
+        for (std::size_t i = 0; i < text.size();) if (!m_set.contains(next_code_point(text, i))) keep = i;
+        return text.substr(0, keep);
+    }
+
+    template <typename V>
+    void split_into(const std::string& text, V& out) const {
+        std::string piece;
+        for (std::size_t i = 0; i < text.size();) {
+            const std::size_t from = i;
+            if (m_set.contains(next_code_point(text, i))) {
+                if (!piece.empty()) push_native(out, std::move(piece));
+                piece.clear();
+            } else {
+                piece.append(text, from, i - from);
+            }
+        }
+        if (!piece.empty()) push_native(out, std::move(piece));
+    }
+
+    charset united(const charset& other) const { fizmo::CharSet s = m_set; s.allow(other.m_set); return charset(std::move(s)); }
+    charset without(const charset& other) const { fizmo::CharSet s = m_set; s.disable(other.m_set); return charset(std::move(s)); }
+    charset common(const charset& other) const { fizmo::CharSet s = m_set; s.disable(other.m_set.inverted()); return charset(std::move(s)); }
     std::string to_regex() const { return m_set.to_regex(); }
     std::string describe() const { return m_set.describe(); }
 
@@ -304,6 +460,11 @@ private:
 
     fizmo::Pattern m_p;
 };
+
+inline regex regex::any_of(const charset& set) { return regex(fizmo::Pattern::one_of(set.native()), 0); }
+inline regex regex::none_of(const charset& set) { return regex(fizmo::Pattern::one_of(set.native().inverted()), 0); }
+inline regex regex::and_then(const charset& set) const { return and_then(any_of(set)); }
+inline regex regex::or_else(const charset& set) const { return or_else(any_of(set)); }
 
 } // namespace rx
 } // namespace walnut_rt

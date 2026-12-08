@@ -31,12 +31,14 @@ bool CppEmitter::emit(const std::vector<CodegenUnit>& units, std::ostream& out) 
     collect(units);
     if (m_failed) return false;
     if (!check_library_entry()) return false;
+    plan_hierarchies();
     plan_inits();
 
-    CodeBuffer records, protos, globals_extern, globals, defs, init, native_decls, native_wrappers, equality, externs;
+    CodeBuffer records, protos, closed, globals_extern, globals, defs, init, native_decls, native_wrappers, equality, externs;
     m_track_globals = true;
     emit_records(records);
     emit_prototypes(protos);
+    emit_closed_definitions(closed);
     emit_walnut_externs(externs);
     emit_native_externs(native_decls, native_wrappers);
     emit_definitions(defs);
@@ -65,6 +67,7 @@ bool CppEmitter::emit(const std::vector<CodegenUnit>& units, std::ostream& out) 
     out << m_consts.str() << (m_consts.str().empty() ? "" : "\n");
     out << records.str();
     out << protos.str() << "\n";
+    out << closed.str();
     out << externs.str();
     out << equality.str();
     out << native_wrappers.str();
@@ -341,9 +344,10 @@ bool CppEmitter::emit_split(const std::vector<CodegenUnit>& units, SplitProgram&
     collect(units);
     if (m_failed) return false;
     if (!check_library_entry()) return false;
+    plan_hierarchies();
     plan_inits();
 
-    CodeBuffer records, protos, globals_extern, header_defs, init, native_decls, native_wrappers, equality, externs;
+    CodeBuffer records, protos, closed, globals_extern, header_defs, init, native_decls, native_wrappers, equality, externs;
     std::vector<std::pair<std::uint32_t, CodeBuffer>> groups;
 
     auto group_for = [&](std::uint32_t file) -> CodeBuffer& {
@@ -355,6 +359,7 @@ bool CppEmitter::emit_split(const std::vector<CodegenUnit>& units, SplitProgram&
     m_track_globals = true;
     emit_records(records);
     emit_prototypes(protos);
+    emit_closed_definitions(closed);
     emit_walnut_externs(externs);
     emit_native_externs(native_decls, native_wrappers);
     for (RecordInfo* r : m_record_order) emit_record_definitions(group_for(r->decl->file_id), r, link.shared_definitions ? &header_defs : nullptr);
@@ -392,6 +397,7 @@ bool CppEmitter::emit_split(const std::vector<CodegenUnit>& units, SplitProgram&
     h << m_consts.str() << (m_consts.str().empty() ? "" : "\n");
     h << records.str();
     h << protos.str() << "\n";
+    h << closed.str();
     h << externs.str();
     h << equality.str();
     h << native_wrappers.str();
@@ -1483,6 +1489,432 @@ std::string CppEmitter::constant_value_code(const semantics::ConstValue& v, Type
     return "0";
 }
 
+bool CppEmitter::baked_aggregate(const semantics::ConstValue& v, Type* t, const nodes::ASTNode* at, std::string& out) {
+    Type* vt = value_type(t);
+    vt = vt ? m_types.strip_cv(vt) : nullptr;
+    if (!v.is_aggregate()) {
+        if (!v.ok() || !vt) return false;
+        out = constant_value_code(v, vt, at);
+        return true;
+    }
+    const semantics::ConstAggregate& agg = *v.a;
+    if (agg.is_array) {
+        if (!vt || !vt->is_array()) return false;
+        Type* el = static_cast<semantics::ArrayType*>(vt)->element();
+        std::string inner;
+        for (std::size_t i = 0; i < agg.elems.size(); ++i) {
+            std::string e;
+            if (!baked_aggregate(agg.elems[i], el, at, e)) return false;
+            if (i) inner += ", ";
+            inner += e;
+        }
+        out = cpp_type(vt, at) + "{{" + inner + "}}";
+        return true;
+    }
+    if (agg.is_union || !vt || !vt->is_record()) return false;
+    RecordInfo* r = record_info_of(vt);
+    if (!r || !r->decl || r->decl->m_native) return false;
+    for (const auto& member : r->decl->get_members()) {
+        nodes::ASTNode* n = member.node;
+        if (!n) continue;
+        if (n->kind == K::ConstructorDeclaration) return false;
+        if (n->kind == K::FunctionDeclaration && static_cast<nodes::FunctionDeclaration*>(n)->qualifiers().has_any(FQ::Virtual | FQ::Override | FQ::Abstract)) return false;
+        if (n->kind == K::VariableDeclaration && static_cast<nodes::VariableDeclaration*>(n)->get_type_info().modifiers.has(RM::Lazy)) return false;
+    }
+    std::string inner;
+    for (std::size_t i = 0; i < agg.elems.size(); ++i) {
+        Type* et = nullptr;
+        if (i < agg.bases) et = agg.elems[i].is_aggregate() ? agg.elems[i].a->type : nullptr;
+        else if (i - agg.bases < agg.field_types.size()) et = agg.field_types[i - agg.bases];
+        std::string e;
+        if (!et || !baked_aggregate(agg.elems[i], et, at, e)) return false;
+        if (i) inner += ", ";
+        inner += e;
+    }
+    out = cpp_type(vt, at) + "{" + inner + "}";
+    return true;
+}
+
+bool CppEmitter::random_constant_init(nodes::ASTNode* decl, Sym* sym, Type* t, std::string& out) {
+    if (!decl || !sym || !t || !semantics::ConstEvaluator::is_aggregate_type(m_types.strip_cv(value_type(t)))) return false;
+    const std::size_t draws = m_eval.random_draws();
+    const semantics::ConstValue cv = m_eval.value_of_any(sym);
+    if (draws == m_eval.random_draws() || !cv.is_aggregate()) return false;
+    if (baked_aggregate(cv, t, decl, out)) return true;
+    fail_at(decl, "this constexpr value uses random numbers, so the value worked out while compiling has to be written into the program, but its type has constructors, a union or virtual methods, which can't be filled in field by field; build it from a struct without constructors, or make it const instead of constexpr");
+    return false;
+}
+
+bool CppEmitter::is_virtual_decl(const nodes::ASTNode* n) {
+    if (!n) return false;
+    if (n->kind == K::FunctionDeclaration) return static_cast<const nodes::FunctionDeclaration*>(n)->qualifiers().has_any(FQ::Virtual | FQ::Override | FQ::Abstract);
+    if (n->kind == K::OperatorFunctionDeclaration) return static_cast<const nodes::OperatorFunctionDeclaration*>(n)->qualifiers().has_any(FQ::Virtual | FQ::Override | FQ::Abstract);
+    return false;
+}
+
+bool CppEmitter::is_abstract_decl(const nodes::ASTNode* n) {
+    if (!n) return false;
+    if (n->kind == K::FunctionDeclaration) return static_cast<const nodes::FunctionDeclaration*>(n)->qualifiers().has(FQ::Abstract);
+    if (n->kind == K::OperatorFunctionDeclaration) return static_cast<const nodes::OperatorFunctionDeclaration*>(n)->qualifiers().has(FQ::Abstract);
+    return false;
+}
+
+bool CppEmitter::method_has_body(Sym* fn) {
+    if (!fn || !fn->decl || is_abstract_decl(fn->decl)) return false;
+    auto body_of = [](const nodes::ASTNode* d) {
+        if (!d) return false;
+        if (d->kind == K::FunctionDeclaration) return static_cast<const nodes::FunctionDeclaration*>(d)->has_body();
+        if (d->kind == K::OperatorFunctionDeclaration) return static_cast<const nodes::OperatorFunctionDeclaration*>(d)->has_body();
+        return false;
+    };
+    if (body_of(fn->decl)) return true;
+    const Sym* def = definition_of(fn);
+    return def && body_of(def->decl);
+}
+
+std::vector<CppEmitter::RecordInfo*> CppEmitter::record_bases(RecordInfo* r) {
+    std::vector<RecordInfo*> out;
+    if (!r || !r->decl) return out;
+    EnvScope env(m_types, r->env ? &r->env->env : nullptr);
+    for (parser_types::TypeInfo* info : r->decl->all_bases()) {
+        if (RecordInfo* b = record_info_of(m_types.canonicalize(*info))) out.push_back(b);
+    }
+    return out;
+}
+
+bool CppEmitter::derives_from(RecordInfo* d, RecordInfo* b, int depth) {
+    if (!d || !b || depth > 64) return false;
+    if (d == b) return true;
+    for (RecordInfo* x : record_bases(d)) if (derives_from(x, b, depth + 1)) return true;
+    return false;
+}
+
+bool CppEmitter::is_polymorphic_record(RecordInfo* r, std::unordered_map<const RecordInfo*, int>& seen) {
+    if (!r || !r->decl) return false;
+    if (auto it = seen.find(r); it != seen.end()) return it->second == 1;
+    seen[r] = 0;
+    bool poly = false;
+    for (const auto& member : r->decl->get_members()) {
+        nodes::ASTNode* n = member.node;
+        if (!n) continue;
+        if (is_virtual_decl(n)) poly = true;
+        if (n->kind == K::DestructorDeclaration && static_cast<nodes::DestructorDeclaration*>(n)->m_qualifiers.has(FQ::Virtual)) poly = true;
+    }
+    if (!poly) for (RecordInfo* b : record_bases(r)) if (is_polymorphic_record(b, seen)) { poly = true; break; }
+    seen[r] = poly ? 1 : 0;
+    return poly;
+}
+
+std::vector<std::pair<nodes::ASTNode*, CppEmitter::Sym*>> CppEmitter::record_methods(RecordInfo* r) {
+    std::vector<std::pair<nodes::ASTNode*, Sym*>> out;
+    if (!r || !r->decl) return out;
+    for (const auto& member : r->decl->get_members()) {
+        nodes::ASTNode* n = member.node;
+        if (!n) continue;
+        Sym* fs = nullptr;
+        const modifiers::RawModifiers* mods = nullptr;
+        if (n->kind == K::FunctionDeclaration) {
+            auto* fd = static_cast<nodes::FunctionDeclaration*>(n);
+            if (fd->lazy_untyped) continue;
+            fs = fd->symbol;
+            mods = &fd->get_modifiers();
+        } else if (n->kind == K::OperatorFunctionDeclaration) {
+            auto* od = static_cast<nodes::OperatorFunctionDeclaration*>(n);
+            if (od->lazy_untyped) continue;
+            fs = od->symbol;
+            mods = &od->get_modifiers();
+        } else {
+            continue;
+        }
+        if (!fs || mods->has(RM::Friend) || mods->has(RM::Static)) continue;
+        out.emplace_back(n, fs);
+    }
+    return out;
+}
+
+std::string CppEmitter::method_key(RecordInfo* r, Sym* fn) {
+    if (auto it = m_method_key.find(fn); it != m_method_key.end()) return it->second;
+    EnvScope env(m_types, r && r->env ? &r->env->env : nullptr);
+    std::string key = std::string(fn->name) + "#" + signature_mangle(fn);
+    m_method_key[fn] = key;
+    return key;
+}
+
+void CppEmitter::scan_family_casts(nodes::ASTNode* n) {
+    if (!n) return;
+    if (n->kind == K::CastExpression) {
+        auto* c = static_cast<nodes::CastExpression*>(n);
+        using CK = nodes::CastExpression::CastKind;
+        if (c->cast_kind == CK::Dynamic || c->cast_kind == CK::Is || c->cast_kind == CK::As || c->cast_kind == CK::Can) {
+            auto record_in = [this](Type* t) -> RecordInfo* {
+                if (!t) return nullptr;
+                if (t->is_reference()) t = static_cast<semantics::ReferenceType*>(t)->referent();
+                t = m_types.strip_cv(t);
+                if (t && t->is_pointer()) t = m_types.strip_cv(static_cast<semantics::PointerType*>(t)->pointee());
+                return t && t->is_record() ? record_info_of(t) : nullptr;
+            };
+            RecordInfo* from = record_in(type_of(c->operand));
+            RecordInfo* to = record_in(m_types.canonicalize(c->get_target()));
+            ClosedFamily* ff = from && m_family_of.count(from) ? m_family_of[from] : nullptr;
+            ClosedFamily* tf = to && m_family_of.count(to) ? m_family_of[to] : nullptr;
+            if (ff && to && tf != ff && !derives_from(from, to)) ff->ok = false;
+            if (tf && from && ff != tf) tf->ok = false;
+        }
+    }
+    nodes::for_each_child<true>(n, [this](nodes::ASTNode* ch) { scan_family_casts(ch); });
+}
+
+void CppEmitter::plan_hierarchies() {
+    m_families.clear();
+    m_family_of.clear();
+    m_poly_parent.clear();
+    m_poly_children.clear();
+    m_closed_first.clear();
+    m_closed_last.clear();
+    m_polymorphic.clear();
+    m_derived_from.clear();
+    m_virtual_methods.clear();
+    m_overridden.clear();
+    if (link.output != LinkOptions::Output::Program || link.virtual_tables) return;
+
+    std::unordered_map<const RecordInfo*, int> seen;
+    for (RecordInfo* r : m_record_order) {
+        if (!r->decl) continue;
+        for (RecordInfo* b : record_bases(r)) m_derived_from.insert(b);
+        if (!r->native && !r->decl->is_union() && is_polymorphic_record(r, seen)) m_polymorphic.insert(r);
+    }
+
+    std::unordered_map<const RecordInfo*, std::vector<RecordInfo*>> ancestors;
+    for (RecordInfo* r : m_record_order) {
+        if (!m_polymorphic.count(r)) continue;
+        std::vector<RecordInfo*> todo = record_bases(r);
+        std::vector<RecordInfo*>& out = ancestors[r];
+        while (!todo.empty() && out.size() < 256) {
+            RecordInfo* a = todo.back();
+            todo.pop_back();
+            if (std::find(out.begin(), out.end(), a) != out.end()) continue;
+            out.push_back(a);
+            for (RecordInfo* b : record_bases(a)) todo.push_back(b);
+        }
+    }
+
+    for (RecordInfo* r : m_record_order) {
+        if (!m_polymorphic.count(r)) continue;
+        for (auto& [node, fn] : record_methods(r)) if (is_virtual_decl(node)) m_virtual_methods.insert(fn);
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        for (RecordInfo* r : m_record_order) {
+            if (!m_polymorphic.count(r)) continue;
+            for (auto& [node, fn] : record_methods(r)) {
+                const std::string key = method_key(r, fn);
+                for (RecordInfo* a : ancestors[r]) {
+                    for (auto& [an, afn] : record_methods(a)) {
+                        if (!m_virtual_methods.count(afn) || method_key(a, afn) != key) continue;
+                        m_virtual_methods.insert(fn);
+                        m_overridden.insert(afn);
+                    }
+                }
+            }
+        }
+    }
+
+    std::unordered_map<const RecordInfo*, RecordInfo*> root_of;
+    std::unordered_set<const RecordInfo*> bad_roots;
+    std::function<RecordInfo*(RecordInfo*, int)> find_root = [&](RecordInfo* r, int depth) -> RecordInfo* {
+        if (auto it = root_of.find(r); it != root_of.end()) return it->second;
+        if (depth > 64) return r;
+        std::vector<RecordInfo*> poly;
+        for (RecordInfo* b : record_bases(r)) if (m_polymorphic.count(b)) poly.push_back(b);
+        RecordInfo* root = r;
+        if (!poly.empty()) {
+            root = find_root(poly[0], depth + 1);
+            m_poly_parent[r] = poly[0];
+            for (std::size_t i = 1; i < poly.size(); ++i) { bad_roots.insert(find_root(poly[i], depth + 1)); bad_roots.insert(root); }
+        }
+        root_of[r] = root;
+        return root;
+    };
+
+    std::unordered_map<const RecordInfo*, ClosedFamily*> by_root;
+    for (RecordInfo* r : m_record_order) {
+        if (!m_polymorphic.count(r)) continue;
+        RecordInfo* root = find_root(r, 0);
+        ClosedFamily*& fam = by_root[root];
+        if (!fam) {
+            m_families.push_back(std::make_unique<ClosedFamily>());
+            fam = m_families.back().get();
+            fam->root = root;
+        }
+        fam->members.push_back(r);
+        m_family_of[r] = fam;
+    }
+    for (const RecordInfo* b : bad_roots) if (by_root.count(b)) by_root[b]->ok = false;
+
+    for (auto& fam : m_families) {
+        for (RecordInfo* r : fam->members) {
+            if (r->native || r->inst || r->env || is_pinned_file(r->decl->file_id) || r->decl->is_union()) fam->ok = false;
+            if (r->decl->m_native) fam->ok = false;
+            for (const auto& member : r->decl->get_members()) {
+                nodes::ASTNode* n = member.node;
+                if (!n || n->kind != K::OperatorFunctionDeclaration) continue;
+                const auto ov = static_cast<nodes::OperatorFunctionDeclaration*>(n)->get_overload();
+                if (ov == nodes::OverloadableOperator::New || ov == nodes::OverloadableOperator::Delete || ov == nodes::OverloadableOperator::NewArray || ov == nodes::OverloadableOperator::DeleteArray) fam->ok = false;
+            }
+            for (auto& [node, fn] : record_methods(r)) {
+                if (!m_virtual_methods.count(fn)) continue;
+                const modifiers::FunctionQualifiers& q = node->kind == K::FunctionDeclaration ? static_cast<nodes::FunctionDeclaration*>(node)->qualifiers() : static_cast<nodes::OperatorFunctionDeclaration*>(node)->qualifiers();
+                if (q.has(FQ::LValueRef) || q.has(FQ::RValueRef)) fam->ok = false;
+                if (node->kind == K::OperatorFunctionDeclaration && static_cast<nodes::OperatorFunctionDeclaration*>(node)->is_conversion()) fam->ok = false;
+                if (!callable_params(FuncInfo{ node, fn, r->env, r }).empty()) fam->ok = false;
+                if (const nodes::FunctionParameters* ps = params_of(node)) {
+                    for (const nodes::FunctionParameter* p : ps->m_params) if (p->is_variadic() || p->expanded_pack || p->is_iterable) fam->ok = false;
+                }
+            }
+        }
+    }
+
+    for (const FuncInfo& f : m_functions) {
+        EnvScope outer(m_types, outer_env(f));
+        EnvScope env(m_types, f.inst ? &f.inst->env : nullptr);
+        nodes::ASTNode* body = nullptr;
+        if (f.decl->kind == K::FunctionDeclaration) body = static_cast<nodes::FunctionDeclaration*>(f.decl)->get_body();
+        else if (f.decl->kind == K::OperatorFunctionDeclaration) body = static_cast<nodes::OperatorFunctionDeclaration*>(f.decl)->m_body;
+        scan_family_casts(body);
+    }
+    for (RecordInfo* r : m_record_order) {
+        if (!r->decl || r->native) continue;
+        EnvScope env(m_types, r->env ? &r->env->env : nullptr);
+        for (const auto& member : r->decl->get_members()) {
+            nodes::ASTNode* n = member.node;
+            if (!n || n->kind == K::RecordDeclaration || n->kind == K::TemplateDeclaration) continue;
+            scan_family_casts(n);
+        }
+    }
+    for (nodes::ASTNode* n : m_script) scan_family_casts(n);
+
+    for (RecordInfo* r : m_record_order) {
+        auto it = m_poly_parent.find(r);
+        if (it != m_poly_parent.end()) m_poly_children[it->second].push_back(r);
+    }
+
+    for (auto& fam : m_families) {
+        if (!fam->ok) continue;
+        std::uint64_t next = 1;
+        std::function<void(RecordInfo*)> number = [&](RecordInfo* r) {
+            m_closed_first[r] = next++;
+            for (RecordInfo* c : m_poly_children[r]) number(c);
+            m_closed_last[r] = next - 1;
+        };
+        number(fam->root);
+        for (RecordInfo* r : fam->members) if (!m_closed_first.count(r)) fam->ok = false;
+    }
+}
+
+bool CppEmitter::closed_record(const RecordInfo* r) const {
+    auto it = m_family_of.find(r);
+    return it != m_family_of.end() && it->second->ok;
+}
+
+bool CppEmitter::closed_method(const Sym* fn) const {
+    if (!fn || !m_virtual_methods.count(fn)) return false;
+    RecordInfo* owner = const_cast<CppEmitter*>(this)->owner_record_of(const_cast<Sym*>(fn));
+    return owner && closed_record(owner);
+}
+
+bool CppEmitter::final_record(RecordInfo* r) {
+    if (!r || !r->decl || link.output != LinkOptions::Output::Program || link.virtual_tables) return false;
+    if (!m_polymorphic.count(r) || closed_record(r) || m_derived_from.count(r)) return false;
+    return !r->native && !r->decl->is_union() && !is_pinned_file(r->decl->file_id);
+}
+
+bool CppEmitter::final_method(RecordInfo* r, Sym* fn) {
+    if (!r || !r->decl || link.output != LinkOptions::Output::Program || link.virtual_tables) return false;
+    if (!m_polymorphic.count(r) || closed_record(r) || final_record(r) || is_pinned_file(r->decl->file_id)) return false;
+    return m_virtual_methods.count(fn) && !m_overridden.count(fn) && method_has_body(fn);
+}
+
+std::string CppEmitter::impl_name(RecordInfo* owner, Sym* fn) {
+    EnvScope env(m_types, owner && owner->env ? &owner->env->env : nullptr);
+    return function_name(fn) + "_wimpl";
+}
+
+void CppEmitter::emit_closed_definitions(CodeBuffer& os) {
+    for (auto& fam : m_families) {
+        if (!fam->ok) continue;
+        RecordInfo* root = fam->root;
+        const std::string& rc = root->cname;
+        std::vector<RecordInfo*> all;
+        for (RecordInfo* r : fam->members) all.push_back(r);
+        std::sort(all.begin(), all.end(), [this](RecordInfo* a, RecordInfo* b) { return m_closed_first[a] < m_closed_first[b]; });
+
+        os << "inline void " << rc << "::walnut_closed_delete(" << rc << "* p) {\n    switch (p->walnut_tag.v) {\n";
+        for (RecordInfo* r : all) os << "        case " << m_closed_first[r] << "u: delete static_cast<" << r->cname << "*>(p); return;\n";
+        os << "        default: walnut_rt::closed_unreachable();\n    }\n}\n\n";
+        os << "inline void " << rc << "::walnut_closed_destroy(" << rc << "* p) {\n    switch (p->walnut_tag.v) {\n";
+        for (RecordInfo* r : all) os << "        case " << m_closed_first[r] << "u: static_cast<" << r->cname << "*>(p)->~" << r->cname << "(); return;\n";
+        os << "        default: walnut_rt::closed_unreachable();\n    }\n}\n\n";
+        os << "inline void* " << rc << "::walnut_closed_whole(const " << rc << "* p) {\n    switch (p->walnut_tag.v) {\n";
+        for (RecordInfo* r : all) os << "        case " << m_closed_first[r] << "u: return const_cast<void*>(static_cast<const void*>(static_cast<const " << r->cname << "*>(p)));\n";
+        os << "        default: walnut_rt::closed_unreachable();\n    }\n}\n\n";
+        os << "inline std::size_t " << rc << "::walnut_closed_size(const " << rc << "* p) {\n    switch (p->walnut_tag.v) {\n";
+        for (RecordInfo* r : all) os << "        case " << m_closed_first[r] << "u: return sizeof(" << r->cname << ");\n";
+        os << "        default: walnut_rt::closed_unreachable();\n    }\n}\n\n";
+
+        for (RecordInfo* x : all) {
+            for (auto& [node, fn] : record_methods(x)) {
+                if (!m_virtual_methods.count(fn)) continue;
+                const std::string key = method_key(x, fn);
+                const bool is_const = (node->kind == K::FunctionDeclaration ? static_cast<nodes::FunctionDeclaration*>(node)->qualifiers() : static_cast<nodes::OperatorFunctionDeclaration*>(node)->qualifiers()).has(FQ::Const);
+                std::string args;
+                if (const nodes::FunctionParameters* ps = params_of(node)) {
+                    for (const nodes::FunctionParameter* p : ps->m_params) {
+                        const std::string nm = local_name(p->get_name());
+                        args += (args.empty() ? "" : ", ") + std::string("std::forward<decltype(") + nm + ")>(" + nm + ")";
+                    }
+                }
+                std::map<std::string, std::vector<std::uint64_t>> cases;
+                std::vector<std::string> order;
+                std::string fallback;
+                for (RecordInfo* y : all) {
+                    if (m_closed_first[y] < m_closed_first[x] || m_closed_first[y] > m_closed_last[x]) continue;
+                    RecordInfo* z = nullptr;
+                    Sym* zfn = nullptr;
+                    for (RecordInfo* at = y; at; at = m_poly_parent.count(at) ? m_poly_parent[at] : nullptr) {
+                        for (auto& [zn, zf] : record_methods(at)) {
+                            if (!m_virtual_methods.count(zf) || !method_has_body(zf) || method_key(at, zf) != key) continue;
+                            z = at;
+                            zfn = zf;
+                            break;
+                        }
+                        if (z || at == x) break;
+                    }
+                    std::string call;
+                    if (z) call = "return static_cast<" + std::string(is_const ? "const " : "") + z->cname + "*>(this)->" + z->cname + "::" + impl_name(z, zfn) + "(" + args + ");";
+                    else call = "walnut_rt::closed_unreachable();";
+                    if (y == x) { fallback = call; continue; }
+                    if (!cases.count(call)) order.push_back(call);
+                    cases[call].push_back(m_closed_first[y]);
+                }
+                order.erase(std::remove(order.begin(), order.end(), fallback), order.end());
+                FuncInfo f{ node, fn, x->env, x };
+                os << "inline " << function_header(f, true, false) << " {\n";
+                if (order.empty()) {
+                    os << "    " << fallback << "\n}\n\n";
+                    continue;
+                }
+                os << "    switch (this->walnut_tag.v) {\n";
+                for (const std::string& call : order) {
+                    if (call == fallback) continue;
+                    os << "       ";
+                    for (std::uint64_t id : cases[call]) os << " case " << id << "u:";
+                    os << " " << call << "\n";
+                }
+                os << "        default: " << fallback << "\n    }\n}\n\n";
+            }
+        }
+    }
+}
+
 std::string CppEmitter::special_constant_code(semantics::SpecialKind k) {
     switch (k) {
         case semantics::SpecialKind::PosInf:        return "walnut_rt::infinity_v";
@@ -1697,7 +2129,15 @@ std::string CppEmitter::expr_unwrapped(nodes::ASTNode* e) {
                 return "reinterpret_cast<" + cpp_type(to, e) + ">(" + expr(c->operand) + ")";
             }
             if (c->cast_kind == CK::Const)       return "const_cast<" + cpp_type(m_types.canonicalize(c->get_target()), e) + ">(" + expr(c->operand) + ")";
-            if (c->cast_kind == CK::Dynamic)     return "dynamic_cast<" + cpp_type(m_types.canonicalize(c->get_target()), e) + ">(" + expr(c->operand) + ")";
+            if (c->cast_kind == CK::Dynamic) {
+                Type* target = m_types.canonicalize(c->get_target());
+                Type* src = type_of(c->operand);
+                if (src && src->is_reference()) src = static_cast<semantics::ReferenceType*>(src)->referent();
+                src = src ? m_types.strip_cv(src) : nullptr;
+                if (src && src->is_pointer()) src = m_types.strip_cv(static_cast<semantics::PointerType*>(src)->pointee());
+                if (src && src->is_record() && closed_record(record_info_of(src))) return std::string(target && target->is_reference() ? "walnut_rt::poly_cast_ref<" : "walnut_rt::poly_cast_ptr<") + cpp_type(target, e) + ">(" + expr(c->operand) + ")";
+                return "dynamic_cast<" + cpp_type(target, e) + ">(" + expr(c->operand) + ")";
+            }
             if (c->cast_kind == CK::Static) {
                 Type* target = m_types.canonicalize(c->get_target());
                 if (target && target->is_reference()) return "static_cast<" + cpp_type(target, e) + ">(" + expr(c->operand) + ")";
@@ -3161,13 +3601,14 @@ std::string CppEmitter::call(nodes::CallExpression* c) {
         RecordInfo* via = is_static ? nullptr : named_direct_base(m_current_record, qualifier);
         const std::string scope_name = via ? via->cname : owner->cname;
 
+        const std::string direct = closed_method(fn) ? "_wimpl" : "";
         if (c->m_callee->kind == K::MemberAccessExpression) {
             auto* m = static_cast<nodes::MemberAccessExpression*>(c->m_callee);
-            if (m->is_scope() || is_static) target = scope_name + "::" + function_name(fn);
-            else if (RecordInfo* q = qualifier_record(m)) target = member_object(m) + q->cname + "::" + function_name(fn);
+            if (m->is_scope() || is_static) target = scope_name + "::" + function_name(fn) + (is_static ? "" : direct);
+            else if (RecordInfo* q = qualifier_record(m)) target = member_object(m) + q->cname + "::" + function_name(fn) + direct;
             else target = member_object(m) + function_name(fn);
         } else if (is_static || c->m_callee->kind == K::QualifiedIdentifier) {
-            target = scope_name + "::" + function_name(fn);
+            target = scope_name + "::" + function_name(fn) + (is_static ? "" : direct);
         } else {
             target = "this->" + function_name(fn);
         }
@@ -4341,6 +4782,8 @@ std::string CppEmitter::function_header(const FuncInfo& f, bool qualified, bool 
     EnvScope env(m_types, f.inst ? &f.inst->env : nullptr);
     Type* ret = return_type_of(f.sym);
     std::string name = function_name(f.sym);
+    if (m_impl_name) name += "_wimpl";
+    const bool closed_virtual = closed_method(f.sym);
     const nodes::FunctionParameters* ps = params_of(f.decl);
     std::string out;
     const modifiers::FunctionQualifiers* q = nullptr;
@@ -4368,7 +4811,7 @@ std::string CppEmitter::function_header(const FuncInfo& f, bool qualified, bool 
 
     if (in_class) {
         if (mods->has(RM::Static)) out += "static ";
-        if (q->has(FQ::Virtual) || q->has(FQ::Override)) out += "virtual ";
+        if ((q->has(FQ::Virtual) || q->has(FQ::Override)) && !closed_virtual) out += "virtual ";
     }
 
     out += (decl_is_async(f.decl) ? "walnut_rt::task<" + cpp_type(ret, f.decl) + ">" : cpp_type(ret, f.decl)) + " ";
@@ -4379,7 +4822,7 @@ std::string CppEmitter::function_header(const FuncInfo& f, bool qualified, bool 
     m_templated_params = saved_templated;
 
     if (f.owner && q->has(FQ::Const) && !mods->has(RM::Static)) out += " const";
-    if (q->has(FQ::Noexcept) && !q->has_conditional_noexcept() && !q->has(FQ::Virtual) && !q->has(FQ::Override) && !decl_is_async(f.decl)) out += " noexcept";
+    if (q->has(FQ::Noexcept) && !q->has_conditional_noexcept() && ((!q->has(FQ::Virtual) && !q->has(FQ::Override)) || closed_virtual) && !decl_is_async(f.decl)) out += " noexcept";
     return out;
 }
 
@@ -4497,7 +4940,10 @@ void CppEmitter::emit_function_body(CodeBuffer& os, const FuncInfo& f) {
     if (f.decl->kind == K::FunctionDeclaration) body = static_cast<nodes::FunctionDeclaration*>(f.decl)->get_body();
     else body = static_cast<nodes::OperatorFunctionDeclaration*>(f.decl)->m_body;
     line_marker(os, f.decl);
-    os << (shared ? "WALNUT_SHARED_DEF " : "") << function_header(f, true, false) << " ";
+    m_impl_name = closed_method(f.sym);
+    const std::string header = function_header(f, true, false);
+    m_impl_name = false;
+    os << (shared ? "WALNUT_SHARED_DEF " : "") << header << " ";
     m_indent = 0;
     const bool async = decl_is_async(f.decl);
     if (async && f.sym == m_main_fn) fail_at(f.decl, "'main' cannot be async");
@@ -4953,8 +5399,11 @@ void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
     os << (is_union ? "union " : "struct ");
     if (struct_align > 0 && !has_field) { os << "alignas(" << struct_align << ") "; struct_align = 0; }
     os << r->cname;
+    const bool closed = closed_record(r);
+    if (final_record(r)) os << " final";
 
     bool first_base = true;
+    if (closed && fam_root(r)) { os << " : public walnut_rt::closed_root<" << r->cname << ">"; first_base = false; }
 
     for (parser_types::TypeInfo* info : r->decl->all_bases()) {
         Type* base = m_types.canonicalize(*info);
@@ -4962,8 +5411,24 @@ void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
         else fail_at(r->decl, "base class of '" + r->cname + "' has no generated definition");
     }
 
+    if (closed) {
+        const std::uint64_t parent = m_poly_parent.count(r) ? m_closed_first[m_poly_parent[r]] : 0;
+        os << (first_base ? " : public " : ", public ") << "walnut_rt::closed_mark<" << r->cname << ", " << m_closed_first[r] << "u, " << parent << "u>";
+        first_base = false;
+    }
+
     os << " {\n";
     m_indent = 1;
+    if (closed) {
+        os << pad() << "static constexpr std::uint64_t walnut_closed_first = " << m_closed_first[r] << "u;\n";
+        os << pad() << "static constexpr std::uint64_t walnut_closed_last = " << m_closed_last[r] << "u;\n";
+        if (fam_root(r)) {
+            os << pad() << "static void walnut_closed_delete(" << r->cname << "* p);\n";
+            os << pad() << "static void walnut_closed_destroy(" << r->cname << "* p);\n";
+            os << pad() << "static void* walnut_closed_whole(const " << r->cname << "* p);\n";
+            os << pad() << "static std::size_t walnut_closed_size(const " << r->cname << "* p);\n";
+        }
+    }
     bool has_virtual = false;
     bool polymorphic = false;
 
@@ -5031,7 +5496,7 @@ void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
             case K::DestructorDeclaration: {
                 auto* d = static_cast<nodes::DestructorDeclaration*>(n);
                 using SP = nodes::DestructorDeclaration::Special;
-                const bool virt = d->m_qualifiers.has(FQ::Virtual) || polymorphic;
+                const bool virt = (d->m_qualifiers.has(FQ::Virtual) || polymorphic) && !closed;
                 os << pad() << (virt ? "virtual " : "") << "~" << r->cname << "()";
                 if (d->m_special == SP::Default) { os << " noexcept {}\n"; break; }
                 if (d->m_special == SP::Delete)  { os << " = delete;\n"; break; }
@@ -5049,9 +5514,19 @@ void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
                 FuncInfo f{ n, fs, r->env, r };
                 const modifiers::FunctionQualifiers& q = n->kind == K::FunctionDeclaration ? static_cast<nodes::FunctionDeclaration*>(n)->qualifiers() : static_cast<nodes::OperatorFunctionDeclaration*>(n)->qualifiers();
                 if (q.has(FQ::Virtual) || q.has(FQ::Override)) has_virtual = true;
+                if (closed && closed_method(fs)) {
+                    os << pad() << function_header(f, false, true) << ";\n";
+                    if (method_has_body(fs)) {
+                        m_impl_name = true;
+                        os << pad() << function_header(f, false, true) << ";\n";
+                        m_impl_name = false;
+                    }
+                    break;
+                }
                 os << pad() << function_header(f, false, true);
                 const bool has_body = n->kind == K::FunctionDeclaration ? static_cast<nodes::FunctionDeclaration*>(n)->has_body() : static_cast<nodes::OperatorFunctionDeclaration*>(n)->has_body();
                 if (!has_body && (q.has(FQ::Virtual))) os << " = 0";
+                else if (final_method(r, fs)) os << " final";
                 os << ";\n";
                 break;
             }
@@ -5082,7 +5557,7 @@ void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
     }
 
     emit_lazy_fields(os, r);
-    emit_special_members(os, r, has_virtual || polymorphic);
+    emit_special_members(os, r, (has_virtual || polymorphic) && !closed);
 
     m_indent = 0;
     os << "};\n\n";
@@ -5932,7 +6407,8 @@ void CppEmitter::emit_init_nodes(CodeBuffer& os, Span<nodes::ASTNode* const> nod
             }
 
             std::string init;
-            if (v->m_initializer && v->get_type_info().modifiers.has(RM::Constexpr) && v->m_initializer->kind != K::BraceInitializerList) init = folded_or(v, t, true);
+            if (v->m_initializer && v->get_type_info().modifiers.has(RM::Constexpr) && random_constant_init(v, v->symbol, t, init)) {}
+            else if (v->m_initializer && v->get_type_info().modifiers.has(RM::Constexpr) && v->m_initializer->kind != K::BraceInitializerList) init = folded_or(v, t, true);
             else if (v->m_initializer) init = direct_init_args(v->m_initializer, t, v);
             os << pad() << global_var_name(v->symbol) << ".init(" << init << ");\n";
         } else if (n->kind == K::ArrayDeclaration) {
@@ -5940,6 +6416,11 @@ void CppEmitter::emit_init_nodes(CodeBuffer& os, Span<nodes::ASTNode* const> nod
             if (!a->symbol) continue;
             if (is_pinned_file(a->file_id) && !claim_definition("init-var " + global_var_name(a->symbol))) continue;
             Type* t = array_decl_type(a);
+            std::string baked;
+            if (a->get_array_modifiers().has(RM::Constexpr) && random_constant_init(a, a->symbol, t, baked)) {
+                os << pad() << global_var_name(a->symbol) << ".init(" << baked << ");\n";
+                continue;
+            }
             const std::string ai = array_init(a, t);
             os << pad() << global_var_name(a->symbol) << ".init(" << (!ai.empty() && ai[0] == '{' ? cpp_type(t, a) + ai : ai) << ");\n";
         } else {

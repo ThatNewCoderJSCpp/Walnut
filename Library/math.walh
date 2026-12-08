@@ -369,2258 +369,2258 @@ safe(compile) {
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sin(const T&: x) -> float {
+            constexpr function sin(const T&: x) -> float {
                 return detail::Fn<float>::sin(static_cast<float>(x));
             } end function sin
 
             template <typename T>
             requires detail::MathValue<T>
-            function sin(const T&: x) -> T {
+            constexpr function sin(const T&: x) -> T {
                 return detail::Fn<T>::sin(x);
             } end function sin
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function cos(const T&: x) -> float {
+            constexpr function cos(const T&: x) -> float {
                 return detail::Fn<float>::cos(static_cast<float>(x));
             } end function cos
 
             template <typename T>
             requires detail::MathValue<T>
-            function cos(const T&: x) -> T {
+            constexpr function cos(const T&: x) -> T {
                 return detail::Fn<T>::cos(x);
             } end function cos
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function tan(const T&: x) -> float {
+            constexpr function tan(const T&: x) -> float {
                 return detail::Fn<float>::tan(static_cast<float>(x));
             } end function tan
 
             template <typename T>
             requires detail::MathValue<T>
-            function tan(const T&: x) -> T {
+            constexpr function tan(const T&: x) -> T {
                 return detail::Fn<T>::tan(x);
             } end function tan
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function csc(const T&: x) -> float {
+            constexpr function csc(const T&: x) -> float {
                 return detail::Fn<float>::csc(static_cast<float>(x));
             } end function csc
 
             template <typename T>
             requires detail::MathValue<T>
-            function csc(const T&: x) -> T {
+            constexpr function csc(const T&: x) -> T {
                 return detail::Fn<T>::csc(x);
             } end function csc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sec(const T&: x) -> float {
+            constexpr function sec(const T&: x) -> float {
                 return detail::Fn<float>::sec(static_cast<float>(x));
             } end function sec
 
             template <typename T>
             requires detail::MathValue<T>
-            function sec(const T&: x) -> T {
+            constexpr function sec(const T&: x) -> T {
                 return detail::Fn<T>::sec(x);
             } end function sec
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function cot(const T&: x) -> float {
+            constexpr function cot(const T&: x) -> float {
                 return detail::Fn<float>::cot(static_cast<float>(x));
             } end function cot
 
             template <typename T>
             requires detail::MathValue<T>
-            function cot(const T&: x) -> T {
+            constexpr function cot(const T&: x) -> T {
                 return detail::Fn<T>::cot(x);
             } end function cot
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sinh(const T&: x) -> float {
+            constexpr function sinh(const T&: x) -> float {
                 return detail::Fn<float>::sinh(static_cast<float>(x));
             } end function sinh
 
             template <typename T>
             requires detail::MathValue<T>
-            function sinh(const T&: x) -> T {
+            constexpr function sinh(const T&: x) -> T {
                 return detail::Fn<T>::sinh(x);
             } end function sinh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function cosh(const T&: x) -> float {
+            constexpr function cosh(const T&: x) -> float {
                 return detail::Fn<float>::cosh(static_cast<float>(x));
             } end function cosh
 
             template <typename T>
             requires detail::MathValue<T>
-            function cosh(const T&: x) -> T {
+            constexpr function cosh(const T&: x) -> T {
                 return detail::Fn<T>::cosh(x);
             } end function cosh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function tanh(const T&: x) -> float {
+            constexpr function tanh(const T&: x) -> float {
                 return detail::Fn<float>::tanh(static_cast<float>(x));
             } end function tanh
 
             template <typename T>
             requires detail::MathValue<T>
-            function tanh(const T&: x) -> T {
+            constexpr function tanh(const T&: x) -> T {
                 return detail::Fn<T>::tanh(x);
             } end function tanh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function csch(const T&: x) -> float {
+            constexpr function csch(const T&: x) -> float {
                 return detail::Fn<float>::csch(static_cast<float>(x));
             } end function csch
 
             template <typename T>
             requires detail::MathValue<T>
-            function csch(const T&: x) -> T {
+            constexpr function csch(const T&: x) -> T {
                 return detail::Fn<T>::csch(x);
             } end function csch
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sech(const T&: x) -> float {
+            constexpr function sech(const T&: x) -> float {
                 return detail::Fn<float>::sech(static_cast<float>(x));
             } end function sech
 
             template <typename T>
             requires detail::MathValue<T>
-            function sech(const T&: x) -> T {
+            constexpr function sech(const T&: x) -> T {
                 return detail::Fn<T>::sech(x);
             } end function sech
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function coth(const T&: x) -> float {
+            constexpr function coth(const T&: x) -> float {
                 return detail::Fn<float>::coth(static_cast<float>(x));
             } end function coth
 
             template <typename T>
             requires detail::MathValue<T>
-            function coth(const T&: x) -> T {
+            constexpr function coth(const T&: x) -> T {
                 return detail::Fn<T>::coth(x);
             } end function coth
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arcsin(const T&: x) -> float {
+            constexpr function arcsin(const T&: x) -> float {
                 return detail::Fn<float>::arcsin(static_cast<float>(x));
             } end function arcsin
 
             template <typename T>
             requires detail::MathValue<T>
-            function arcsin(const T&: x) -> T {
+            constexpr function arcsin(const T&: x) -> T {
                 return detail::Fn<T>::arcsin(x);
             } end function arcsin
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arccos(const T&: x) -> float {
+            constexpr function arccos(const T&: x) -> float {
                 return detail::Fn<float>::arccos(static_cast<float>(x));
             } end function arccos
 
             template <typename T>
             requires detail::MathValue<T>
-            function arccos(const T&: x) -> T {
+            constexpr function arccos(const T&: x) -> T {
                 return detail::Fn<T>::arccos(x);
             } end function arccos
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arctan(const T&: x) -> float {
+            constexpr function arctan(const T&: x) -> float {
                 return detail::Fn<float>::arctan(static_cast<float>(x));
             } end function arctan
 
             template <typename T>
             requires detail::MathValue<T>
-            function arctan(const T&: x) -> T {
+            constexpr function arctan(const T&: x) -> T {
                 return detail::Fn<T>::arctan(x);
             } end function arctan
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arccot(const T&: x) -> float {
+            constexpr function arccot(const T&: x) -> float {
                 return detail::Fn<float>::arccot(static_cast<float>(x));
             } end function arccot
 
             template <typename T>
             requires detail::MathValue<T>
-            function arccot(const T&: x) -> T {
+            constexpr function arccot(const T&: x) -> T {
                 return detail::Fn<T>::arccot(x);
             } end function arccot
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arcsec(const T&: x) -> float {
+            constexpr function arcsec(const T&: x) -> float {
                 return detail::Fn<float>::arcsec(static_cast<float>(x));
             } end function arcsec
 
             template <typename T>
             requires detail::MathValue<T>
-            function arcsec(const T&: x) -> T {
+            constexpr function arcsec(const T&: x) -> T {
                 return detail::Fn<T>::arcsec(x);
             } end function arcsec
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arccsc(const T&: x) -> float {
+            constexpr function arccsc(const T&: x) -> float {
                 return detail::Fn<float>::arccsc(static_cast<float>(x));
             } end function arccsc
 
             template <typename T>
             requires detail::MathValue<T>
-            function arccsc(const T&: x) -> T {
+            constexpr function arccsc(const T&: x) -> T {
                 return detail::Fn<T>::arccsc(x);
             } end function arccsc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arcsinh(const T&: x) -> float {
+            constexpr function arcsinh(const T&: x) -> float {
                 return detail::Fn<float>::arcsinh(static_cast<float>(x));
             } end function arcsinh
 
             template <typename T>
             requires detail::MathValue<T>
-            function arcsinh(const T&: x) -> T {
+            constexpr function arcsinh(const T&: x) -> T {
                 return detail::Fn<T>::arcsinh(x);
             } end function arcsinh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arccosh(const T&: x) -> float {
+            constexpr function arccosh(const T&: x) -> float {
                 return detail::Fn<float>::arccosh(static_cast<float>(x));
             } end function arccosh
 
             template <typename T>
             requires detail::MathValue<T>
-            function arccosh(const T&: x) -> T {
+            constexpr function arccosh(const T&: x) -> T {
                 return detail::Fn<T>::arccosh(x);
             } end function arccosh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arctanh(const T&: x) -> float {
+            constexpr function arctanh(const T&: x) -> float {
                 return detail::Fn<float>::arctanh(static_cast<float>(x));
             } end function arctanh
 
             template <typename T>
             requires detail::MathValue<T>
-            function arctanh(const T&: x) -> T {
+            constexpr function arctanh(const T&: x) -> T {
                 return detail::Fn<T>::arctanh(x);
             } end function arctanh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arccoth(const T&: x) -> float {
+            constexpr function arccoth(const T&: x) -> float {
                 return detail::Fn<float>::arccoth(static_cast<float>(x));
             } end function arccoth
 
             template <typename T>
             requires detail::MathValue<T>
-            function arccoth(const T&: x) -> T {
+            constexpr function arccoth(const T&: x) -> T {
                 return detail::Fn<T>::arccoth(x);
             } end function arccoth
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arcsech(const T&: x) -> float {
+            constexpr function arcsech(const T&: x) -> float {
                 return detail::Fn<float>::arcsech(static_cast<float>(x));
             } end function arcsech
 
             template <typename T>
             requires detail::MathValue<T>
-            function arcsech(const T&: x) -> T {
+            constexpr function arcsech(const T&: x) -> T {
                 return detail::Fn<T>::arcsech(x);
             } end function arcsech
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function arccsch(const T&: x) -> float {
+            constexpr function arccsch(const T&: x) -> float {
                 return detail::Fn<float>::arccsch(static_cast<float>(x));
             } end function arccsch
 
             template <typename T>
             requires detail::MathValue<T>
-            function arccsch(const T&: x) -> T {
+            constexpr function arccsch(const T&: x) -> T {
                 return detail::Fn<T>::arccsch(x);
             } end function arccsch
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function exp(const T&: x) -> float {
+            constexpr function exp(const T&: x) -> float {
                 return detail::Fn<float>::exp(static_cast<float>(x));
             } end function exp
 
             template <typename T>
             requires detail::MathValue<T>
-            function exp(const T&: x) -> T {
+            constexpr function exp(const T&: x) -> T {
                 return detail::Fn<T>::exp(x);
             } end function exp
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function ln(const T&: x) -> float {
+            constexpr function ln(const T&: x) -> float {
                 return detail::Fn<float>::ln(static_cast<float>(x));
             } end function ln
 
             template <typename T>
             requires detail::MathValue<T>
-            function ln(const T&: x) -> T {
+            constexpr function ln(const T&: x) -> T {
                 return detail::Fn<T>::ln(x);
             } end function ln
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log2(const T&: x) -> float {
+            constexpr function log2(const T&: x) -> float {
                 return detail::Fn<float>::log2(static_cast<float>(x));
             } end function log2
 
             template <typename T>
             requires detail::MathValue<T>
-            function log2(const T&: x) -> T {
+            constexpr function log2(const T&: x) -> T {
                 return detail::Fn<T>::log2(x);
             } end function log2
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log10(const T&: x) -> float {
+            constexpr function log10(const T&: x) -> float {
                 return detail::Fn<float>::log10(static_cast<float>(x));
             } end function log10
 
             template <typename T>
             requires detail::MathValue<T>
-            function log10(const T&: x) -> T {
+            constexpr function log10(const T&: x) -> T {
                 return detail::Fn<T>::log10(x);
             } end function log10
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sqrt(const T&: x) -> float {
+            constexpr function sqrt(const T&: x) -> float {
                 return detail::Fn<float>::sqrt(static_cast<float>(x));
             } end function sqrt
 
             template <typename T>
             requires detail::MathValue<T>
-            function sqrt(const T&: x) -> T {
+            constexpr function sqrt(const T&: x) -> T {
                 return detail::Fn<T>::sqrt(x);
             } end function sqrt
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function cbrt(const T&: x) -> float {
+            constexpr function cbrt(const T&: x) -> float {
                 return detail::Fn<float>::cbrt(static_cast<float>(x));
             } end function cbrt
 
             template <typename T>
             requires detail::MathValue<T>
-            function cbrt(const T&: x) -> T {
+            constexpr function cbrt(const T&: x) -> T {
                 return detail::Fn<T>::cbrt(x);
             } end function cbrt
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function pow2(const T&: x) -> float {
+            constexpr function pow2(const T&: x) -> float {
                 return detail::Fn<float>::pow2(static_cast<float>(x));
             } end function pow2
 
             template <typename T>
             requires detail::MathValue<T>
-            function pow2(const T&: x) -> T {
+            constexpr function pow2(const T&: x) -> T {
                 return detail::Fn<T>::pow2(x);
             } end function pow2
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function pow10(const T&: x) -> float {
+            constexpr function pow10(const T&: x) -> float {
                 return detail::Fn<float>::pow10(static_cast<float>(x));
             } end function pow10
 
             template <typename T>
             requires detail::MathValue<T>
-            function pow10(const T&: x) -> T {
+            constexpr function pow10(const T&: x) -> T {
                 return detail::Fn<T>::pow10(x);
             } end function pow10
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log1p(const T&: x) -> float {
+            constexpr function log1p(const T&: x) -> float {
                 return detail::Fn<float>::log1p(static_cast<float>(x));
             } end function log1p
 
             template <typename T>
             requires detail::MathValue<T>
-            function log1p(const T&: x) -> T {
+            constexpr function log1p(const T&: x) -> T {
                 return detail::Fn<T>::log1p(x);
             } end function log1p
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function expm1(const T&: x) -> float {
+            constexpr function expm1(const T&: x) -> float {
                 return detail::Fn<float>::expm1(static_cast<float>(x));
             } end function expm1
 
             template <typename T>
             requires detail::MathValue<T>
-            function expm1(const T&: x) -> T {
+            constexpr function expm1(const T&: x) -> T {
                 return detail::Fn<T>::expm1(x);
             } end function expm1
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sinc(const T&: x) -> float {
+            constexpr function sinc(const T&: x) -> float {
                 return detail::Fn<float>::sinc(static_cast<float>(x));
             } end function sinc
 
             template <typename T>
             requires detail::MathValue<T>
-            function sinc(const T&: x) -> T {
+            constexpr function sinc(const T&: x) -> T {
                 return detail::Fn<T>::sinc(x);
             } end function sinc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function normalized_sinc(const T&: x) -> float {
+            constexpr function normalized_sinc(const T&: x) -> float {
                 return detail::Fn<float>::normalized_sinc(static_cast<float>(x));
             } end function normalized_sinc
 
             template <typename T>
             requires detail::MathValue<T>
-            function normalized_sinc(const T&: x) -> T {
+            constexpr function normalized_sinc(const T&: x) -> T {
                 return detail::Fn<T>::normalized_sinc(x);
             } end function normalized_sinc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function gudermannian(const T&: x) -> float {
+            constexpr function gudermannian(const T&: x) -> float {
                 return detail::Fn<float>::gudermannian(static_cast<float>(x));
             } end function gudermannian
 
             template <typename T>
             requires detail::MathValue<T>
-            function gudermannian(const T&: x) -> T {
+            constexpr function gudermannian(const T&: x) -> T {
                 return detail::Fn<T>::gudermannian(x);
             } end function gudermannian
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inv_gudermannian(const T&: x) -> float {
+            constexpr function inv_gudermannian(const T&: x) -> float {
                 return detail::Fn<float>::inv_gudermannian(static_cast<float>(x));
             } end function inv_gudermannian
 
             template <typename T>
             requires detail::MathValue<T>
-            function inv_gudermannian(const T&: x) -> T {
+            constexpr function inv_gudermannian(const T&: x) -> T {
                 return detail::Fn<T>::inv_gudermannian(x);
             } end function inv_gudermannian
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function erf(const T&: x) -> float {
+            constexpr function erf(const T&: x) -> float {
                 return detail::Fn<float>::erf(static_cast<float>(x));
             } end function erf
 
             template <typename T>
             requires detail::MathValue<T>
-            function erf(const T&: x) -> T {
+            constexpr function erf(const T&: x) -> T {
                 return detail::Fn<T>::erf(x);
             } end function erf
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function erfc(const T&: x) -> float {
+            constexpr function erfc(const T&: x) -> float {
                 return detail::Fn<float>::erfc(static_cast<float>(x));
             } end function erfc
 
             template <typename T>
             requires detail::MathValue<T>
-            function erfc(const T&: x) -> T {
+            constexpr function erfc(const T&: x) -> T {
                 return detail::Fn<T>::erfc(x);
             } end function erfc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function erfi(const T&: x) -> float {
+            constexpr function erfi(const T&: x) -> float {
                 return detail::Fn<float>::erfi(static_cast<float>(x));
             } end function erfi
 
             template <typename T>
             requires detail::MathValue<T>
-            function erfi(const T&: x) -> T {
+            constexpr function erfi(const T&: x) -> T {
                 return detail::Fn<T>::erfi(x);
             } end function erfi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inv_erf(const T&: x) -> float {
+            constexpr function inv_erf(const T&: x) -> float {
                 return detail::Fn<float>::inv_erf(static_cast<float>(x));
             } end function inv_erf
 
             template <typename T>
             requires detail::MathValue<T>
-            function inv_erf(const T&: x) -> T {
+            constexpr function inv_erf(const T&: x) -> T {
                 return detail::Fn<T>::inv_erf(x);
             } end function inv_erf
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inv_erfc(const T&: x) -> float {
+            constexpr function inv_erfc(const T&: x) -> float {
                 return detail::Fn<float>::inv_erfc(static_cast<float>(x));
             } end function inv_erfc
 
             template <typename T>
             requires detail::MathValue<T>
-            function inv_erfc(const T&: x) -> T {
+            constexpr function inv_erfc(const T&: x) -> T {
                 return detail::Fn<T>::inv_erfc(x);
             } end function inv_erfc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inv_erfi(const T&: x) -> float {
+            constexpr function inv_erfi(const T&: x) -> float {
                 return detail::Fn<float>::inv_erfi(static_cast<float>(x));
             } end function inv_erfi
 
             template <typename T>
             requires detail::MathValue<T>
-            function inv_erfi(const T&: x) -> T {
+            constexpr function inv_erfi(const T&: x) -> T {
                 return detail::Fn<T>::inv_erfi(x);
             } end function inv_erfi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function gamma(const T&: x) -> float {
+            constexpr function gamma(const T&: x) -> float {
                 return detail::Fn<float>::gamma(static_cast<float>(x));
             } end function gamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function gamma(const T&: x) -> T {
+            constexpr function gamma(const T&: x) -> T {
                 return detail::Fn<T>::gamma(x);
             } end function gamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log_gamma(const T&: x) -> float {
+            constexpr function log_gamma(const T&: x) -> float {
                 return detail::Fn<float>::log_gamma(static_cast<float>(x));
             } end function log_gamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function log_gamma(const T&: x) -> T {
+            constexpr function log_gamma(const T&: x) -> T {
                 return detail::Fn<T>::log_gamma(x);
             } end function log_gamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log_abs_gamma(const T&: x) -> float {
+            constexpr function log_abs_gamma(const T&: x) -> float {
                 return detail::Fn<float>::log_abs_gamma(static_cast<float>(x));
             } end function log_abs_gamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function log_abs_gamma(const T&: x) -> T {
+            constexpr function log_abs_gamma(const T&: x) -> T {
                 return detail::Fn<T>::log_abs_gamma(x);
             } end function log_abs_gamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function factorial(const T&: x) -> float {
+            constexpr function factorial(const T&: x) -> float {
                 return detail::Fn<float>::factorial(static_cast<float>(x));
             } end function factorial
 
             template <typename T>
             requires detail::MathValue<T>
-            function factorial(const T&: x) -> T {
+            constexpr function factorial(const T&: x) -> T {
                 return detail::Fn<T>::factorial(x);
             } end function factorial
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function digamma(const T&: x) -> float {
+            constexpr function digamma(const T&: x) -> float {
                 return detail::Fn<float>::digamma(static_cast<float>(x));
             } end function digamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function digamma(const T&: x) -> T {
+            constexpr function digamma(const T&: x) -> T {
                 return detail::Fn<T>::digamma(x);
             } end function digamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function trigamma(const T&: x) -> float {
+            constexpr function trigamma(const T&: x) -> float {
                 return detail::Fn<float>::trigamma(static_cast<float>(x));
             } end function trigamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function trigamma(const T&: x) -> T {
+            constexpr function trigamma(const T&: x) -> T {
                 return detail::Fn<T>::trigamma(x);
             } end function trigamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function harmonic(const T&: x) -> float {
+            constexpr function harmonic(const T&: x) -> float {
                 return detail::Fn<float>::harmonic(static_cast<float>(x));
             } end function harmonic
 
             template <typename T>
             requires detail::MathValue<T>
-            function harmonic(const T&: x) -> T {
+            constexpr function harmonic(const T&: x) -> T {
                 return detail::Fn<T>::harmonic(x);
             } end function harmonic
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function riemann_zeta(const T&: x) -> float {
+            constexpr function riemann_zeta(const T&: x) -> float {
                 return detail::Fn<float>::riemann_zeta(static_cast<float>(x));
             } end function riemann_zeta
 
             template <typename T>
             requires detail::MathValue<T>
-            function riemann_zeta(const T&: x) -> T {
+            constexpr function riemann_zeta(const T&: x) -> T {
                 return detail::Fn<T>::riemann_zeta(x);
             } end function riemann_zeta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function riemann_xi(const T&: x) -> float {
+            constexpr function riemann_xi(const T&: x) -> float {
                 return detail::Fn<float>::riemann_xi(static_cast<float>(x));
             } end function riemann_xi
 
             template <typename T>
             requires detail::MathValue<T>
-            function riemann_xi(const T&: x) -> T {
+            constexpr function riemann_xi(const T&: x) -> T {
                 return detail::Fn<T>::riemann_xi(x);
             } end function riemann_xi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function riemann_chi(const T&: x) -> float {
+            constexpr function riemann_chi(const T&: x) -> float {
                 return detail::Fn<float>::riemann_chi(static_cast<float>(x));
             } end function riemann_chi
 
             template <typename T>
             requires detail::MathValue<T>
-            function riemann_chi(const T&: x) -> T {
+            constexpr function riemann_chi(const T&: x) -> T {
                 return detail::Fn<T>::riemann_chi(x);
             } end function riemann_chi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function dirichlet_eta(const T&: x) -> float {
+            constexpr function dirichlet_eta(const T&: x) -> float {
                 return detail::Fn<float>::dirichlet_eta(static_cast<float>(x));
             } end function dirichlet_eta
 
             template <typename T>
             requires detail::MathValue<T>
-            function dirichlet_eta(const T&: x) -> T {
+            constexpr function dirichlet_eta(const T&: x) -> T {
                 return detail::Fn<T>::dirichlet_eta(x);
             } end function dirichlet_eta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function dirichlet_lambda(const T&: x) -> float {
+            constexpr function dirichlet_lambda(const T&: x) -> float {
                 return detail::Fn<float>::dirichlet_lambda(static_cast<float>(x));
             } end function dirichlet_lambda
 
             template <typename T>
             requires detail::MathValue<T>
-            function dirichlet_lambda(const T&: x) -> T {
+            constexpr function dirichlet_lambda(const T&: x) -> T {
                 return detail::Fn<T>::dirichlet_lambda(x);
             } end function dirichlet_lambda
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function dirichlet_beta(const T&: x) -> float {
+            constexpr function dirichlet_beta(const T&: x) -> float {
                 return detail::Fn<float>::dirichlet_beta(static_cast<float>(x));
             } end function dirichlet_beta
 
             template <typename T>
             requires detail::MathValue<T>
-            function dirichlet_beta(const T&: x) -> T {
+            constexpr function dirichlet_beta(const T&: x) -> T {
                 return detail::Fn<T>::dirichlet_beta(x);
             } end function dirichlet_beta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function dilogarithm(const T&: x) -> float {
+            constexpr function dilogarithm(const T&: x) -> float {
                 return detail::Fn<float>::dilogarithm(static_cast<float>(x));
             } end function dilogarithm
 
             template <typename T>
             requires detail::MathValue<T>
-            function dilogarithm(const T&: x) -> T {
+            constexpr function dilogarithm(const T&: x) -> T {
                 return detail::Fn<T>::dilogarithm(x);
             } end function dilogarithm
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function trilogarithm(const T&: x) -> float {
+            constexpr function trilogarithm(const T&: x) -> float {
                 return detail::Fn<float>::trilogarithm(static_cast<float>(x));
             } end function trilogarithm
 
             template <typename T>
             requires detail::MathValue<T>
-            function trilogarithm(const T&: x) -> T {
+            constexpr function trilogarithm(const T&: x) -> T {
                 return detail::Fn<T>::trilogarithm(x);
             } end function trilogarithm
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function rogers_l(const T&: x) -> float {
+            constexpr function rogers_l(const T&: x) -> float {
                 return detail::Fn<float>::rogers_l(static_cast<float>(x));
             } end function rogers_l
 
             template <typename T>
             requires detail::MathValue<T>
-            function rogers_l(const T&: x) -> T {
+            constexpr function rogers_l(const T&: x) -> T {
                 return detail::Fn<T>::rogers_l(x);
             } end function rogers_l
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function rogers_l_normalized(const T&: x) -> float {
+            constexpr function rogers_l_normalized(const T&: x) -> float {
                 return detail::Fn<float>::rogers_l_normalized(static_cast<float>(x));
             } end function rogers_l_normalized
 
             template <typename T>
             requires detail::MathValue<T>
-            function rogers_l_normalized(const T&: x) -> T {
+            constexpr function rogers_l_normalized(const T&: x) -> T {
                 return detail::Fn<T>::rogers_l_normalized(x);
             } end function rogers_l_normalized
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function spence_function(const T&: x) -> float {
+            constexpr function spence_function(const T&: x) -> float {
                 return detail::Fn<float>::spence_function(static_cast<float>(x));
             } end function spence_function
 
             template <typename T>
             requires detail::MathValue<T>
-            function spence_function(const T&: x) -> T {
+            constexpr function spence_function(const T&: x) -> T {
                 return detail::Fn<T>::spence_function(x);
             } end function spence_function
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function spence_integral(const T&: x) -> float {
+            constexpr function spence_integral(const T&: x) -> float {
                 return detail::Fn<float>::spence_integral(static_cast<float>(x));
             } end function spence_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function spence_integral(const T&: x) -> T {
+            constexpr function spence_integral(const T&: x) -> T {
                 return detail::Fn<T>::spence_integral(x);
             } end function spence_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function airy_ai(const T&: x) -> float {
+            constexpr function airy_ai(const T&: x) -> float {
                 return detail::Fn<float>::airy_ai(static_cast<float>(x));
             } end function airy_ai
 
             template <typename T>
             requires detail::MathValue<T>
-            function airy_ai(const T&: x) -> T {
+            constexpr function airy_ai(const T&: x) -> T {
                 return detail::Fn<T>::airy_ai(x);
             } end function airy_ai
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function airy_bi(const T&: x) -> float {
+            constexpr function airy_bi(const T&: x) -> float {
                 return detail::Fn<float>::airy_bi(static_cast<float>(x));
             } end function airy_bi
 
             template <typename T>
             requires detail::MathValue<T>
-            function airy_bi(const T&: x) -> T {
+            constexpr function airy_bi(const T&: x) -> T {
                 return detail::Fn<T>::airy_bi(x);
             } end function airy_bi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function scorer_gi(const T&: x) -> float {
+            constexpr function scorer_gi(const T&: x) -> float {
                 return detail::Fn<float>::scorer_gi(static_cast<float>(x));
             } end function scorer_gi
 
             template <typename T>
             requires detail::MathValue<T>
-            function scorer_gi(const T&: x) -> T {
+            constexpr function scorer_gi(const T&: x) -> T {
                 return detail::Fn<T>::scorer_gi(x);
             } end function scorer_gi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function scorer_hi(const T&: x) -> float {
+            constexpr function scorer_hi(const T&: x) -> float {
                 return detail::Fn<float>::scorer_hi(static_cast<float>(x));
             } end function scorer_hi
 
             template <typename T>
             requires detail::MathValue<T>
-            function scorer_hi(const T&: x) -> T {
+            constexpr function scorer_hi(const T&: x) -> T {
                 return detail::Fn<T>::scorer_hi(x);
             } end function scorer_hi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function elliptic_k(const T&: x) -> float {
+            constexpr function elliptic_k(const T&: x) -> float {
                 return detail::Fn<float>::elliptic_k(static_cast<float>(x));
             } end function elliptic_k
 
             template <typename T>
             requires detail::MathValue<T>
-            function elliptic_k(const T&: x) -> T {
+            constexpr function elliptic_k(const T&: x) -> T {
                 return detail::Fn<T>::elliptic_k(x);
             } end function elliptic_k
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function elliptic_e(const T&: x) -> float {
+            constexpr function elliptic_e(const T&: x) -> float {
                 return detail::Fn<float>::elliptic_e(static_cast<float>(x));
             } end function elliptic_e
 
             template <typename T>
             requires detail::MathValue<T>
-            function elliptic_e(const T&: x) -> T {
+            constexpr function elliptic_e(const T&: x) -> T {
                 return detail::Fn<T>::elliptic_e(x);
             } end function elliptic_e
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lambert_w(const T&: x) -> float {
+            constexpr function lambert_w(const T&: x) -> float {
                 return detail::Fn<float>::lambert_w(static_cast<float>(x));
             } end function lambert_w
 
             template <typename T>
             requires detail::MathValue<T>
-            function lambert_w(const T&: x) -> T {
+            constexpr function lambert_w(const T&: x) -> T {
                 return detail::Fn<T>::lambert_w(x);
             } end function lambert_w
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lambert_w0(const T&: x) -> float {
+            constexpr function lambert_w0(const T&: x) -> float {
                 return detail::Fn<float>::lambert_w0(static_cast<float>(x));
             } end function lambert_w0
 
             template <typename T>
             requires detail::MathValue<T>
-            function lambert_w0(const T&: x) -> T {
+            constexpr function lambert_w0(const T&: x) -> T {
                 return detail::Fn<T>::lambert_w0(x);
             } end function lambert_w0
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lambert_wm1(const T&: x) -> float {
+            constexpr function lambert_wm1(const T&: x) -> float {
                 return detail::Fn<float>::lambert_wm1(static_cast<float>(x));
             } end function lambert_wm1
 
             template <typename T>
             requires detail::MathValue<T>
-            function lambert_wm1(const T&: x) -> T {
+            constexpr function lambert_wm1(const T&: x) -> T {
                 return detail::Fn<T>::lambert_wm1(x);
             } end function lambert_wm1
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function fresnel_c(const T&: x) -> float {
+            constexpr function fresnel_c(const T&: x) -> float {
                 return detail::Fn<float>::fresnel_c(static_cast<float>(x));
             } end function fresnel_c
 
             template <typename T>
             requires detail::MathValue<T>
-            function fresnel_c(const T&: x) -> T {
+            constexpr function fresnel_c(const T&: x) -> T {
                 return detail::Fn<T>::fresnel_c(x);
             } end function fresnel_c
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function fresnel_s(const T&: x) -> float {
+            constexpr function fresnel_s(const T&: x) -> float {
                 return detail::Fn<float>::fresnel_s(static_cast<float>(x));
             } end function fresnel_s
 
             template <typename T>
             requires detail::MathValue<T>
-            function fresnel_s(const T&: x) -> T {
+            constexpr function fresnel_s(const T&: x) -> T {
                 return detail::Fn<T>::fresnel_s(x);
             } end function fresnel_s
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sin_integral(const T&: x) -> float {
+            constexpr function sin_integral(const T&: x) -> float {
                 return detail::Fn<float>::sin_integral(static_cast<float>(x));
             } end function sin_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function sin_integral(const T&: x) -> T {
+            constexpr function sin_integral(const T&: x) -> T {
                 return detail::Fn<T>::sin_integral(x);
             } end function sin_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function cos_integral(const T&: x) -> float {
+            constexpr function cos_integral(const T&: x) -> float {
                 return detail::Fn<float>::cos_integral(static_cast<float>(x));
             } end function cos_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function cos_integral(const T&: x) -> T {
+            constexpr function cos_integral(const T&: x) -> T {
                 return detail::Fn<T>::cos_integral(x);
             } end function cos_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function sinh_integral(const T&: x) -> float {
+            constexpr function sinh_integral(const T&: x) -> float {
                 return detail::Fn<float>::sinh_integral(static_cast<float>(x));
             } end function sinh_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function sinh_integral(const T&: x) -> T {
+            constexpr function sinh_integral(const T&: x) -> T {
                 return detail::Fn<T>::sinh_integral(x);
             } end function sinh_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function cosh_integral(const T&: x) -> float {
+            constexpr function cosh_integral(const T&: x) -> float {
                 return detail::Fn<float>::cosh_integral(static_cast<float>(x));
             } end function cosh_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function cosh_integral(const T&: x) -> T {
+            constexpr function cosh_integral(const T&: x) -> T {
                 return detail::Fn<T>::cosh_integral(x);
             } end function cosh_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function exp_integral(const T&: x) -> float {
+            constexpr function exp_integral(const T&: x) -> float {
                 return detail::Fn<float>::exp_integral(static_cast<float>(x));
             } end function exp_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function exp_integral(const T&: x) -> T {
+            constexpr function exp_integral(const T&: x) -> T {
                 return detail::Fn<T>::exp_integral(x);
             } end function exp_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log_integral(const T&: x) -> float {
+            constexpr function log_integral(const T&: x) -> float {
                 return detail::Fn<float>::log_integral(static_cast<float>(x));
             } end function log_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function log_integral(const T&: x) -> T {
+            constexpr function log_integral(const T&: x) -> T {
                 return detail::Fn<T>::log_integral(x);
             } end function log_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function clausen_integral(const T&: x) -> float {
+            constexpr function clausen_integral(const T&: x) -> float {
                 return detail::Fn<float>::clausen_integral(static_cast<float>(x));
             } end function clausen_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function clausen_integral(const T&: x) -> T {
+            constexpr function clausen_integral(const T&: x) -> T {
                 return detail::Fn<T>::clausen_integral(x);
             } end function clausen_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function floor(const T&: x) -> float {
+            constexpr function floor(const T&: x) -> float {
                 return detail::Fn<float>::floor(static_cast<float>(x));
             } end function floor
 
             template <typename T>
             requires detail::MathValue<T>
-            function floor(const T&: x) -> T {
+            constexpr function floor(const T&: x) -> T {
                 return detail::Fn<T>::floor(x);
             } end function floor
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function ceiling(const T&: x) -> float {
+            constexpr function ceiling(const T&: x) -> float {
                 return detail::Fn<float>::ceiling(static_cast<float>(x));
             } end function ceiling
 
             template <typename T>
             requires detail::MathValue<T>
-            function ceiling(const T&: x) -> T {
+            constexpr function ceiling(const T&: x) -> T {
                 return detail::Fn<T>::ceiling(x);
             } end function ceiling
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function round(const T&: x) -> float {
+            constexpr function round(const T&: x) -> float {
                 return detail::Fn<float>::round(static_cast<float>(x));
             } end function round
 
             template <typename T>
             requires detail::MathValue<T>
-            function round(const T&: x) -> T {
+            constexpr function round(const T&: x) -> T {
                 return detail::Fn<T>::round(x);
             } end function round
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function trunc(const T&: x) -> float {
+            constexpr function trunc(const T&: x) -> float {
                 return detail::Fn<float>::trunc(static_cast<float>(x));
             } end function trunc
 
             template <typename T>
             requires detail::MathValue<T>
-            function trunc(const T&: x) -> T {
+            constexpr function trunc(const T&: x) -> T {
                 return detail::Fn<T>::trunc(x);
             } end function trunc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function fractional_part(const T&: x) -> float {
+            constexpr function fractional_part(const T&: x) -> float {
                 return detail::Fn<float>::fractional_part(static_cast<float>(x));
             } end function fractional_part
 
             template <typename T>
             requires detail::MathValue<T>
-            function fractional_part(const T&: x) -> T {
+            constexpr function fractional_part(const T&: x) -> T {
                 return detail::Fn<T>::fractional_part(x);
             } end function fractional_part
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log(const T&: x) -> float {
+            constexpr function log(const T&: x) -> float {
                 return detail::Fn<float>::ln(static_cast<float>(x));
             } end function log
 
             template <typename T>
             requires detail::MathValue<T>
-            function log(const T&: x) -> T {
+            constexpr function log(const T&: x) -> T {
                 return detail::Fn<T>::ln(x);
             } end function log
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function asin(const T&: x) -> float {
+            constexpr function asin(const T&: x) -> float {
                 return detail::Fn<float>::arcsin(static_cast<float>(x));
             } end function asin
 
             template <typename T>
             requires detail::MathValue<T>
-            function asin(const T&: x) -> T {
+            constexpr function asin(const T&: x) -> T {
                 return detail::Fn<T>::arcsin(x);
             } end function asin
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function acos(const T&: x) -> float {
+            constexpr function acos(const T&: x) -> float {
                 return detail::Fn<float>::arccos(static_cast<float>(x));
             } end function acos
 
             template <typename T>
             requires detail::MathValue<T>
-            function acos(const T&: x) -> T {
+            constexpr function acos(const T&: x) -> T {
                 return detail::Fn<T>::arccos(x);
             } end function acos
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function atan(const T&: x) -> float {
+            constexpr function atan(const T&: x) -> float {
                 return detail::Fn<float>::arctan(static_cast<float>(x));
             } end function atan
 
             template <typename T>
             requires detail::MathValue<T>
-            function atan(const T&: x) -> T {
+            constexpr function atan(const T&: x) -> T {
                 return detail::Fn<T>::arctan(x);
             } end function atan
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function asinh(const T&: x) -> float {
+            constexpr function asinh(const T&: x) -> float {
                 return detail::Fn<float>::arcsinh(static_cast<float>(x));
             } end function asinh
 
             template <typename T>
             requires detail::MathValue<T>
-            function asinh(const T&: x) -> T {
+            constexpr function asinh(const T&: x) -> T {
                 return detail::Fn<T>::arcsinh(x);
             } end function asinh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function acosh(const T&: x) -> float {
+            constexpr function acosh(const T&: x) -> float {
                 return detail::Fn<float>::arccosh(static_cast<float>(x));
             } end function acosh
 
             template <typename T>
             requires detail::MathValue<T>
-            function acosh(const T&: x) -> T {
+            constexpr function acosh(const T&: x) -> T {
                 return detail::Fn<T>::arccosh(x);
             } end function acosh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function atanh(const T&: x) -> float {
+            constexpr function atanh(const T&: x) -> float {
                 return detail::Fn<float>::arctanh(static_cast<float>(x));
             } end function atanh
 
             template <typename T>
             requires detail::MathValue<T>
-            function atanh(const T&: x) -> T {
+            constexpr function atanh(const T&: x) -> T {
                 return detail::Fn<T>::arctanh(x);
             } end function atanh
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function asec(const T&: x) -> float {
+            constexpr function asec(const T&: x) -> float {
                 return detail::Fn<float>::arcsec(static_cast<float>(x));
             } end function asec
 
             template <typename T>
             requires detail::MathValue<T>
-            function asec(const T&: x) -> T {
+            constexpr function asec(const T&: x) -> T {
                 return detail::Fn<T>::arcsec(x);
             } end function asec
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function acsc(const T&: x) -> float {
+            constexpr function acsc(const T&: x) -> float {
                 return detail::Fn<float>::arccsc(static_cast<float>(x));
             } end function acsc
 
             template <typename T>
             requires detail::MathValue<T>
-            function acsc(const T&: x) -> T {
+            constexpr function acsc(const T&: x) -> T {
                 return detail::Fn<T>::arccsc(x);
             } end function acsc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function acot(const T&: x) -> float {
+            constexpr function acot(const T&: x) -> float {
                 return detail::Fn<float>::arccot(static_cast<float>(x));
             } end function acot
 
             template <typename T>
             requires detail::MathValue<T>
-            function acot(const T&: x) -> T {
+            constexpr function acot(const T&: x) -> T {
                 return detail::Fn<T>::arccot(x);
             } end function acot
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function asech(const T&: x) -> float {
+            constexpr function asech(const T&: x) -> float {
                 return detail::Fn<float>::arcsech(static_cast<float>(x));
             } end function asech
 
             template <typename T>
             requires detail::MathValue<T>
-            function asech(const T&: x) -> T {
+            constexpr function asech(const T&: x) -> T {
                 return detail::Fn<T>::arcsech(x);
             } end function asech
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function acsch(const T&: x) -> float {
+            constexpr function acsch(const T&: x) -> float {
                 return detail::Fn<float>::arccsch(static_cast<float>(x));
             } end function acsch
 
             template <typename T>
             requires detail::MathValue<T>
-            function acsch(const T&: x) -> T {
+            constexpr function acsch(const T&: x) -> T {
                 return detail::Fn<T>::arccsch(x);
             } end function acsch
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function acoth(const T&: x) -> float {
+            constexpr function acoth(const T&: x) -> float {
                 return detail::Fn<float>::arccoth(static_cast<float>(x));
             } end function acoth
 
             template <typename T>
             requires detail::MathValue<T>
-            function acoth(const T&: x) -> T {
+            constexpr function acoth(const T&: x) -> T {
                 return detail::Fn<T>::arccoth(x);
             } end function acoth
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function ceil(const T&: x) -> float {
+            constexpr function ceil(const T&: x) -> float {
                 return detail::Fn<float>::ceiling(static_cast<float>(x));
             } end function ceil
 
             template <typename T>
             requires detail::MathValue<T>
-            function ceil(const T&: x) -> T {
+            constexpr function ceil(const T&: x) -> T {
                 return detail::Fn<T>::ceiling(x);
             } end function ceil
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function atan2(const T&: x, const T&: y) -> float {
+            constexpr function atan2(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::atan2(static_cast<float>(x), static_cast<float>(y));
             } end function atan2
 
             template <typename T>
             requires detail::RealValue<T>
-            function atan2(const T&: x, const T&: y) -> T {
+            constexpr function atan2(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::atan2(x, y);
             } end function atan2
 
             template <typename T, typename U>
             requires detail::MixedFloatArgument<T, U>
-            function atan2(const T&: x, const U&: y) -> T {
+            constexpr function atan2(const T&: x, const U&: y) -> T {
                 return detail::Fn<T>::atan2(x, static_cast<T>(y));
             } end function atan2
 
             template <typename T, typename U>
             requires detail::IntegerThenFloat<T, U>
-            function atan2(const T&: x, const U&: y) -> U {
+            constexpr function atan2(const T&: x, const U&: y) -> U {
                 return detail::Fn<U>::atan2(static_cast<U>(x), y);
             } end function atan2
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function pow(const T&: x, const T&: y) -> float {
+            constexpr function pow(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::pow(static_cast<float>(x), static_cast<float>(y));
             } end function pow
 
             template <typename T>
             requires detail::MathValue<T>
-            function pow(const T&: x, const T&: y) -> T {
+            constexpr function pow(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::pow(x, y);
             } end function pow
 
             template <typename T, typename U>
             requires detail::MixedFloatArgument<T, U>
-            function pow(const T&: x, const U&: y) -> T {
+            constexpr function pow(const T&: x, const U&: y) -> T {
                 return detail::Fn<T>::pow(x, static_cast<T>(y));
             } end function pow
 
             template <typename T, typename U>
             requires detail::IntegerThenFloat<T, U>
-            function pow(const T&: x, const U&: y) -> U {
+            constexpr function pow(const T&: x, const U&: y) -> U {
                 return detail::Fn<U>::pow(static_cast<U>(x), y);
             } end function pow
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log(const T&: x, const T&: y) -> float {
+            constexpr function log(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::log(static_cast<float>(x), static_cast<float>(y));
             } end function log
 
             template <typename T>
             requires detail::MathValue<T>
-            function log(const T&: x, const T&: y) -> T {
+            constexpr function log(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::log(x, y);
             } end function log
 
             template <typename T, typename U>
             requires detail::MixedFloatArgument<T, U>
-            function log(const T&: x, const U&: y) -> T {
+            constexpr function log(const T&: x, const U&: y) -> T {
                 return detail::Fn<T>::log(x, static_cast<T>(y));
             } end function log
 
             template <typename T, typename U>
             requires detail::IntegerThenFloat<T, U>
-            function log(const T&: x, const U&: y) -> U {
+            constexpr function log(const T&: x, const U&: y) -> U {
                 return detail::Fn<U>::log(static_cast<U>(x), y);
             } end function log
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function nth_root(const T&: x, const T&: y) -> float {
+            constexpr function nth_root(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::nth_root(static_cast<float>(x), static_cast<float>(y));
             } end function nth_root
 
             template <typename T>
             requires detail::RealValue<T>
-            function nth_root(const T&: x, const T&: y) -> T {
+            constexpr function nth_root(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::nth_root(x, y);
             } end function nth_root
 
             template <typename T, typename U>
             requires detail::MixedFloatArgument<T, U>
-            function nth_root(const T&: x, const U&: y) -> T {
+            constexpr function nth_root(const T&: x, const U&: y) -> T {
                 return detail::Fn<T>::nth_root(x, static_cast<T>(y));
             } end function nth_root
 
             template <typename T, typename U>
             requires detail::IntegerThenFloat<T, U>
-            function nth_root(const T&: x, const U&: y) -> U {
+            constexpr function nth_root(const T&: x, const U&: y) -> U {
                 return detail::Fn<U>::nth_root(static_cast<U>(x), y);
             } end function nth_root
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function fmod(const T&: x, const T&: y) -> float {
+            constexpr function fmod(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::fmod(static_cast<float>(x), static_cast<float>(y));
             } end function fmod
 
             template <typename T>
             requires detail::RealValue<T>
-            function fmod(const T&: x, const T&: y) -> T {
+            constexpr function fmod(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::fmod(x, y);
             } end function fmod
 
             template <typename T, typename U>
             requires detail::MixedFloatArgument<T, U>
-            function fmod(const T&: x, const U&: y) -> T {
+            constexpr function fmod(const T&: x, const U&: y) -> T {
                 return detail::Fn<T>::fmod(x, static_cast<T>(y));
             } end function fmod
 
             template <typename T, typename U>
             requires detail::IntegerThenFloat<T, U>
-            function fmod(const T&: x, const U&: y) -> U {
+            constexpr function fmod(const T&: x, const U&: y) -> U {
                 return detail::Fn<U>::fmod(static_cast<U>(x), y);
             } end function fmod
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function remainder(const T&: x, const T&: y) -> float {
+            constexpr function remainder(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::remainder(static_cast<float>(x), static_cast<float>(y));
             } end function remainder
 
             template <typename T>
             requires detail::RealValue<T>
-            function remainder(const T&: x, const T&: y) -> T {
+            constexpr function remainder(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::remainder(x, y);
             } end function remainder
 
             template <typename T, typename U>
             requires detail::MixedFloatArgument<T, U>
-            function remainder(const T&: x, const U&: y) -> T {
+            constexpr function remainder(const T&: x, const U&: y) -> T {
                 return detail::Fn<T>::remainder(x, static_cast<T>(y));
             } end function remainder
 
             template <typename T, typename U>
             requires detail::IntegerThenFloat<T, U>
-            function remainder(const T&: x, const U&: y) -> U {
+            constexpr function remainder(const T&: x, const U&: y) -> U {
                 return detail::Fn<U>::remainder(static_cast<U>(x), y);
             } end function remainder
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function mod_floor(const T&: x, const T&: y) -> float {
+            constexpr function mod_floor(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::mod_floor(static_cast<float>(x), static_cast<float>(y));
             } end function mod_floor
 
             template <typename T>
             requires detail::RealValue<T>
-            function mod_floor(const T&: x, const T&: y) -> T {
+            constexpr function mod_floor(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::mod_floor(x, y);
             } end function mod_floor
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function mod_euclid(const T&: x, const T&: y) -> float {
+            constexpr function mod_euclid(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::mod_euclid(static_cast<float>(x), static_cast<float>(y));
             } end function mod_euclid
 
             template <typename T>
             requires detail::RealValue<T>
-            function mod_euclid(const T&: x, const T&: y) -> T {
+            constexpr function mod_euclid(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::mod_euclid(x, y);
             } end function mod_euclid
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function generalized_erf(const T&: x, const T&: y) -> float {
+            constexpr function generalized_erf(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::generalized_erf(static_cast<float>(x), static_cast<float>(y));
             } end function generalized_erf
 
             template <typename T>
             requires detail::MathValue<T>
-            function generalized_erf(const T&: x, const T&: y) -> T {
+            constexpr function generalized_erf(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::generalized_erf(x, y);
             } end function generalized_erf
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function generalized_erfc(const T&: x, const T&: y) -> float {
+            constexpr function generalized_erfc(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::generalized_erfc(static_cast<float>(x), static_cast<float>(y));
             } end function generalized_erfc
 
             template <typename T>
             requires detail::MathValue<T>
-            function generalized_erfc(const T&: x, const T&: y) -> T {
+            constexpr function generalized_erfc(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::generalized_erfc(x, y);
             } end function generalized_erfc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function beta(const T&: x, const T&: y) -> float {
+            constexpr function beta(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::beta(static_cast<float>(x), static_cast<float>(y));
             } end function beta
 
             template <typename T>
             requires detail::MathValue<T>
-            function beta(const T&: x, const T&: y) -> T {
+            constexpr function beta(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::beta(x, y);
             } end function beta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log_beta(const T&: x, const T&: y) -> float {
+            constexpr function log_beta(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::log_beta(static_cast<float>(x), static_cast<float>(y));
             } end function log_beta
 
             template <typename T>
             requires detail::MathValue<T>
-            function log_beta(const T&: x, const T&: y) -> T {
+            constexpr function log_beta(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::log_beta(x, y);
             } end function log_beta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log_abs_beta(const T&: x, const T&: y) -> float {
+            constexpr function log_abs_beta(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::log_abs_beta(static_cast<float>(x), static_cast<float>(y));
             } end function log_abs_beta
 
             template <typename T>
             requires detail::MathValue<T>
-            function log_abs_beta(const T&: x, const T&: y) -> T {
+            constexpr function log_abs_beta(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::log_abs_beta(x, y);
             } end function log_abs_beta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function legendre_chi(const T&: x, const T&: y) -> float {
+            constexpr function legendre_chi(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::legendre_chi(static_cast<float>(x), static_cast<float>(y));
             } end function legendre_chi
 
             template <typename T>
             requires detail::MathValue<T>
-            function legendre_chi(const T&: x, const T&: y) -> T {
+            constexpr function legendre_chi(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::legendre_chi(x, y);
             } end function legendre_chi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function hurwitz_zeta(const T&: x, const T&: y) -> float {
+            constexpr function hurwitz_zeta(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::hurwitz_zeta(static_cast<float>(x), static_cast<float>(y));
             } end function hurwitz_zeta
 
             template <typename T>
             requires detail::MathValue<T>
-            function hurwitz_zeta(const T&: x, const T&: y) -> T {
+            constexpr function hurwitz_zeta(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::hurwitz_zeta(x, y);
             } end function hurwitz_zeta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function polylog(const T&: x, const T&: y) -> float {
+            constexpr function polylog(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::polylog(static_cast<float>(x), static_cast<float>(y));
             } end function polylog
 
             template <typename T>
             requires detail::MathValue<T>
-            function polylog(const T&: x, const T&: y) -> T {
+            constexpr function polylog(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::polylog(x, y);
             } end function polylog
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function carlson_rc(const T&: x, const T&: y) -> float {
+            constexpr function carlson_rc(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::carlson_rc(static_cast<float>(x), static_cast<float>(y));
             } end function carlson_rc
 
             template <typename T>
             requires detail::MathValue<T>
-            function carlson_rc(const T&: x, const T&: y) -> T {
+            constexpr function carlson_rc(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::carlson_rc(x, y);
             } end function carlson_rc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function elliptic_e(const T&: x, const T&: y) -> float {
+            constexpr function elliptic_e(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::elliptic_e(static_cast<float>(x), static_cast<float>(y));
             } end function elliptic_e
 
             template <typename T>
             requires detail::MathValue<T>
-            function elliptic_e(const T&: x, const T&: y) -> T {
+            constexpr function elliptic_e(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::elliptic_e(x, y);
             } end function elliptic_e
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function elliptic_f(const T&: x, const T&: y) -> float {
+            constexpr function elliptic_f(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::elliptic_f(static_cast<float>(x), static_cast<float>(y));
             } end function elliptic_f
 
             template <typename T>
             requires detail::MathValue<T>
-            function elliptic_f(const T&: x, const T&: y) -> T {
+            constexpr function elliptic_f(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::elliptic_f(x, y);
             } end function elliptic_f
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function elliptic_pi(const T&: x, const T&: y) -> float {
+            constexpr function elliptic_pi(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::elliptic_pi(static_cast<float>(x), static_cast<float>(y));
             } end function elliptic_pi
 
             template <typename T>
             requires detail::MathValue<T>
-            function elliptic_pi(const T&: x, const T&: y) -> T {
+            constexpr function elliptic_pi(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::elliptic_pi(x, y);
             } end function elliptic_pi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_am(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_am(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_am(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_am
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_am(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_am(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_am(x, y);
             } end function jacobi_am
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_sn(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_sn(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_sn(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_sn
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_sn(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_sn(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_sn(x, y);
             } end function jacobi_sn
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_cn(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_cn(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_cn(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_cn
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_cn(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_cn(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_cn(x, y);
             } end function jacobi_cn
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_dn(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_dn(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_dn(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_dn
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_dn(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_dn(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_dn(x, y);
             } end function jacobi_dn
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_ns(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_ns(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_ns(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_ns
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_ns(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_ns(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_ns(x, y);
             } end function jacobi_ns
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_nc(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_nc(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_nc(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_nc
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_nc(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_nc(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_nc(x, y);
             } end function jacobi_nc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_nd(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_nd(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_nd(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_nd
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_nd(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_nd(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_nd(x, y);
             } end function jacobi_nd
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_sc(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_sc(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_sc(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_sc
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_sc(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_sc(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_sc(x, y);
             } end function jacobi_sc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_sd(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_sd(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_sd(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_sd
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_sd(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_sd(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_sd(x, y);
             } end function jacobi_sd
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_cs(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_cs(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_cs(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_cs
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_cs(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_cs(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_cs(x, y);
             } end function jacobi_cs
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_cd(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_cd(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_cd(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_cd
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_cd(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_cd(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_cd(x, y);
             } end function jacobi_cd
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_ds(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_ds(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_ds(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_ds
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_ds(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_ds(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_ds(x, y);
             } end function jacobi_ds
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function jacobi_dc(const T&: x, const T&: y) -> float {
+            constexpr function jacobi_dc(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::jacobi_dc(static_cast<float>(x), static_cast<float>(y));
             } end function jacobi_dc
 
             template <typename T>
             requires detail::MathValue<T>
-            function jacobi_dc(const T&: x, const T&: y) -> T {
+            constexpr function jacobi_dc(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::jacobi_dc(x, y);
             } end function jacobi_dc
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function generalized_gaussian_integral(const T&: x, const T&: y) -> float {
+            constexpr function generalized_gaussian_integral(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::generalized_gaussian_integral(static_cast<float>(x), static_cast<float>(y));
             } end function generalized_gaussian_integral
 
             template <typename T>
             requires detail::RealValue<T>
-            function generalized_gaussian_integral(const T&: x, const T&: y) -> T {
+            constexpr function generalized_gaussian_integral(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::generalized_gaussian_integral(x, y);
             } end function generalized_gaussian_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function regularized_gamma_p(const T&: x, const T&: y) -> float {
+            constexpr function regularized_gamma_p(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::regularized_gamma_p(static_cast<float>(x), static_cast<float>(y));
             } end function regularized_gamma_p
 
             template <typename T>
             requires detail::MathValue<T>
-            function regularized_gamma_p(const T&: x, const T&: y) -> T {
+            constexpr function regularized_gamma_p(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::regularized_gamma_p(x, y);
             } end function regularized_gamma_p
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function regularized_gamma_q(const T&: x, const T&: y) -> float {
+            constexpr function regularized_gamma_q(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::regularized_gamma_q(static_cast<float>(x), static_cast<float>(y));
             } end function regularized_gamma_q
 
             template <typename T>
             requires detail::MathValue<T>
-            function regularized_gamma_q(const T&: x, const T&: y) -> T {
+            constexpr function regularized_gamma_q(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::regularized_gamma_q(x, y);
             } end function regularized_gamma_q
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lower_incomplete_gamma(const T&: x, const T&: y) -> float {
+            constexpr function lower_incomplete_gamma(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::lower_incomplete_gamma(static_cast<float>(x), static_cast<float>(y));
             } end function lower_incomplete_gamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function lower_incomplete_gamma(const T&: x, const T&: y) -> T {
+            constexpr function lower_incomplete_gamma(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::lower_incomplete_gamma(x, y);
             } end function lower_incomplete_gamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function upper_incomplete_gamma(const T&: x, const T&: y) -> float {
+            constexpr function upper_incomplete_gamma(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::upper_incomplete_gamma(static_cast<float>(x), static_cast<float>(y));
             } end function upper_incomplete_gamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function upper_incomplete_gamma(const T&: x, const T&: y) -> T {
+            constexpr function upper_incomplete_gamma(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::upper_incomplete_gamma(x, y);
             } end function upper_incomplete_gamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inverse_regularized_gamma_p(const T&: x, const T&: y) -> float {
+            constexpr function inverse_regularized_gamma_p(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::inverse_regularized_gamma_p(static_cast<float>(x), static_cast<float>(y));
             } end function inverse_regularized_gamma_p
 
             template <typename T>
             requires detail::RealValue<T>
-            function inverse_regularized_gamma_p(const T&: x, const T&: y) -> T {
+            constexpr function inverse_regularized_gamma_p(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::inverse_regularized_gamma_p(x, y);
             } end function inverse_regularized_gamma_p
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inverse_regularized_gamma_q(const T&: x, const T&: y) -> float {
+            constexpr function inverse_regularized_gamma_q(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::inverse_regularized_gamma_q(static_cast<float>(x), static_cast<float>(y));
             } end function inverse_regularized_gamma_q
 
             template <typename T>
             requires detail::RealValue<T>
-            function inverse_regularized_gamma_q(const T&: x, const T&: y) -> T {
+            constexpr function inverse_regularized_gamma_q(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::inverse_regularized_gamma_q(x, y);
             } end function inverse_regularized_gamma_q
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function rising_pochhammer(const T&: x, const T&: y) -> float {
+            constexpr function rising_pochhammer(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::rising_pochhammer(static_cast<float>(x), static_cast<float>(y));
             } end function rising_pochhammer
 
             template <typename T>
             requires detail::MathValue<T>
-            function rising_pochhammer(const T&: x, const T&: y) -> T {
+            constexpr function rising_pochhammer(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::rising_pochhammer(x, y);
             } end function rising_pochhammer
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function falling_pochhammer(const T&: x, const T&: y) -> float {
+            constexpr function falling_pochhammer(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::falling_pochhammer(static_cast<float>(x), static_cast<float>(y));
             } end function falling_pochhammer
 
             template <typename T>
             requires detail::MathValue<T>
-            function falling_pochhammer(const T&: x, const T&: y) -> T {
+            constexpr function falling_pochhammer(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::falling_pochhammer(x, y);
             } end function falling_pochhammer
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function permutation(const T&: x, const T&: y) -> float {
+            constexpr function permutation(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::permutation(static_cast<float>(x), static_cast<float>(y));
             } end function permutation
 
             template <typename T>
             requires detail::MathValue<T>
-            function permutation(const T&: x, const T&: y) -> T {
+            constexpr function permutation(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::permutation(x, y);
             } end function permutation
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function combination(const T&: x, const T&: y) -> float {
+            constexpr function combination(const T&: x, const T&: y) -> float {
                 return detail::Fn<float>::combination(static_cast<float>(x), static_cast<float>(y));
             } end function combination
 
             template <typename T>
             requires detail::MathValue<T>
-            function combination(const T&: x, const T&: y) -> T {
+            constexpr function combination(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::combination(x, y);
             } end function combination
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function atan(const T&: y, const T&: x) -> float {
+            constexpr function atan(const T&: y, const T&: x) -> float {
                 return detail::Fn<float>::atan2(static_cast<float>(y), static_cast<float>(x));
             } end function atan
 
             template <typename T>
             requires detail::RealValue<T>
-            function atan(const T&: y, const T&: x) -> T {
+            constexpr function atan(const T&: y, const T&: x) -> T {
                 return detail::Fn<T>::atan2(y, x);
             } end function atan
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function pow(const T&: x, long int: n) -> float {
+            constexpr function pow(const T&: x, long int: n) -> float {
                 return detail::Fn<float>::pow(static_cast<float>(x), n);
             } end function pow
 
             template <typename T>
             requires detail::MathValue<T>
-            function pow(const T&: x, long int: n) -> T {
+            constexpr function pow(const T&: x, long int: n) -> T {
                 return detail::Fn<T>::pow(x, n);
             } end function pow
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function nth_root(const T&: x, unsigned long int: n) -> float {
+            constexpr function nth_root(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::nth_root(static_cast<float>(x), n);
             } end function nth_root
 
             template <typename T>
             requires detail::MathValue<T>
-            function nth_root(const T&: x, unsigned long int: n) -> T {
+            constexpr function nth_root(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::nth_root(x, n);
             } end function nth_root
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function polygamma(const T&: x, unsigned long int: n) -> float {
+            constexpr function polygamma(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::polygamma(static_cast<float>(x), n);
             } end function polygamma
 
             template <typename T>
             requires detail::MathValue<T>
-            function polygamma(const T&: x, unsigned long int: n) -> T {
+            constexpr function polygamma(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::polygamma(x, n);
             } end function polygamma
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function chebyshev_t(const T&: x, unsigned long int: n) -> float {
+            constexpr function chebyshev_t(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::chebyshev_t(static_cast<float>(x), n);
             } end function chebyshev_t
 
             template <typename T>
             requires detail::MathValue<T>
-            function chebyshev_t(const T&: x, unsigned long int: n) -> T {
+            constexpr function chebyshev_t(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::chebyshev_t(x, n);
             } end function chebyshev_t
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function chebyshev_u(const T&: x, unsigned long int: n) -> float {
+            constexpr function chebyshev_u(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::chebyshev_u(static_cast<float>(x), n);
             } end function chebyshev_u
 
             template <typename T>
             requires detail::MathValue<T>
-            function chebyshev_u(const T&: x, unsigned long int: n) -> T {
+            constexpr function chebyshev_u(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::chebyshev_u(x, n);
             } end function chebyshev_u
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function chebyshev_v(const T&: x, unsigned long int: n) -> float {
+            constexpr function chebyshev_v(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::chebyshev_v(static_cast<float>(x), n);
             } end function chebyshev_v
 
             template <typename T>
             requires detail::MathValue<T>
-            function chebyshev_v(const T&: x, unsigned long int: n) -> T {
+            constexpr function chebyshev_v(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::chebyshev_v(x, n);
             } end function chebyshev_v
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function chebyshev_w(const T&: x, unsigned long int: n) -> float {
+            constexpr function chebyshev_w(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::chebyshev_w(static_cast<float>(x), n);
             } end function chebyshev_w
 
             template <typename T>
             requires detail::MathValue<T>
-            function chebyshev_w(const T&: x, unsigned long int: n) -> T {
+            constexpr function chebyshev_w(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::chebyshev_w(x, n);
             } end function chebyshev_w
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function fibonacci(const T&: x) -> float {
+            constexpr function fibonacci(const T&: x) -> float {
                 return detail::Fn<float>::fibonacci(static_cast<float>(x));
             } end function fibonacci
 
             template <typename T>
             requires detail::RealValue<T>
-            function fibonacci(const T&: x) -> T {
+            constexpr function fibonacci(const T&: x) -> T {
                 return detail::Fn<T>::fibonacci(x);
             } end function fibonacci
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lucas(const T&: x) -> float {
+            constexpr function lucas(const T&: x) -> float {
                 return detail::Fn<float>::lucas(static_cast<float>(x));
             } end function lucas
 
             template <typename T>
             requires detail::RealValue<T>
-            function lucas(const T&: x) -> T {
+            constexpr function lucas(const T&: x) -> T {
                 return detail::Fn<T>::lucas(x);
             } end function lucas
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function fibonacci_polynomial(const T&: x, unsigned long int: n) -> float {
+            constexpr function fibonacci_polynomial(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::fibonacci_polynomial(static_cast<float>(x), n);
             } end function fibonacci_polynomial
 
             template <typename T>
             requires detail::MathValue<T>
-            function fibonacci_polynomial(const T&: x, unsigned long int: n) -> T {
+            constexpr function fibonacci_polynomial(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::fibonacci_polynomial(x, n);
             } end function fibonacci_polynomial
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lucas_polynomial(const T&: x, unsigned long int: n) -> float {
+            constexpr function lucas_polynomial(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::lucas_polynomial(static_cast<float>(x), n);
             } end function lucas_polynomial
 
             template <typename T>
             requires detail::MathValue<T>
-            function lucas_polynomial(const T&: x, unsigned long int: n) -> T {
+            constexpr function lucas_polynomial(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::lucas_polynomial(x, n);
             } end function lucas_polynomial
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function legendre_p(const T&: x, unsigned long int: n) -> float {
+            constexpr function legendre_p(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::legendre_p(static_cast<float>(x), n);
             } end function legendre_p
 
             template <typename T>
             requires detail::MathValue<T>
-            function legendre_p(const T&: x, unsigned long int: n) -> T {
+            constexpr function legendre_p(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::legendre_p(x, n);
             } end function legendre_p
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function legendre_q(const T&: x, unsigned long int: n) -> float {
+            constexpr function legendre_q(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::legendre_q(static_cast<float>(x), n);
             } end function legendre_q
 
             template <typename T>
             requires detail::MathValue<T>
-            function legendre_q(const T&: x, unsigned long int: n) -> T {
+            constexpr function legendre_q(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::legendre_q(x, n);
             } end function legendre_q
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lambert_w(const T&: x, long int: n) -> float {
+            constexpr function lambert_w(const T&: x, long int: n) -> float {
                 return detail::Fn<float>::lambert_w(static_cast<float>(x), n);
             } end function lambert_w
 
             template <typename T>
             requires detail::MathValue<T>
-            function lambert_w(const T&: x, long int: n) -> T {
+            constexpr function lambert_w(const T&: x, long int: n) -> T {
                 return detail::Fn<T>::lambert_w(x, n);
             } end function lambert_w
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function exp_integral_generalized(const T&: x, unsigned long int: n) -> float {
+            constexpr function exp_integral_generalized(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::exp_integral_generalized(static_cast<float>(x), n);
             } end function exp_integral_generalized
 
             template <typename T>
             requires detail::MathValue<T>
-            function exp_integral_generalized(const T&: x, unsigned long int: n) -> T {
+            constexpr function exp_integral_generalized(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::exp_integral_generalized(x, n);
             } end function exp_integral_generalized
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function log_integral_generalized(const T&: x, unsigned long int: n) -> float {
+            constexpr function log_integral_generalized(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::log_integral_generalized(static_cast<float>(x), n);
             } end function log_integral_generalized
 
             template <typename T>
             requires detail::MathValue<T>
-            function log_integral_generalized(const T&: x, unsigned long int: n) -> T {
+            constexpr function log_integral_generalized(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::log_integral_generalized(x, n);
             } end function log_integral_generalized
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function clausen(const T&: x, unsigned long int: n) -> float {
+            constexpr function clausen(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::clausen(static_cast<float>(x), n);
             } end function clausen
 
             template <typename T>
             requires detail::MathValue<T>
-            function clausen(const T&: x, unsigned long int: n) -> T {
+            constexpr function clausen(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::clausen(x, n);
             } end function clausen
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function debye(const T&: x, unsigned long int: n) -> float {
+            constexpr function debye(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::debye(static_cast<float>(x), n);
             } end function debye
 
             template <typename T>
             requires detail::MathValue<T>
-            function debye(const T&: x, unsigned long int: n) -> T {
+            constexpr function debye(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::debye(x, n);
             } end function debye
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function debye_integral(const T&: x, unsigned long int: n) -> float {
+            constexpr function debye_integral(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::debye_integral(static_cast<float>(x), n);
             } end function debye_integral
 
             template <typename T>
             requires detail::MathValue<T>
-            function debye_integral(const T&: x, unsigned long int: n) -> T {
+            constexpr function debye_integral(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::debye_integral(x, n);
             } end function debye_integral
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function debye_tail(const T&: x, unsigned long int: n) -> float {
+            constexpr function debye_tail(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::debye_tail(static_cast<float>(x), n);
             } end function debye_tail
 
             template <typename T>
             requires detail::MathValue<T>
-            function debye_tail(const T&: x, unsigned long int: n) -> T {
+            constexpr function debye_tail(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::debye_tail(x, n);
             } end function debye_tail
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function rising_pochhammer(const T&: x, unsigned long int: n) -> float {
+            constexpr function rising_pochhammer(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::rising_pochhammer(static_cast<float>(x), n);
             } end function rising_pochhammer
 
             template <typename T>
             requires detail::MathValue<T>
-            function rising_pochhammer(const T&: x, unsigned long int: n) -> T {
+            constexpr function rising_pochhammer(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::rising_pochhammer(x, n);
             } end function rising_pochhammer
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function falling_pochhammer(const T&: x, unsigned long int: n) -> float {
+            constexpr function falling_pochhammer(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::falling_pochhammer(static_cast<float>(x), n);
             } end function falling_pochhammer
 
             template <typename T>
             requires detail::MathValue<T>
-            function falling_pochhammer(const T&: x, unsigned long int: n) -> T {
+            constexpr function falling_pochhammer(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::falling_pochhammer(x, n);
             } end function falling_pochhammer
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function permutation(const T&: x, unsigned long int: n) -> float {
+            constexpr function permutation(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::permutation(static_cast<float>(x), n);
             } end function permutation
 
             template <typename T>
             requires detail::MathValue<T>
-            function permutation(const T&: x, unsigned long int: n) -> T {
+            constexpr function permutation(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::permutation(x, n);
             } end function permutation
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function combination(const T&: x, unsigned long int: n) -> float {
+            constexpr function combination(const T&: x, unsigned long int: n) -> float {
                 return detail::Fn<float>::combination(static_cast<float>(x), n);
             } end function combination
 
             template <typename T>
             requires detail::MathValue<T>
-            function combination(const T&: x, unsigned long int: n) -> T {
+            constexpr function combination(const T&: x, unsigned long int: n) -> T {
                 return detail::Fn<T>::combination(x, n);
             } end function combination
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lerch_transcendent(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function lerch_transcendent(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::lerch_transcendent(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function lerch_transcendent
 
             template <typename T>
             requires detail::MathValue<T>
-            function lerch_transcendent(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function lerch_transcendent(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::lerch_transcendent(x, y, z);
             } end function lerch_transcendent
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function carlson_rf(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function carlson_rf(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::carlson_rf(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function carlson_rf
 
             template <typename T>
             requires detail::MathValue<T>
-            function carlson_rf(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function carlson_rf(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::carlson_rf(x, y, z);
             } end function carlson_rf
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function carlson_rd(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function carlson_rd(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::carlson_rd(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function carlson_rd
 
             template <typename T>
             requires detail::MathValue<T>
-            function carlson_rd(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function carlson_rd(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::carlson_rd(x, y, z);
             } end function carlson_rd
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function carlson_rg(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function carlson_rg(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::carlson_rg(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function carlson_rg
 
             template <typename T>
             requires detail::MathValue<T>
-            function carlson_rg(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function carlson_rg(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::carlson_rg(x, y, z);
             } end function carlson_rg
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function elliptic_pi(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function elliptic_pi(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::elliptic_pi(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function elliptic_pi
 
             template <typename T>
             requires detail::MathValue<T>
-            function elliptic_pi(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function elliptic_pi(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::elliptic_pi(x, y, z);
             } end function elliptic_pi
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function generalized_gaussian_moment(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function generalized_gaussian_moment(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::generalized_gaussian_moment(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function generalized_gaussian_moment
 
             template <typename T>
             requires detail::RealValue<T>
-            function generalized_gaussian_moment(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function generalized_gaussian_moment(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::generalized_gaussian_moment(x, y, z);
             } end function generalized_gaussian_moment
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function regularized_beta(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function regularized_beta(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::regularized_beta(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function regularized_beta
 
             template <typename T>
             requires detail::MathValue<T>
-            function regularized_beta(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function regularized_beta(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::regularized_beta(x, y, z);
             } end function regularized_beta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::regularized_beta_complement(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function regularized_beta_complement
 
             template <typename T>
             requires detail::MathValue<T>
-            function regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::regularized_beta_complement(x, y, z);
             } end function regularized_beta_complement
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function incomplete_beta(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function incomplete_beta(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::incomplete_beta(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function incomplete_beta
 
             template <typename T>
             requires detail::MathValue<T>
-            function incomplete_beta(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function incomplete_beta(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::incomplete_beta(x, y, z);
             } end function incomplete_beta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inverse_regularized_beta(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function inverse_regularized_beta(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::inverse_regularized_beta(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function inverse_regularized_beta
 
             template <typename T>
             requires detail::RealValue<T>
-            function inverse_regularized_beta(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function inverse_regularized_beta(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::inverse_regularized_beta(x, y, z);
             } end function inverse_regularized_beta
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function inverse_regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> float {
+            constexpr function inverse_regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> float {
                 return detail::Fn<float>::inverse_regularized_beta_complement(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
             } end function inverse_regularized_beta_complement
 
             template <typename T>
             requires detail::RealValue<T>
-            function inverse_regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> T {
+            constexpr function inverse_regularized_beta_complement(const T&: x, const T&: y, const T&: z) -> T {
                 return detail::Fn<T>::inverse_regularized_beta_complement(x, y, z);
             } end function inverse_regularized_beta_complement
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function carlson_rj(const T&: x, const T&: y, const T&: z, const T&: w) -> float {
+            constexpr function carlson_rj(const T&: x, const T&: y, const T&: z, const T&: w) -> float {
                 return detail::Fn<float>::carlson_rj(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z), static_cast<float>(w));
             } end function carlson_rj
 
             template <typename T>
             requires detail::MathValue<T>
-            function carlson_rj(const T&: x, const T&: y, const T&: z, const T&: w) -> T {
+            constexpr function carlson_rj(const T&: x, const T&: y, const T&: z, const T&: w) -> T {
                 return detail::Fn<T>::carlson_rj(x, y, z, w);
             } end function carlson_rj
 
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function abs(const T&: x) -> T {
+            constexpr function abs(const T&: x) -> T {
                 return x < 0 ? -x : x;
             } end function abs
 
             template <typename T>
             requires detail::RealValue<T>
-            function abs(const T&: x) -> T {
+            constexpr function abs(const T&: x) -> T {
                 return detail::Fn<T>::abs(x);
             } end function abs
 
@@ -2653,19 +2653,19 @@ safe(compile) {
 
             template <typename T>
             requires std::traits::has_operator<std::traits::op::less, T>
-            function min(const T&: a, const T&: b) -> T {
+            constexpr function min(const T&: a, const T&: b) -> T {
                 return b < a ? b : a;
             } end function min
 
             template <typename T>
             requires std::traits::has_operator<std::traits::op::less, T>
-            function max(const T&: a, const T&: b) -> T {
+            constexpr function max(const T&: a, const T&: b) -> T {
                 return a < b ? b : a;
             } end function max
 
             template <typename T>
             requires std::traits::has_operator<std::traits::op::less, T>
-            function clamp(const T&: x, const T&: lo, const T&: hi) -> T {
+            constexpr function clamp(const T&: x, const T&: lo, const T&: hi) -> T {
                 if (x < lo) then {
                     return lo;
                 }
@@ -2677,7 +2677,7 @@ safe(compile) {
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function gcd(const T&: a, const T&: b) -> T {
+            constexpr function gcd(const T&: a, const T&: b) -> T {
                 T: x = a < 0 ? -a : a;
                 T: y = b < 0 ? -b : b;
                 while (y != 0) {
@@ -2690,7 +2690,7 @@ safe(compile) {
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function lcm(const T&: a, const T&: b) -> T {
+            constexpr function lcm(const T&: a, const T&: b) -> T {
                 if (a == 0 || b == 0) then {
                     return 0;
                 }
@@ -2701,7 +2701,7 @@ safe(compile) {
 
             template <typename T>
             requires std::traits::is_builtin_integer<T> || detail::RealValue<T>
-            function sign(const T&: x) -> T {
+            constexpr function sign(const T&: x) -> T {
                 if (x < 0) then {
                     return -1;
                 }
@@ -2713,7 +2713,7 @@ safe(compile) {
 
             template <typename T>
             requires std::traits::is_builtin_integer<T>
-            function hypot(const T&: x, const T&: y) -> float {
+            constexpr function hypot(const T&: x, const T&: y) -> float {
                 const float: fx = x;
                 const float: fy = y;
                 return detail::Fn<float>::sqrt(fx * fx + fy * fy);
@@ -2721,25 +2721,25 @@ safe(compile) {
 
             template <typename T>
             requires detail::RealValue<T>
-            function hypot(const T&: x, const T&: y) -> T {
+            constexpr function hypot(const T&: x, const T&: y) -> T {
                 return detail::Fn<T>::sqrt(x * x + y * y);
             } end function hypot
 
             template <typename T>
             requires detail::MathValue<T>
-            function lerp(const T&: a, const T&: b, const T&: t) -> T {
+            constexpr function lerp(const T&: a, const T&: b, const T&: t) -> T {
                 return a + (b - a) * t;
             } end function lerp
 
             template <typename T>
             requires detail::RealValue<T>
-            function radians(const T&: degrees) -> T {
+            constexpr function radians(const T&: degrees) -> T {
                 return degrees * detail::Fn<T>::pi_180();
             } end function radians
 
             template <typename T>
             requires detail::RealValue<T>
-            function degrees(const T&: radians) -> T {
+            constexpr function degrees(const T&: radians) -> T {
                 return radians * detail::Fn<T>::inv_pi_180();
             } end function degrees
 

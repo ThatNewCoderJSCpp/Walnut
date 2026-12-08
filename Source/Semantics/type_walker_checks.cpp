@@ -858,6 +858,13 @@ void TypeWalker::check_arg_bindings(nodes::CallExpression* c, const std::vector<
     }
 }
 
+std::string TypeWalker::not_constant_reason(const std::string& base) {
+    const ConstEvaluator::Blame b = m_eval.blame;
+    m_eval.blame = {};
+    if (!b.at) return base;
+    return base + "; " + b.what + " (" + m_reporter.display_path(file_of(b.at)) + ":" + std::to_string(b.at->line) + ")";
+}
+
 void TypeWalker::check_constant_init(nodes::VariableDeclaration* v, Type* target) {
     using RM = modifiers::RawModifiers;
     const auto& mods = v->get_type_info().modifiers;
@@ -869,9 +876,23 @@ void TypeWalker::check_constant_init(nodes::VariableDeclaration* v, Type* target
     }
 
     Type* t = target ? m_types.strip_cv(target) : nullptr;
+    if (t && !t->is_dependent() && ConstEvaluator::is_aggregate_type(t)) {
+        if (!mods.has(RM::Constexpr) && !mods.has(RM::Constinit)) return;
+        if (!v->symbol) return;
+        ConstValue whole;
+        m_eval.blame = {};
+        {
+            ConstEvaluator::RandomPermit permit(m_eval, v);
+            whole = m_eval.value_of_any(v->symbol);
+        }
+        if (whole.ok()) return;
+        SemanticError::not_a_constant(m_reporter, file_of(v), v->line, whole.is_error() ? std::string(fail_message(whole.fail)) : not_constant_reason("it is built with something that can't run while compiling (every constructor, method and operator it uses has to be 'constexpr')"));
+        return;
+    }
     if (!t || t->is_dependent() || !ConstEvaluator::is_constant_type(t)) return;
 
     ConstValue raw;
+    m_eval.blame = {};
     if (mods.has(RM::Constexpr) || mods.has(RM::Constinit)) {
         ConstEvaluator::RandomPermit permit(m_eval, v);
         raw = eval_checked(v->m_initializer, true);
@@ -881,7 +902,7 @@ void TypeWalker::check_constant_init(nodes::VariableDeclaration* v, Type* target
     if (raw.is_error()) return;
 
     if (!raw.ok()) {
-        if (required) SemanticError::not_a_constant(m_reporter, file_of(v), v->line, fail_message(ConstValue::Fail::NotConstant));
+        if (required) SemanticError::not_a_constant(m_reporter, file_of(v), v->line, not_constant_reason(fail_message(ConstValue::Fail::NotConstant)));
         return;
     }
 

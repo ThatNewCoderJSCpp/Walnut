@@ -273,11 +273,11 @@ This prints:
 
 ```
 42 -7 255 123456789012345678901234567890
-2.5 0.33333333333333334 1e+30
+2.5 0.3333333333333333 1e+30
 text works too 1
 ```
 
-- By default a float is written with enough digits to read back as exactly the same value, so a `short float` (64 bits) shows up to 17 digits and wider floats show more. Trailing zeros are left out, so `2.5` is `2.5`. Very large and very small values switch to scientific notation (`1e+30`). After `setprecision`, `fixed` or `scientific`, floats are written as in C++.
+- By default a float is written with at most the digits its type always keeps (`std::traits::float_digits10<T>`: 16 for a `short float`, 34 for a `float`), so `0.1 + 0.2` is `0.3`. Trailing zeros are left out, so `2.5` is `2.5`. Set a precision to see more digits, such as `setprecision(std::traits::float_max_digits10<float>)` for every digit. Very large and very small values switch to scientific notation (`1e+30`). After `setprecision`, `fixed` or `scientific`, floats are written as in C++.
 - [Special values](../../documentation.md#special-values) are written by name: `inf`, `-inf`, `nan`, `undefined` and `indeterminate`.
 - `bool` is written as `1` or `0`, or as `true` and `false` after `boolalpha`.
 - `char` is written as its UTF-8 bytes.

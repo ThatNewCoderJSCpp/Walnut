@@ -33,50 +33,9 @@ safe(compile) {
                     }
                 } end class Match
 
-                class Regex as "walnut_rt::rx::regex" {
-                    function collect(const self&, const string&: subject, std::collections::Vector<Match>&: out) -> void;
+                class CharSet as "walnut_rt::rx::charset" {
                     function split_into(const self&, const string&: subject, std::collections::Vector<string>&: out) -> void;
 
-                public:
-                    constructor();
-                    constructor(const string&: pattern);
-                    constructor(const string&: pattern, unsigned long int: flags);
-
-                    function ok(const self&) -> bool;
-                    function error(const self&) -> string;
-                    function error_position(const self&) -> unsigned long int;
-                    function pattern(const self&) -> string;
-                    function group_count(const self&) -> unsigned long int;
-                    function gave_up(const self&) -> bool;
-                    function set_step_limit(self&, unsigned long int: steps) -> void;
-
-                    function matches(const self&, const string&: subject) -> bool;
-                    function contains(const self&, const string&: subject) -> bool;
-                    function whole(const self&, const string&: subject) -> Match;
-                    function search(const self&, const string&: subject) -> Match;
-                    function search_from(const self&, const string&: subject, unsigned long int: start) -> Match;
-                    function match_at(const self&, const string&: subject, unsigned long int: position) -> Match;
-                    function count(const self&, const string&: subject) -> unsigned long int;
-                    function replace(const self&, const string&: subject, const string&: replacement) -> string;
-                    function replace_first(const self&, const string&: subject, const string&: replacement) -> string;
-                    function replace_count(const self&, const string&: subject, const string&: replacement, unsigned long int: limit) -> string;
-                    function explain(const self&) -> string;
-                    static function escape(const string&: literal) -> string;
-
-                    function find_all(const self&, const string&: subject) -> std::collections::Vector<Match> {
-                        std::collections::Vector<Match>: out;
-                        self.collect(subject, out);
-                        return out;
-                    } end function find_all
-
-                    function split(const self&, const string&: subject) -> std::collections::Vector<string> {
-                        std::collections::Vector<string>: out;
-                        self.split_into(subject, out);
-                        return out;
-                    } end function split
-                } end class Regex
-
-                class CharSet as "walnut_rt::rx::charset" {
                 public:
                     constructor();
                     static function everything() -> CharSet;
@@ -135,6 +94,10 @@ safe(compile) {
                     function only_ascii(self&) -> CharSet&;
                     function allow_hex_digits(self&) -> CharSet&;
 
+                    function united(const self&, const CharSet&: other) -> CharSet;
+                    function without(const self&, const CharSet&: other) -> CharSet;
+                    function common(const self&, const CharSet&: other) -> CharSet;
+
                     function contains(const self&, char: c) -> bool;
                     function accepts(const self&, const string&: subject) -> bool;
                     function first_rejected(const self&, const string&: subject) -> unsigned long int;
@@ -142,7 +105,132 @@ safe(compile) {
                     function inverted(const self&) -> CharSet;
                     function to_regex(const self&) -> string;
                     function describe(const self&) -> string;
+
+                    function any_in(const self&, const string&: subject) -> bool;
+                    function first_in(const self&, const string&: subject) -> unsigned long int;
+                    function last_in(const self&, const string&: subject) -> unsigned long int;
+                    function count_in(const self&, const string&: subject) -> unsigned long int;
+                    function remove_from(const self&, const string&: subject) -> string;
+                    function replace_in(const self&, const string&: subject, const string&: with) -> string;
+                    function trim(const self&, const string&: subject) -> string;
+                    function trim_start(const self&, const string&: subject) -> string;
+                    function trim_end(const self&, const string&: subject) -> string;
+
+                    function split(const self&, const string&: subject) -> std::collections::Vector<string> {
+                        std::collections::Vector<string>: out;
+                        self.split_into(subject, out);
+                        return out;
+                    } end function split
                 } end class CharSet
+
+                class Regex as "walnut_rt::rx::regex" {
+                    function collect(const self&, const string&: subject, std::collections::Vector<Match>&: out) -> void;
+                    function split_into(const self&, const string&: subject, std::collections::Vector<string>&: out) -> void;
+
+                public:
+                    constructor();
+                    constructor(const string&: pattern);
+                    constructor(const string&: pattern, unsigned long int: flags);
+
+                    static function literal(const string&: words) -> Regex;
+                    static function any_of(const string&: chars) -> Regex;
+                    static function any_of(const CharSet&: set) -> Regex;
+                    static function none_of(const string&: chars) -> Regex;
+                    static function none_of(const CharSet&: set) -> Regex;
+                    static function digit() -> Regex;
+                    static function letter() -> Regex;
+                    static function space() -> Regex;
+                    static function word_char() -> Regex;
+                    static function any_char() -> Regex;
+                    static function any_but_newline() -> Regex;
+                    static function text_start() -> Regex;
+                    static function text_end() -> Regex;
+                    static function line_start() -> Regex;
+                    static function line_end() -> Regex;
+                    static function word_edge() -> Regex;
+                    static function either(const Regex&: a, const Regex&: b) -> Regex;
+                    static function same_as(const string&: group_name) -> Regex;
+                    static function same_as(unsigned long int: group_number) -> Regex;
+                    static function digits(unsigned long int: at_least) -> Regex;
+                    static function integer_number() -> Regex;
+                    static function unsigned_integer() -> Regex;
+                    static function decimal_number() -> Regex;
+                    static function identifier() -> Regex;
+                    static function hex_number() -> Regex;
+                    static function hex_color() -> Regex;
+                    static function email() -> Regex;
+                    static function word() -> Regex;
+
+                    function and_then(const self&, const Regex&: next) -> Regex;
+                    function and_then(const self&, const string&: words) -> Regex;
+                    function and_then(const self&, const CharSet&: set) -> Regex;
+                    function or_else(const self&, const Regex&: other) -> Regex;
+                    function or_else(const self&, const string&: words) -> Regex;
+                    function or_else(const self&, const CharSet&: set) -> Regex;
+                    function optional(const self&) -> Regex;
+                    function one_or_more(const self&) -> Regex;
+                    function zero_or_more(const self&) -> Regex;
+                    function times(const self&, unsigned long int: n) -> Regex;
+                    function times(const self&, unsigned long int: min, unsigned long int: max) -> Regex;
+                    function at_least(const self&, unsigned long int: n) -> Regex;
+                    function at_most(const self&, unsigned long int: n) -> Regex;
+                    function as_few_as_possible(const self&) -> Regex;
+                    function no_backtracking(const self&) -> Regex;
+                    function capture(const self&) -> Regex;
+                    function capture(const self&, const string&: name) -> Regex;
+                    function group(const self&) -> Regex;
+                    function followed_by(const self&, const Regex&: next) -> Regex;
+                    function not_followed_by(const self&, const Regex&: next) -> Regex;
+                    function preceded_by(const self&, const Regex&: before) -> Regex;
+                    function not_preceded_by(const self&, const Regex&: before) -> Regex;
+                    function whole_text(const self&) -> Regex;
+
+                    function ignore_case(const self&) -> Regex;
+                    function multiline(const self&) -> Regex;
+                    function dot_all(const self&) -> Regex;
+                    function extended(const self&) -> Regex;
+                    function unicode_classes(const self&) -> Regex;
+                    function with_flags(const self&, unsigned long int: flags) -> Regex;
+                    function flags(const self&) -> unsigned long int;
+
+                    function ok(const self&) -> bool;
+                    function error(const self&) -> string;
+                    function error_position(const self&) -> unsigned long int;
+                    function pattern(const self&) -> string;
+                    function group_count(const self&) -> unsigned long int;
+                    function gave_up(const self&) -> bool;
+                    function set_step_limit(self&, unsigned long int: steps) -> void;
+
+                    function matches(const self&, const string&: subject) -> bool;
+                    function contains(const self&, const string&: subject) -> bool;
+                    function whole(const self&, const string&: subject) -> Match;
+                    function find(const self&, const string&: subject) -> Match;
+                    function find_from(const self&, const string&: subject, unsigned long int: start) -> Match;
+                    function find_at(const self&, const string&: subject, unsigned long int: position) -> Match;
+                    function match_whole(const self&, const string&: subject) -> Match;
+                    function search(const self&, const string&: subject) -> Match;
+                    function search_from(const self&, const string&: subject, unsigned long int: start) -> Match;
+                    function match_at(const self&, const string&: subject, unsigned long int: position) -> Match;
+                    function count(const self&, const string&: subject) -> unsigned long int;
+                    function replace(const self&, const string&: subject, const string&: replacement) -> string;
+                    function replace_all(const self&, const string&: subject, const string&: replacement) -> string;
+                    function replace_first(const self&, const string&: subject, const string&: replacement) -> string;
+                    function replace_count(const self&, const string&: subject, const string&: replacement, unsigned long int: limit) -> string;
+                    function explain(const self&) -> string;
+                    static function escape(const string&: literal) -> string;
+
+                    function find_all(const self&, const string&: subject) -> std::collections::Vector<Match> {
+                        std::collections::Vector<Match>: out;
+                        self.collect(subject, out);
+                        return out;
+                    } end function find_all
+
+                    function split(const self&, const string&: subject) -> std::collections::Vector<string> {
+                        std::collections::Vector<string>: out;
+                        self.split_into(subject, out);
+                        return out;
+                    } end function split
+                } end class Regex
 
                 class Pattern as "walnut_rt::rx::pattern" {
                 public:
@@ -220,6 +308,22 @@ safe(compile) {
             function explain(const string&: pattern) -> string {
                 return Regex(pattern).explain();
             } end function explain
+
+            function contains(const string&: pattern, const string&: subject) -> bool {
+                return Regex(pattern).contains(subject);
+            } end function contains
+
+            function count(const string&: pattern, const string&: subject) -> unsigned long int {
+                return Regex(pattern).count(subject);
+            } end function count
+
+            function find_all(const string&: pattern, const string&: subject) -> std::collections::Vector<Match> {
+                return Regex(pattern).find_all(subject);
+            } end function find_all
+
+            function split(const string&: pattern, const string&: subject) -> std::collections::Vector<string> {
+                return Regex(pattern).split(subject);
+            } end function split
         } end namespace regex
     } end namespace std
 } end safe

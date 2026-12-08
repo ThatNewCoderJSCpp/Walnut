@@ -8,9 +8,9 @@ safe(compile) {
             public:
                 string: message;
 
-                constructor(string: m) : message = m { }
+                constexpr constructor(string: m) : message = m { }
 
-                function what(const self&) -> string {
+                constexpr function what(const self&) -> string {
                     return self.message;
                 } end function what
             } end class color_error
@@ -18,14 +18,14 @@ safe(compile) {
 
         namespace colors {
             hidden namespace detail {
-                function clamp_channel(unsigned long int: v) noexcept -> unsigned int {
+                constexpr function clamp_channel(unsigned long int: v) noexcept -> unsigned int {
                     if (v > 255) then {
                         return 255;
                     }
                     return static_cast<unsigned int>(v);
                 } end function clamp_channel
 
-                function clamp_unit(float: v) noexcept -> float {
+                constexpr function clamp_unit(float: v) noexcept -> float {
                     if (v < 0.0) then {
                         return 0.0;
                     }
@@ -35,11 +35,11 @@ safe(compile) {
                     return v;
                 } end function clamp_unit
 
-                function channel_of(float: unit) -> unsigned int {
+                constexpr function channel_of(float: unit) -> unsigned int {
                     return clamp_channel(static_cast<unsigned long int>(std::math::floor(clamp_unit(unit) * 255.0 + 0.5)));
                 } end function channel_of
 
-                function wrap_hue(float: h) -> float {
+                constexpr function wrap_hue(float: h) -> float {
                     float: x = std::math::fmod(h, 360.0);
                     if (x < 0.0) then {
                         x = x + 360.0;
@@ -47,7 +47,7 @@ safe(compile) {
                     return x;
                 } end function wrap_hue
 
-                function hex_digit(char: c) noexcept -> unsigned int {
+                constexpr function hex_digit(char: c) noexcept -> unsigned int {
                     if (c >= '0' && c <= '9') then {
                         return static_cast<unsigned int>(c) - static_cast<unsigned int>('0');
                     }
@@ -80,14 +80,14 @@ safe(compile) {
                     return out;
                 } end function squash
 
-                function to_linear(float: c) -> float {
+                constexpr function to_linear(float: c) -> float {
                     if (c <= 0.04045) then {
                         return c / 12.92;
                     }
                     return std::math::pow((c + 0.055) / 1.055, 2.4);
                 } end function to_linear
 
-                function hue_part(float: p, float: q, float: t) noexcept -> float {
+                constexpr function hue_part(float: p, float: q, float: t) noexcept -> float {
                     float: x = t;
                     if (x < 0.0) then {
                         x = x + 1.0;
@@ -107,7 +107,7 @@ safe(compile) {
                     return p;
                 } end function hue_part
 
-                function max3(float: a, float: b, float: c) noexcept -> float {
+                constexpr function max3(float: a, float: b, float: c) noexcept -> float {
                     float: m = a;
                     if (b > m) then {
                         m = b;
@@ -118,7 +118,7 @@ safe(compile) {
                     return m;
                 } end function max3
 
-                function min3(float: a, float: b, float: c) noexcept -> float {
+                constexpr function min3(float: a, float: b, float: c) noexcept -> float {
                     float: m = a;
                     if (b < m) then {
                         m = b;
@@ -136,9 +136,9 @@ safe(compile) {
                 float: lightness = 0.0;
                 float: alpha = 1.0;
 
-                constructor() noexcept { }
+                constexpr constructor() noexcept { }
 
-                constructor(float: h, float: s, float: l, float: a = 1.0) noexcept : hue = h, saturation = s, lightness = l, alpha = a { }
+                constexpr constructor(float: h, float: s, float: l, float: a = 1.0) noexcept : hue = h, saturation = s, lightness = l, alpha = a { }
 
                 function to_string(const self&) -> string {
                     return static_cast<string>(`hsl(${self.hue}, ${self.saturation}, ${self.lightness}, ${self.alpha})`);
@@ -151,9 +151,9 @@ safe(compile) {
                 float: value = 0.0;
                 float: alpha = 1.0;
 
-                constructor() noexcept { }
+                constexpr constructor() noexcept { }
 
-                constructor(float: h, float: s, float: v, float: a = 1.0) noexcept : hue = h, saturation = s, value = v, alpha = a { }
+                constexpr constructor(float: h, float: s, float: v, float: a = 1.0) noexcept : hue = h, saturation = s, value = v, alpha = a { }
 
                 function to_string(const self&) -> string {
                     return static_cast<string>(`hsv(${self.hue}, ${self.saturation}, ${self.value}, ${self.alpha})`);
@@ -166,27 +166,27 @@ safe(compile) {
                 unsigned int: b = 0;
                 unsigned int: a = 255;
 
-                constructor() noexcept { }
+                constexpr constructor() noexcept { }
 
-                constructor(unsigned long int: red, unsigned long int: green, unsigned long int: blue, unsigned long int: alpha = 255) noexcept : r = detail::clamp_channel(red), g = detail::clamp_channel(green), b = detail::clamp_channel(blue), a = detail::clamp_channel(alpha) { }
+                constexpr constructor(unsigned long int: red, unsigned long int: green, unsigned long int: blue, unsigned long int: alpha = 255) noexcept : r = detail::clamp_channel(red), g = detail::clamp_channel(green), b = detail::clamp_channel(blue), a = detail::clamp_channel(alpha) { }
 
-                static function rgb(unsigned long int: red, unsigned long int: green, unsigned long int: blue) -> Color {
+                static constexpr function rgb(unsigned long int: red, unsigned long int: green, unsigned long int: blue) -> Color {
                     return Color(red, green, blue, 255);
                 } end function rgb
 
-                static function rgba(unsigned long int: red, unsigned long int: green, unsigned long int: blue, unsigned long int: alpha) -> Color {
+                static constexpr function rgba(unsigned long int: red, unsigned long int: green, unsigned long int: blue, unsigned long int: alpha) -> Color {
                     return Color(red, green, blue, alpha);
                 } end function rgba
 
-                static function from_unit(float: red, float: green, float: blue, float: alpha = 1.0) -> Color {
+                static constexpr function from_unit(float: red, float: green, float: blue, float: alpha = 1.0) -> Color {
                     return Color(detail::channel_of(red), detail::channel_of(green), detail::channel_of(blue), detail::channel_of(alpha));
                 } end function from_unit
 
-                static function gray(unsigned long int: level, unsigned long int: alpha = 255) -> Color {
+                static constexpr function gray(unsigned long int: level, unsigned long int: alpha = 255) -> Color {
                     return Color(level, level, level, alpha);
                 } end function gray
 
-                static function from_packed(unsigned long int: rgba) -> Color {
+                static constexpr function from_packed(unsigned long int: rgba) -> Color {
                     return Color((rgba / 16777216) % 256, (rgba / 65536) % 256, (rgba / 256) % 256, rgba % 256);
                 } end function from_packed
 
@@ -217,7 +217,7 @@ safe(compile) {
                     return Color(d[0] * 16 + d[1], d[2] * 16 + d[3], d[4] * 16 + d[5], alpha);
                 } end function from_hex
 
-                static function from_hsl(float: hue, float: saturation, float: lightness, float: alpha = 1.0) -> Color {
+                static constexpr function from_hsl(float: hue, float: saturation, float: lightness, float: alpha = 1.0) -> Color {
                     const float: h = detail::wrap_hue(hue) / 360.0;
                     const float: s = detail::clamp_unit(saturation);
                     const float: l = detail::clamp_unit(lightness);
@@ -229,11 +229,11 @@ safe(compile) {
                     return Color::from_unit(detail::hue_part(p, q, h + 1.0 / 3.0), detail::hue_part(p, q, h), detail::hue_part(p, q, h - 1.0 / 3.0), alpha);
                 } end function from_hsl
 
-                static function from_hsl(const HSL&: c) -> Color {
+                static constexpr function from_hsl(const HSL&: c) -> Color {
                     return Color::from_hsl(c.hue, c.saturation, c.lightness, c.alpha);
                 } end function from_hsl
 
-                static function from_hsv(float: hue, float: saturation, float: value, float: alpha = 1.0) -> Color {
+                static constexpr function from_hsv(float: hue, float: saturation, float: value, float: alpha = 1.0) -> Color {
                     const float: h = detail::wrap_hue(hue) / 60.0;
                     const float: s = detail::clamp_unit(saturation);
                     const float: v = detail::clamp_unit(value);
@@ -265,48 +265,48 @@ safe(compile) {
                     return Color::from_unit(rr + m, gg + m, bb + m, alpha);
                 } end function from_hsv
 
-                static function from_hsv(const HSV&: c) -> Color {
+                static constexpr function from_hsv(const HSV&: c) -> Color {
                     return Color::from_hsv(c.hue, c.saturation, c.value, c.alpha);
                 } end function from_hsv
 
-                static function random(bool: random_alpha = false) -> Color {
+                static constexpr function random(bool: random_alpha = false) -> Color {
                     const unsigned int: alpha = random_alpha ? std::random::random_int(0u, 255u) : 255u;
                     return Color(std::random::random_int(0u, 255u), std::random::random_int(0u, 255u), std::random::random_int(0u, 255u), alpha);
                 } end function random
 
-                function red(const self&) noexcept -> unsigned int {
+                constexpr function red(const self&) noexcept -> unsigned int {
                     return self.r;
                 } end function red
 
-                function green(const self&) noexcept -> unsigned int {
+                constexpr function green(const self&) noexcept -> unsigned int {
                     return self.g;
                 } end function green
 
-                function blue(const self&) noexcept -> unsigned int {
+                constexpr function blue(const self&) noexcept -> unsigned int {
                     return self.b;
                 } end function blue
 
-                function alpha(const self&) noexcept -> unsigned int {
+                constexpr function alpha(const self&) noexcept -> unsigned int {
                     return self.a;
                 } end function alpha
 
-                function red_unit(const self&) noexcept -> float {
+                constexpr function red_unit(const self&) noexcept -> float {
                     return static_cast<float>(self.r) / 255.0;
                 } end function red_unit
 
-                function green_unit(const self&) noexcept -> float {
+                constexpr function green_unit(const self&) noexcept -> float {
                     return static_cast<float>(self.g) / 255.0;
                 } end function green_unit
 
-                function blue_unit(const self&) noexcept -> float {
+                constexpr function blue_unit(const self&) noexcept -> float {
                     return static_cast<float>(self.b) / 255.0;
                 } end function blue_unit
 
-                function alpha_unit(const self&) noexcept -> float {
+                constexpr function alpha_unit(const self&) noexcept -> float {
                     return static_cast<float>(self.a) / 255.0;
                 } end function alpha_unit
 
-                function packed(const self&) noexcept -> unsigned long int {
+                constexpr function packed(const self&) noexcept -> unsigned long int {
                     return static_cast<unsigned long int>(self.r) * 16777216 + static_cast<unsigned long int>(self.g) * 65536 + static_cast<unsigned long int>(self.b) * 256 + static_cast<unsigned long int>(self.a);
                 } end function packed
 
@@ -325,7 +325,7 @@ safe(compile) {
                     return static_cast<string>(`rgba(${self.r}, ${self.g}, ${self.b}, ${self.a})`);
                 } end function to_string
 
-                function to_hsl(const self&) -> HSL {
+                constexpr function to_hsl(const self&) -> HSL {
                     const float: rr = self.red_unit();
                     const float: gg = self.green_unit();
                     const float: bb = self.blue_unit();
@@ -348,7 +348,7 @@ safe(compile) {
                     return HSL(h * 60.0, s, l, self.alpha_unit());
                 } end function to_hsl
 
-                function to_hsv(const self&) -> HSV {
+                constexpr function to_hsv(const self&) -> HSV {
                     const float: rr = self.red_unit();
                     const float: gg = self.green_unit();
                     const float: bb = self.blue_unit();
@@ -370,69 +370,69 @@ safe(compile) {
                     return HSV(h * 60.0, s, hi, self.alpha_unit());
                 } end function to_hsv
 
-                function hue(const self&) -> float {
+                constexpr function hue(const self&) -> float {
                     return self.to_hsl().hue;
                 } end function hue
 
-                function saturation(const self&) -> float {
+                constexpr function saturation(const self&) -> float {
                     return self.to_hsl().saturation;
                 } end function saturation
 
-                function lightness(const self&) -> float {
+                constexpr function lightness(const self&) -> float {
                     return self.to_hsl().lightness;
                 } end function lightness
 
-                function brightness(const self&) -> float {
+                constexpr function brightness(const self&) -> float {
                     return self.to_hsv().value;
                 } end function brightness
 
-                function luminance(const self&) -> float {
+                constexpr function luminance(const self&) -> float {
                     return 0.2126 * detail::to_linear(self.red_unit()) + 0.7152 * detail::to_linear(self.green_unit()) + 0.0722 * detail::to_linear(self.blue_unit());
                 } end function luminance
 
-                function contrast_ratio(const self&, const Color&: other) -> float {
+                constexpr function contrast_ratio(const self&, const Color&: other) -> float {
                     const float: x = self.luminance() + 0.05;
                     const float: y = other.luminance() + 0.05;
                     return x > y ? x / y : y / x;
                 } end function contrast_ratio
 
-                function is_dark(const self&) -> bool {
+                constexpr function is_dark(const self&) -> bool {
                     return self.luminance() < 0.179;
                 } end function is_dark
 
-                function is_light(const self&) -> bool {
+                constexpr function is_light(const self&) -> bool {
                     return !self.is_dark();
                 } end function is_light
 
-                function is_opaque(const self&) noexcept -> bool {
+                constexpr function is_opaque(const self&) noexcept -> bool {
                     return self.a == 255;
                 } end function is_opaque
 
-                function is_transparent(const self&) noexcept -> bool {
+                constexpr function is_transparent(const self&) noexcept -> bool {
                     return self.a == 0;
                 } end function is_transparent
 
-                function with_red(const self&, unsigned long int: v) -> Color {
+                constexpr function with_red(const self&, unsigned long int: v) -> Color {
                     return Color(v, self.g, self.b, self.a);
                 } end function with_red
 
-                function with_green(const self&, unsigned long int: v) -> Color {
+                constexpr function with_green(const self&, unsigned long int: v) -> Color {
                     return Color(self.r, v, self.b, self.a);
                 } end function with_green
 
-                function with_blue(const self&, unsigned long int: v) -> Color {
+                constexpr function with_blue(const self&, unsigned long int: v) -> Color {
                     return Color(self.r, self.g, v, self.a);
                 } end function with_blue
 
-                function with_alpha(const self&, unsigned long int: v) -> Color {
+                constexpr function with_alpha(const self&, unsigned long int: v) -> Color {
                     return Color(self.r, self.g, self.b, v);
                 } end function with_alpha
 
-                function with_opacity(const self&, float: unit) -> Color {
+                constexpr function with_opacity(const self&, float: unit) -> Color {
                     return Color(self.r, self.g, self.b, detail::channel_of(unit));
                 } end function with_opacity
 
-                function lerp(const self&, const Color&: other, float: t) -> Color {
+                constexpr function lerp(const self&, const Color&: other, float: t) -> Color {
                     const float: k = detail::clamp_unit(t);
                     return Color(static_cast<unsigned long int>(std::math::floor(static_cast<float>(self.r) + (static_cast<float>(other.r) - static_cast<float>(self.r)) * k + 0.5)),
                                  static_cast<unsigned long int>(std::math::floor(static_cast<float>(self.g) + (static_cast<float>(other.g) - static_cast<float>(self.g)) * k + 0.5)),
@@ -440,49 +440,49 @@ safe(compile) {
                                  static_cast<unsigned long int>(std::math::floor(static_cast<float>(self.a) + (static_cast<float>(other.a) - static_cast<float>(self.a)) * k + 0.5)));
                 } end function lerp
 
-                function mix(const self&, const Color&: other, float: t = 0.5) -> Color {
+                constexpr function mix(const self&, const Color&: other, float: t = 0.5) -> Color {
                     return self.lerp(other, t);
                 } end function mix
 
-                function lighten(const self&, float: amount) -> Color {
+                constexpr function lighten(const self&, float: amount) -> Color {
                     const HSL: c = self.to_hsl();
                     return Color::from_hsl(c.hue, c.saturation, c.lightness + amount, c.alpha);
                 } end function lighten
 
-                function darken(const self&, float: amount) -> Color {
+                constexpr function darken(const self&, float: amount) -> Color {
                     const HSL: c = self.to_hsl();
                     return Color::from_hsl(c.hue, c.saturation, c.lightness - amount, c.alpha);
                 } end function darken
 
-                function saturate(const self&, float: amount) -> Color {
+                constexpr function saturate(const self&, float: amount) -> Color {
                     const HSL: c = self.to_hsl();
                     return Color::from_hsl(c.hue, c.saturation + amount, c.lightness, c.alpha);
                 } end function saturate
 
-                function desaturate(const self&, float: amount) -> Color {
+                constexpr function desaturate(const self&, float: amount) -> Color {
                     const HSL: c = self.to_hsl();
                     return Color::from_hsl(c.hue, c.saturation - amount, c.lightness, c.alpha);
                 } end function desaturate
 
-                function rotate_hue(const self&, float: degrees) -> Color {
+                constexpr function rotate_hue(const self&, float: degrees) -> Color {
                     const HSL: c = self.to_hsl();
                     return Color::from_hsl(c.hue + degrees, c.saturation, c.lightness, c.alpha);
                 } end function rotate_hue
 
-                function complement(const self&) -> Color {
+                constexpr function complement(const self&) -> Color {
                     return self.rotate_hue(180.0);
                 } end function complement
 
-                function grayscale(const self&) -> Color {
+                constexpr function grayscale(const self&) -> Color {
                     const unsigned long int: v = static_cast<unsigned long int>(std::math::floor(0.299 * static_cast<float>(self.r) + 0.587 * static_cast<float>(self.g) + 0.114 * static_cast<float>(self.b) + 0.5));
                     return Color(v, v, v, self.a);
                 } end function grayscale
 
-                function inverted(const self&) -> Color {
+                constexpr function inverted(const self&) -> Color {
                     return Color(255 - self.r, 255 - self.g, 255 - self.b, self.a);
                 } end function inverted
 
-                function blend_over(const self&, const Color&: background) -> Color {
+                constexpr function blend_over(const self&, const Color&: background) -> Color {
                     const float: sa = self.alpha_unit();
                     const float: da = background.alpha_unit();
                     const float: oa = sa + da * (1.0 - sa);
@@ -495,34 +495,34 @@ safe(compile) {
                     return Color::from_unit(rr, gg, bb, oa);
                 } end function blend_over
 
-                function premultiplied(const self&) -> Color {
+                constexpr function premultiplied(const self&) -> Color {
                     return Color((static_cast<unsigned long int>(self.r) * self.a + 127) / 255, (static_cast<unsigned long int>(self.g) * self.a + 127) / 255, (static_cast<unsigned long int>(self.b) * self.a + 127) / 255, self.a);
                 } end function premultiplied
 
-                function distance(const self&, const Color&: other) -> float {
+                constexpr function distance(const self&, const Color&: other) -> float {
                     const float: dr = static_cast<float>(self.r - other.r);
                     const float: dg = static_cast<float>(self.g - other.g);
                     const float: db = static_cast<float>(self.b - other.b);
                     return std::math::sqrt(dr * dr + dg * dg + db * db);
                 } end function distance
 
-                operator(==) function(const self&, const Color&: o) noexcept -> bool {
+                constexpr operator(==) function(const self&, const Color&: o) noexcept -> bool {
                     return self.r == o.r && self.g == o.g && self.b == o.b && self.a == o.a;
                 }
 
-                operator(!=) function(const self&, const Color&: o) noexcept -> bool {
+                constexpr operator(!=) function(const self&, const Color&: o) noexcept -> bool {
                     return !(self.r == o.r && self.g == o.g && self.b == o.b && self.a == o.a);
                 }
 
-                operator(+) function(const self&, const Color&: o) -> Color {
+                constexpr operator(+) function(const self&, const Color&: o) -> Color {
                     return Color(self.r + o.r, self.g + o.g, self.b + o.b, self.a);
                 }
 
-                operator(-) function(const self&, const Color&: o) -> Color {
+                constexpr operator(-) function(const self&, const Color&: o) -> Color {
                     return Color(self.r - o.r, self.g - o.g, self.b - o.b, self.a);
                 }
 
-                operator(*) function(const self&, float: k) -> Color {
+                constexpr operator(*) function(const self&, float: k) -> Color {
                     return Color::from_unit(self.red_unit() * k, self.green_unit() * k, self.blue_unit() * k, self.alpha_unit());
                 }
             } end struct Color
@@ -725,7 +725,7 @@ safe(compile) {
                 return named(key);
             } end function parse
 
-            function lerp(const Color&: x, const Color&: y, float: t) -> Color {
+            constexpr function lerp(const Color&: x, const Color&: y, float: t) -> Color {
                 return x.lerp(y, t);
             } end function lerp
         } end namespace colors

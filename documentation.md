@@ -158,6 +158,8 @@ The wide spellings start higher:
 
 The 64-bit `short float` and the 32-bit `short short float` have the same total size as C's `double` and `float`, but they aren't the same format. Fizmo floats don't use the IEEE layout, so each one has one more bit of precision than its C counterpart.
 
+**Printing floats.** A float is printed with at most the digits its type always keeps, `std::traits::float_digits10<T>`: 7 for `short short float`, 16 for `short float`, 34 for `float` and 71 for `long float`. Trailing zeros are left out. So `0.1 + 0.2` prints `0.3`, even though the stored value is a tiny bit more than 0.3, because neither 0.1 nor 0.2 can be stored exactly in binary. Short values that fit print exactly, so `2.5` is `2.5`. To see every digit, set a precision, such as `std::io::cout << std::io::setprecision(std::traits::float_max_digits10<float>)`, which shows `0.300000000000000000000000000000000039`.
+
 **Unsigned.** Any number type can be `unsigned`. The word goes first: `unsigned int`, `unsigned long int`, `unsigned float`. A bare `unsigned` means `unsigned int`.
 
 **Unsigned floats** can't hold a negative value. A result that would be negative becomes 0.
@@ -231,7 +233,7 @@ Here `half` is `0.5`, `area` is `6.5`, `exact` is the same value as a `short flo
 - **Special values** follow IEEE 754, like C++: `inf` and `-inf` work, and `nan`, `undefined` and `indeterminate` all become NaN. Dividing by zero gives `inf` (or NaN for `0.0 / 0.0`) instead of `undefined`. `x is nan` and `x is inf` work; `x is undefined` and `x is indeterminate` are `false`.
 - **They are always signed.** There is no `unsigned std::hardware_float`, and `std::traits::make_unsigned` on one is an error.
 - **`std::math`** functions take them and give them back: the common ones (`sin`, `cos`, `sqrt`, `exp`, `ln`, `pow`, `floor`, `atan2`, ...) call C's own functions, and the rest are worked out with `short float` and converted back.
-- Printing writes the shortest text that reads back as the same value. `std::traits::float_bits` gives 32 or 64 and `float_mantissa_bits` gives C's 23 or 52 stored bits.
+- Printing writes at most the digits the type always keeps (6 for `std::hardware_float`, 15 for `std::hardware_double`), the same way as Walnut floats; see [Numbers](#numbers). `std::traits::float_bits` gives 32 or 64 and `float_mantissa_bits` gives C's 23 or 52 stored bits.
 
 **Hardware integers**
 - **Overflow wraps around** in two's complement, unlike Walnut's own integers (which become `inf`): `std::hardware_int8: x = 127; x++;` makes `x` `-128`. This is defined behavior, not C++'s undefined signed overflow, and it costs nothing. In [safe code](#safe-code) overflow stops the program instead, as it does for Walnut integers.
@@ -945,7 +947,7 @@ function main() -> int {
 Here `a` is `` `n=5, half=2.5, sum=7.5, who=walnut` ``, `b` is `` `today is warm, and nested 10` `` and `c` is `` `cost: ${n} and $5` ``.
 
 - `${...}` takes any expression, including calls, operators, string literals with braces in them and other text literals with their own `${}`.
-- Numbers, `bool`, `char`, `string`, `text`, enums (as their number), `var` values, [special values](#special-values) and `special(T)` values can all be interpolated. A float is written in its shortest form, switching to scientific notation for very large or very small values (`1e+30`).
+- Numbers, `bool`, `char`, `string`, `text`, enums (as their number), `var` values, [special values](#special-values) and `special(T)` values can all be interpolated. A float is written the way printing writes it (see [Numbers](#numbers)), switching to scientific notation for very large or very small values (`1e+30`).
 - A class or struct can be interpolated when it has a conversion operator to `string` or `text`. Any other type is an error.
 - `\$` writes a `$` without starting an interpolation, so `` `\${x}` `` is the five characters `${x}`. A `$` that isn't followed by `{` doesn't need the backslash.
 - The result is always `text`. Use `static_cast<string>(...)` to get a `string`.
@@ -3482,6 +3484,14 @@ Here `area` is `16`, `text_of` is `"shape square!"`, and `back` points to `sq`.
 
 **Casting down.** `dynamic_cast` and `as` need a class with at least one virtual method.
 
+**How virtual methods are compiled.** When Walnut builds a program, it sees every class in it, so it doesn't need C++ virtual tables:
+
+- Each object keeps a small type tag where C++ would keep its virtual table pointer, so objects are the same size.
+- A virtual call becomes a `switch` on that tag that calls the right override directly. The C++ compiler can inline it, which a virtual table call blocks. With small methods this is often more than twice as fast. Big method bodies inlined into a hot loop can make it a little slower instead.
+- `dynamic_cast`, `is`, `as`, deleting through a base pointer (including from `UniquePtr<Base>`), and calls from constructors and destructors work the same as before.
+- Some classes keep C++ virtual tables: class templates, classes from the standard library or a linked library, classes with two bases that have virtual methods, classes with their own `new` or `delete`, classes whose virtual methods are templates or take variadic parameters, and classes cast to or from an unrelated class. Each of these that nothing inherits from is marked `final` in the generated C++, and so is each virtual method that nothing overrides, so the C++ compiler can call them directly too.
+- Object files and libraries (`-c`, `--static`, `--shared`) keep virtual tables, because a program that links them can add subclasses. `--virtual-tables` keeps them everywhere.
+
 ### Multiple inheritance
 
 A class can have several bases, separated by commas. Each base gets its own entry in the initializer list.
@@ -4025,6 +4035,77 @@ constexpr string: whole = first + "nut";
 static_assert(whole == "walnut", "joined at compile time");
 static_assert("apple" < "pear", "compared at compile time");
 ```
+
+**Structs, classes, unions, arrays and enums** can be constants too. A `constexpr` variable of one of these types is worked out while compiling, and its fields and elements can be read anywhere a constant is needed: `static_assert`, `if constexpr`, array sizes and template arguments.
+
+```walnut
+enum Flags : unsigned short int { Read = 1, Write = 2, Exec = 4 }
+
+struct Vec2 {
+    int: x = 0;
+    int: y = 0;
+    constexpr operator(+) function(const Vec2&: o) const -> Vec2 {
+        return Vec2{x + o.x, y + o.y};
+    }
+    constexpr function length2() const -> int {
+        return x * x + y * y;
+    } end function length2
+    constexpr function scale(int: k) -> void {
+        x *= k;
+        y *= k;
+    } end function scale
+} end struct Vec2
+
+class Rect {
+public:
+    int: w;
+    int: h;
+    constexpr constructor(int: a, int: b) : w = a, h = b { }
+    constexpr function area() const -> int {
+        return w * h;
+    } end function area
+} end class Rect
+
+constexpr function path() -> array[3] Vec2 {
+    array[3] Vec2: steps = {Vec2{1, 2}, Vec2{3, 4}};
+    steps[2] = steps[0] + steps[1];
+    steps[2].scale(2);
+    for (Vec2&: s in steps) {
+        s.x += 1;
+    }
+    return steps;
+} end function path
+
+constexpr Vec2: start{3, 4};
+constexpr Rect: room = Rect(4, 5);
+constexpr array[3] Vec2: route = path();
+constexpr Flags: rw = Flags::Read | Flags::Write;
+
+static_assert(start.length2() == 25, "a method");
+static_assert(room.area() == 20, "a constructor");
+static_assert(route[2].x == 9 && route[2].y == 12, "changed inside a constexpr function");
+static_assert(static_cast<int>(rw) == 3, "enums are numbers");
+
+function main() -> int {
+    array[room.area()] int: cells;
+    static_assert(countof(cells) == 20, "the size was worked out while compiling");
+    return 0;
+} end function main
+```
+
+Here `route` is `{2, 2}`, `{4, 4}` and `{9, 12}`, and `cells` has 20 elements.
+
+- **What has to be `constexpr`.** Every constructor, method and operator that runs while compiling needs `constexpr`, as in C++. Filling the fields in order (`Vec2{3, 4}`), default values of fields and `= default` constructors need nothing extra. A `constexpr` variable whose value can't be worked out is an error that says why.
+- **Changing values.** Inside a `constexpr` function, fields and elements can be changed: `=`, `+=` and the other assignment operators, `++` and `--`, methods that change their object, `&` reference parameters, and `for (T&: v in array)` loops. A `constexpr` variable itself never changes.
+- **Inheritance.** Base classes, base constructors in the initializer list and delegating constructors all work. A call uses the declared type, so a `virtual` method isn't dispatched to an override while compiling.
+- **Enums** are their underlying numbers. `static_cast` between an enum and an integer works while compiling, and so do `|`, `&` and `^` on flag enums.
+- **Unions** remember which member holds a value. Reading a different member while compiling is an error, and so is reading past the end of an array.
+- **Math.** `std::math`'s `abs`, `floor`, `ceiling`, `round`, `trunc`, `sqrt`, `cbrt`, `exp`, `ln`, `log2`, `log10`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `pow` and `fmod` work while compiling, with the same result the program gets. That's what lets [units](Documentation/Library/units.md#while-compiling) values be `constexpr`.
+- **Random values.** A `constexpr` struct or array made with `std::random` keeps the values picked while compiling, so the program sees the same values `static_assert` did. Its type can't have constructors, virtual methods or be a union, because the values are written into the program field by field.
+- **What doesn't run while compiling:** pointers and `new`, lambdas, catching exceptions, input and output, and methods on built-in values such as `s.length()`. A `throw` is fine as long as it isn't reached. `switch`, loops and `if` all work.
+- **The standard library.** The parts of `core`, `math`, `linalg`, `colors`, `time`, `units`, `constants`, `combinatorics`, `optional`, `statistics` and `integration` that work on plain values are `constexpr`: vectors, colors, durations, unit conversions, counting functions and so on. Collections, strings, files, threads and anything else that uses native code only run in the program.
+- **Errors say why.** When something isn't a constant, the error names the first part that can't run while compiling and where it is, such as `'load_table' isn't constexpr (main.wal:12)`.
+- **Constants are worked out the way the program would.** Each number literal is rounded to its type, and each `+`, `-`, `*`, `/` and `**` is rounded in its type, so a constant has exactly the same value as the same calculation done while the program runs.
 
 ## Type operations and traits
 
@@ -4937,6 +5018,7 @@ The files can be `.wal` files, C and C++ source files (`.c`, `.cpp`, `.cc`, `.cx
 |---|---|
 | `-o <path>` | Output path; with `build` on Windows, `.exe` is added when the path has no extension |
 | `-O0`, `-O1`, `-O2`, `-O3`, `-Os` | Optimization (default `-O2`). With GCC, every level except `-O0` also gets `--param inline-unit-growth=150`: the generated C++ is made of many small functions, and GCC's default limit stops inlining them partway through a large file, which can make loops and container calls two to three times slower. Clang doesn't have this limit, so it gets no extra flag |
+| `--virtual-tables` | Uses C++ virtual tables for virtual methods, instead of the type tags and `final` described in [Inheritance](#inheritance) |
 | `--lto` | Optimizes the whole program at link time (`-flto`), so small functions from one part of the program can be inlined into another. Builds take longer; programs that call many small methods across modules run faster |
 | `--native` | Compiles for the CPU of the computer doing the build (`-march=native`), so SIMD searches and sorts use every instruction it has. The program may not start on an older CPU |
 | `--release` | `-O2` with `--lto`. That's usually faster than `-O3`: on the container benchmarks, `-O3` made loops over Walnut integers three to six times slower than `-O2` with GCC 13 |

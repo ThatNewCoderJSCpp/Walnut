@@ -1,4 +1,6 @@
 #include "Semantics/const_evaluator.hpp"
+#include <cmath>
+#include <cstdlib>
 #include "Semantics/type_ops.hpp"
 #include "Parser/Nodes/requires_expression_node.hpp"
 #include "Lexer/escapes.hpp"
@@ -6,6 +8,14 @@
 
 namespace walnut {
 namespace semantics {
+
+static bool round_float_to(const WideFloat& v, const BuiltinType* b, WideFloat& out) {
+    if (!b->is_hardware()) return wf_round_to_width(v, bit_width_of_rank(b->width()), out);
+    if (!v.is_finite()) { out = v; return true; }
+    const std::string text = v.to_string(60);
+    out = b->width() == kHardwareFloatWidth ? WideFloat(static_cast<double>(std::strtof(text.c_str(), nullptr))) : WideFloat(std::strtod(text.c_str(), nullptr));
+    return true;
+}
 
 const char* fail_message(ConstValue::Fail f) {
     switch (f) {
@@ -22,6 +32,8 @@ const char* fail_message(ConstValue::Fail f) {
         case ConstValue::Fail::StepLimit:     return "constant evaluation exceeded its step limit (possible infinite loop or recursion)";
         case ConstValue::Fail::NoReturn:      return "constexpr function finished without returning a value";
         case ConstValue::Fail::BadCall:       return "wrong number of arguments in constant function call";
+        case ConstValue::Fail::OutOfRange:    return "array index out of range while computing a constant";
+        case ConstValue::Fail::InactiveMember: return "reads a union member that isn't the one holding a value";
         default:                              return "not a constant expression";
     }
 }
@@ -183,8 +195,9 @@ bool ConstEvaluator::is_constant_type(Type* t) {
 
 ConstValue ConstEvaluator::coerce(const ConstValue& v, Type* dst) {
     using BK = parser_types::PrimitiveType::BaseKind;
-    if (!v.ok() || !dst) return v;
+    if (!v.ok() || !dst || v.is_aggregate()) return v;
     dst = m_types.strip_cv(dst);
+    if (dst->is_enum() && v.is_int()) return v;
     if (!is_constant_type(dst)) return v;
     auto* b = static_cast<BuiltinType*>(dst);
 
@@ -269,7 +282,7 @@ long long ConstEvaluator::alignment_of(const parser_types::TemplateArgument* a) 
         return t && layout_of(t, s, al) ? al : 0;
     }
 
-    ConstValue v = named_value ? eval_symbol(a->type.resolved) : eval(a->value);
+    ConstValue v = named_value ? eval_symbol(a->type.resolved) : eval_any(a->value);
     if (!v.ok() || !v.is_int() || v.i->is_negative() || !ConstTable::fits(*v.i, 32, false)) return 0;
     return static_cast<long long>(v.i->get_lowest_bits());
 }
@@ -391,7 +404,7 @@ ConstValue ConstEvaluator::narrow(ConstValue v, nodes::ASTNode* site) {
 
     if (v.is_float() && b->base() == BK::Float) {
         WideFloat r;
-        if (!wf_round_to_width(*v.f, w, r)) return v;
+        if (!round_float_to(*v.f, b, r)) return v;
         if (!v.f->is_infinite() && r.is_infinite()) return ConstValue::error(ConstValue::Fail::Overflow);
         if (!v.f->is_zero()     && r.is_zero())     return ConstValue::error(ConstValue::Fail::Underflow);
         ConstValue out = make_float(r);
@@ -406,6 +419,8 @@ auto ConstEvaluator::shape_of(nodes::ASTNode* site) const -> IntShape {
     using BK = parser_types::PrimitiveType::BaseKind;
     IntShape s;
     Type* t = site ? site->expr_type.type : nullptr;
+    if (t && t->is_reference()) t = static_cast<ReferenceType*>(t)->referent();
+    if (t && t->is_enum()) t = enum_underlying_type(m_types, m_types.strip_cv(t));
     if (!t || !t->is_builtin()) return s;
     auto* b = static_cast<BuiltinType*>(t);
     if (b->base() != BK::Int && b->base() != BK::Char) return s;
@@ -450,7 +465,7 @@ ConstValue ConstEvaluator::make_float(const WideFloat& v) {
 
 ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
     switch (e->kind) {
-        case K::Literal:             return eval_literal(static_cast<nodes::Literal*>(e));
+        case K::Literal:             return round_literal(static_cast<nodes::Literal*>(e), eval_literal(static_cast<nodes::Literal*>(e)));
 
         case K::TypeQuery: {
             auto* q = static_cast<nodes::TypeQueryExpression*>(e);
@@ -533,7 +548,7 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
 
         case K::FoldExpression: {
             auto* f = static_cast<nodes::FoldExpression*>(e);
-            return f->lowered ? eval(f->lowered) : ConstValue{};
+            return f->lowered ? eval_any(f->lowered) : ConstValue{};
         }
 
         case K::TemplateInstantiation: {
@@ -551,24 +566,50 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
             if (v < 0 && requires_value) v = requires_value(r);
             return v < 0 ? ConstValue{} : make_bool(v == 1);
         }
-        case K::Identifier:          return eval_symbol(static_cast<nodes::Identifier*>(e)->resolved);
+        case K::Identifier: {
+            Symbol* sym = static_cast<nodes::Identifier*>(e)->resolved;
+            ConstValue v = eval_symbol(sym);
+            if (!v.ok() && !v.is_error() && sym && (sym->kind == SymbolKind::Variable || sym->kind == SymbolKind::Parameter)) note(e, "'" + std::string(sym->name) + "' isn't a constant");
+            return v;
+        }
         case K::QualifiedIdentifier: return eval_symbol(static_cast<nodes::QualifiedIdentifier*>(e)->resolved);
 
-        case K::MemberAccessExpression: {   
-            auto* m = static_cast<nodes::MemberAccessExpression*>(e);
-            if (scoped_member_value && m->is_scope() && m->m_object && m->m_object->kind == K::TemplateInstantiation) {
-                ConstValue v = scoped_member_value(m);
-                if (v.ok() || v.is_error()) return v;
-            }
-            return m->resolved ? eval_symbol(m->resolved) : ConstValue{};
+        case K::MemberAccessExpression: return eval_member(static_cast<nodes::MemberAccessExpression*>(e));
+
+        case K::SubscriptExpression: return eval_subscript(static_cast<nodes::SubscriptExpression*>(e));
+
+        case K::BraceInitializerList: {
+            auto* bl = static_cast<nodes::BraceInitializerList*>(e);
+            return init_value(bl->expr_type.type, bl, false);
+        }
+
+        case K::BraceConstructExpression: {
+            auto* bc = static_cast<nodes::BraceConstructExpression*>(e);
+            Span<nodes::ASTNode* const> els = bc->m_init ? Span<nodes::ASTNode* const>(bc->m_init->m_elements) : Span<nodes::ASTNode* const>();
+            if (bc->ctor) return invoke(bc->ctor, nullptr, nullptr, els, nullptr, bc->expr_type.type);
+            return aggregate_from(bc->expr_type.type, els);
+        }
+
+        case K::DereferenceExpression: {
+            auto* d = static_cast<nodes::DereferenceExpression*>(e);
+            if (d->resolved) return invoke(d->resolved, d->operand, nullptr, Span<nodes::ASTNode* const>());
+            if (d->operand && d->operand->kind == K::Literal && static_cast<nodes::Literal*>(d->operand)->token_kind == TK::ThisKeyword && !m_frames.empty() && m_frames.back().has_self) return m_frames.back().self;
+            note(e, "pointers can't be used while compiling");
+            return {};
         }
 
         case K::CallExpression: return eval_call(static_cast<nodes::CallExpression*>(e));
 
         case K::UnaryExpression: {
             auto* u = static_cast<nodes::UnaryExpression*>(e);
+            if (u->resolved) {
+                const Callee cal = callee_of(u->resolved);
+                if (cal.member) return invoke(u->resolved, u->operand, nullptr, Span<nodes::ASTNode* const>());
+                nodes::ASTNode* const one[] = { u->operand };
+                return invoke(u->resolved, nullptr, nullptr, Span<nodes::ASTNode* const>(one, 1));
+            }
             if (u->op == TK::DoublePlus || u->op == TK::DoubleMinus) return m_frames.empty() ? ConstValue{} : eval_incdec(u);
-            ConstValue v = eval(u->operand);
+            ConstValue v = eval_any(u->operand);
             if (!v.ok()) return {};
 
             switch (u->op) {
@@ -602,7 +643,7 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
 
         case K::BitwiseNotExpression: {
             auto* n = static_cast<nodes::BitwiseNotExpression*>(e);
-            ConstValue v = eval(n->operand);
+            ConstValue v = eval_any(n->operand);
             if (!v.is_int()) return {};
             Type* t = n->operand->expr_type.type;
             if (!t || !t->is_builtin()) return {};
@@ -615,15 +656,15 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
 
         case K::TernaryExpression: {
             auto* t = static_cast<nodes::TernaryExpression*>(e);
-            ConstValue c = eval(t->condition);
+            ConstValue c = eval_any(t->condition);
             bool ok = false; bool cond = truthy(c, ok);
             if (!ok) return {};
-            return eval(cond ? t->true_branch : t->false_branch);
+            return eval_any(cond ? t->true_branch : t->false_branch);
         }
 
         case K::CastExpression: {
             auto* c = static_cast<nodes::CastExpression*>(e);
-            ConstValue v = eval(c->operand);
+            ConstValue v = eval_any(c->operand);
             if (c->get_cast_kind() == nodes::CastExpression::CastKind::Is && c->special_test) {
                 if (v.is_error() || v.kind == ConstValue::Kind::None) return v.is_error() ? v : ConstValue{};
                 if (v.kind == ConstValue::Kind::Int || v.kind == ConstValue::Kind::Float) return make_bool(false);
@@ -640,11 +681,18 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
             if (!v.ok()) return v;
             if (Type* target = m_types.canonicalize(c->get_target()); target && target->is_reference()) return v;
             Type* dst = m_types.strip_cv(m_types.canonicalize(c->get_target()));
+            if (dst && dst->is_enum() && v.is_int() && !c->conversion) return v;
+            if (v.is_aggregate() && dst && dst == m_types.strip_cv(v.a->type) && !c->conversion) return v;
             if (!dst || !dst->is_builtin()) return {};
+            if (v.is_aggregate()) return {};
             return convert_to(v, static_cast<BuiltinType*>(dst), true);
         }
 
         case K::ThrowExpression: return ConstValue::error(ConstValue::Fail::Threw);
+
+        case K::DiscardExpression: {
+            return eval_any(static_cast<nodes::DiscardExpression*>(e)->operand);
+        }
 
         case K::NoexceptExpression: {
             auto* n = static_cast<nodes::NoexceptExpression*>(e);
@@ -652,6 +700,8 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
             return make_bool(n->is_nothrow);
         }
 
+        case K::LambdaExpression: note(e, "lambdas can't run while compiling"); return {};
+        case K::NewExpression:    note(e, "'new' can't run while compiling"); return {};
         default: return {};
     }
 }
@@ -734,6 +784,7 @@ ConstValue ConstEvaluator::eval_symbol(Symbol* s) {
     if (!m_frames.empty()) {
         auto& locals = m_frames.back().locals;
         if (auto it = locals.find(s); it != locals.end()) return it->second.value;
+        if (m_frames.back().has_self && is_field(s)) return read_field(m_frames.back().self, s, s->name);
     }
 
     switch (s->kind) {
@@ -750,6 +801,35 @@ ConstValue ConstEvaluator::eval_symbol(Symbol* s) {
         case SymbolKind::EnumConstant: return eval_enum_constant(s);
 
         case SymbolKind::Variable: {
+            if (ensure_body && m_frames.empty() && s->owner && (s->owner->kind == Scope::Kind::Namespace || s->owner->kind == Scope::Kind::Module)) {
+                const Blame saved = blame;
+                ensure_body(s);
+                blame = saved;
+            }
+            if (s->decl && s->decl->kind == K::ArrayDeclaration) {
+                auto* ad = static_cast<nodes::ArrayDeclaration*>(s->decl);
+                using RM = modifiers::RawModifiers;
+                const auto& am = ad->get_array_modifiers();
+                if (!am.has(RM::Constexpr) && !am.has(RM::Const) && !am.has(RM::Inline)) return {};
+                if (!ad->m_initializer || is_field(s)) return {};
+                if (auto it = m_symbol_cache.find(s); it != m_symbol_cache.end()) return it->second;
+                if (!m_visiting.insert(s).second) return {};
+                Type* el = m_types.canonicalize(ad->m_element_type);
+                std::optional<std::size_t> extent = ad->m_dimension;
+                if (!extent && ad->m_dimension_expr) { ConstValue d = eval_any(ad->m_dimension_expr); if (d.is_int() && !d.i->is_negative()) extent = static_cast<std::size_t>(d.i->get_lowest_bits()); }
+                if (!extent) extent = ad->m_initializer->m_elements.size();
+                const std::size_t draws = m_random_draws;
+                ConstValue v;
+                if (el && am.has(RM::Constexpr)) {
+                    RandomPermit permit(*this, ad);
+                    v = aggregate_from(m_types.array(el, extent, CV{}), Span<nodes::ASTNode* const>(ad->m_initializer->m_elements));
+                } else if (el) {
+                    v = aggregate_from(m_types.array(el, extent, CV{}), Span<nodes::ASTNode* const>(ad->m_initializer->m_elements));
+                }
+                m_visiting.erase(s);
+                if (v.ok() && m_types.subst_stack().empty() && draws == m_random_draws) m_symbol_cache.emplace(s, v);
+                return v;
+            }
             if (!s->decl || s->decl->kind != K::VariableDeclaration) return {};
             auto* vd = static_cast<nodes::VariableDeclaration*>(s->decl);
             using RM = modifiers::RawModifiers;
@@ -765,9 +845,9 @@ ConstValue ConstEvaluator::eval_symbol(Symbol* s) {
             ConstValue v;
             if (mods.has(RM::Constexpr) || mods.has(RM::Constinit)) {
                 RandomPermit permit(*this, vd);
-                v = coerce(eval(vd->m_initializer), m_types.canonicalize(vd->get_type_info()));
+                v = init_value(m_types.canonicalize(vd->get_type_info()), vd->m_initializer, vd->direct_init);
             } else {
-                v = coerce(eval(vd->m_initializer), m_types.canonicalize(vd->get_type_info()));
+                v = init_value(m_types.canonicalize(vd->get_type_info()), vd->m_initializer, vd->direct_init);
             }
             if (v.is_special()) v.fail = ConstValue::Fail::NotConstant;
             if (env) m_types.pop_subst();
@@ -821,18 +901,46 @@ ConstValue ConstEvaluator::store(Local& slot, ConstValue v) {
 }
 
 ConstValue ConstEvaluator::eval_assign(nodes::BinaryExpression* b) {
-    Local* slot = local_of(b->left);
-    if (!slot) return {};
-    ConstValue r = eval(b->right);
+    if (Local* slot = local_of(b->left)) {
+        ConstValue r = b->right && b->right->kind == K::BraceInitializerList ? init_value(slot->type, b->right, false) : eval_any(b->right);
+        if (!r.ok()) return r;
+        if (b->op == TK::Equal) return store(*slot, r);
+        if (!slot->value.ok()) return {};
+        return store(*slot, apply_binary(compound_base(b->op), slot->value, r, b));
+    }
+    Type* lt = b->left ? b->left->expr_type.type : nullptr;
+    if (lt && lt->is_reference()) lt = static_cast<ReferenceType*>(lt)->referent();
+    ConstValue r = b->right && b->right->kind == K::BraceInitializerList ? init_value(lt, b->right, false) : eval_any(b->right);
     if (!r.ok()) return r;
-    if (b->op == TK::Equal) return store(*slot, r);
-    if (!slot->value.ok()) return {};
-    return store(*slot, apply_binary(compound_base(b->op), slot->value, r, b));
+    ConstValue* place = place_of(b->left);
+    if (!place) return {};
+    ConstValue next = r;
+    if (b->op != TK::Equal) {
+        if (!place->ok()) return {};
+        next = apply_binary(compound_base(b->op), *place, r, b);
+    }
+    if (!next.ok()) return next;
+    if (!next.is_aggregate() && lt) next = coerce(next, lt);
+    if (!next.ok()) return next;
+    place = place_of(b->left);
+    if (!place) return {};
+    *place = next;
+    return next;
 }
 
 ConstValue ConstEvaluator::eval_incdec(nodes::UnaryExpression* u) {
     Local* slot = local_of(u->operand);
-    if (!slot || !slot->value.ok()) return {};
+    Local field_slot;
+    ConstValue* place = nullptr;
+    if (!slot) {
+        place = place_of(u->operand);
+        if (!place || !place->ok()) return {};
+        field_slot.value = *place;
+        field_slot.type = u->operand->expr_type.type;
+        if (field_slot.type && field_slot.type->is_reference()) field_slot.type = static_cast<ReferenceType*>(field_slot.type)->referent();
+        slot = &field_slot;
+    }
+    if (!slot->value.ok()) return {};
     ConstValue before = slot->value;
     ConstValue one;
     if      (before.is_int())   one = make_int(WideInt(std::uint64_t(1)));
@@ -842,59 +950,83 @@ ConstValue ConstEvaluator::eval_incdec(nodes::UnaryExpression* u) {
     site.expr_type = u->operand->expr_type;
     ConstValue after = store(*slot, apply_binary(site.op, before, one, &site));
     if (!after.ok()) return after;
+    if (place) { if (ConstValue* again = place_of(u->operand)) *again = after; else return {}; }
     return u->is_prefix() ? after : before;
 }
 
 ConstValue ConstEvaluator::eval_call(nodes::CallExpression* c) {
+    ConstValue v = eval_call_inner(c);
+    if (v.ok() || v.is_error()) return v;
+    Symbol* fn = c->resolved;
+    if (!c->builtin_method.empty()) { note(c, "'." + std::string(c->builtin_method) + "()' on a built-in value can't run while compiling"); return v; }
+    if (!fn) { note(c, "this call can't run while compiling"); return v; }
+    std::string name(fn->name);
+    if (fn->decl && fn->decl->kind == K::ConstructorDeclaration) {
+        Scope* home = fn->owner;
+        while (home && home->kind == Scope::Kind::Template) home = home->parent;
+        name = home && home->owner_symbol ? "the constructor of " + std::string(home->owner_symbol->name) : "the constructor";
+        const Callee cal = callee_of(fn);
+        if (static_cast<nodes::ConstructorDeclaration*>(fn->decl)->native_name.size() || (home && home->owner_symbol && home->owner_symbol->decl && home->owner_symbol->decl->kind == K::RecordDeclaration && static_cast<nodes::RecordDeclaration*>(home->owner_symbol->decl)->m_native)) { note(c, name + " is native code, so it can't run while compiling"); return v; }
+        if (cal.decl && !cal.constant) { note(c, name + " isn't constexpr"); return v; }
+        note(c, name + " can't be worked out while compiling");
+        return v;
+    }
+    if (fn->decl && fn->decl->kind == K::FunctionDeclaration && !static_cast<nodes::FunctionDeclaration*>(fn->decl)->native_name.empty()) { note(c, "'" + name + "' is native code, so it can't run while compiling"); return v; }
+    const Callee cal = callee_of(fn);
+    if (cal.decl && !cal.constant) { note(c, "'" + name + "' isn't constexpr"); return v; }
+    if (cal.decl && !cal.ctor && !cal.body) { note(c, "'" + name + "' has no body here, so it can't run while compiling"); return v; }
+    note(c, "the call to '" + name + "' can't be worked out while compiling");
+    return v;
+}
+
+ConstValue ConstEvaluator::eval_call_inner(nodes::CallExpression* c) {
     Symbol* fn = c->resolved;
     if (is_random_function(fn)) return eval_random(c, fn);
-    if (!fn || fn->kind != SymbolKind::Function || !fn->decl || fn->decl->kind != K::FunctionDeclaration) return {};
-    auto* fd = static_cast<nodes::FunctionDeclaration*>(fn->decl);
-    if (!is_constexpr_function(fd) || !fd->has_body()) return {};
-    if (m_frames.size() >= kMaxCallDepth) return ConstValue::error(ConstValue::Fail::StepLimit);
+    Span<nodes::ASTNode* const> args(c->m_arguments);
+    if (!c->builtin_method.empty()) return {};
 
-    const nodes::FunctionParameters* ps = fd->get_parameters();
-    const std::size_t nparams = ps ? ps->m_params.size() : 0;
-    if (c->m_arguments.size() > nparams) return ConstValue::error(ConstValue::Fail::BadCall);
-
-    std::vector<ConstValue> args;
-    args.reserve(nparams);
-
-    for (std::size_t i = 0; i < nparams; ++i) {
-        nodes::FunctionParameter* p = ps->m_params[i];
-        if (p->is_variadic()) return {};
-        nodes::ASTNode* src = i < c->m_arguments.size() ? c->m_arguments[i] : const_cast<nodes::ASTNode*>(p->get_initializer());
-        if (!src) return ConstValue::error(ConstValue::Fail::BadCall);
-        ConstValue v = eval(src);
-        if (!v.ok()) return v;
-        args.push_back(v);
+    if (!fn) {
+        Type* t = c->expr_type.type ? m_types.strip_cv(c->expr_type.type) : nullptr;
+        if (t && (t->is_builtin() || t->is_enum()) && c->m_callee && args.size() <= 1) {
+            if (args.empty()) return blank_value(t);
+            ConstValue v = eval_any(args[0]);
+            if (!v.ok() || v.is_aggregate()) return v.is_aggregate() ? ConstValue{} : v;
+            if (t->is_enum()) return v.is_int() ? v : ConstValue{};
+            return convert_to(v, static_cast<BuiltinType*>(t), true);
+        }
+        if (!t || !is_aggregate_type(t) || !c->m_callee) return {};
+        Symbol* cs = nullptr;
+        if (c->m_callee->kind == K::Identifier) cs = static_cast<nodes::Identifier*>(c->m_callee)->resolved;
+        else if (c->m_callee->kind == K::QualifiedIdentifier) cs = static_cast<nodes::QualifiedIdentifier*>(c->m_callee)->resolved;
+        else if (c->m_callee->kind != K::TemplateInstantiation) return {};
+        if (cs && cs->kind != SymbolKind::Type && cs->kind != SymbolKind::TypeAlias) return {};
+        if (args.empty()) return default_construct(t);
+        return aggregate_from(t, args);
     }
 
-    const SubstEnv* env = env_of ? env_of(fn) : nullptr;
-    if (env) m_types.push_subst(env);
-    Frame frame;
+    if (fn->kind != SymbolKind::Function || !fn->decl) return {};
 
-    for (std::size_t i = 0; i < nparams; ++i) {
-        nodes::FunctionParameter* p = ps->m_params[i];
-        Local slot;
-        slot.type = m_types.canonicalize(p->get_type());
-        if (slot.type && slot.type->is_reference()) slot.type = static_cast<ReferenceType*>(slot.type)->referent();
-        slot.value = coerce(args[i], slot.type);
-        if (!slot.value.ok()) { if (env) m_types.pop_subst(); return slot.value.is_error() ? slot.value : ConstValue{}; }
-        if (p->symbol) frame.locals[p->symbol] = slot;
+    if (fn->decl->kind == K::ConstructorDeclaration) return invoke(fn, nullptr, nullptr, args, nullptr, c->expr_type.type);
+
+    const bool lowered_call = fn->decl->kind == K::FunctionDeclaration && static_cast<nodes::FunctionDeclaration*>(fn->decl)->m_lowered_operator == nodes::OverloadableOperator::Call;
+    if (fn->decl->kind == K::OperatorFunctionDeclaration || lowered_call) return invoke(fn, c->m_callee, nullptr, args);
+
+    const Callee cal = callee_of(fn);
+    if (!cal.decl) return {};
+
+    if (cal.member) {
+        if (c->m_callee && c->m_callee->kind == K::MemberAccessExpression) {
+            auto* m = static_cast<nodes::MemberAccessExpression*>(c->m_callee);
+            if (!m->is_scope()) {
+                if (m->is_arrow() && !(m->m_object && m->m_object->kind == K::Literal && static_cast<nodes::Literal*>(m->m_object)->token_kind == TK::ThisKeyword)) return {};
+                return invoke(fn, m->m_object, nullptr, args);
+            }
+        }
+        if (m_frames.empty() || !m_frames.back().has_self) return {};
+        return invoke(fn, nullptr, &m_frames.back().self, args);
     }
 
-    Type* ret = m_types.canonicalize(fd->get_return_type());
-    m_frames.push_back(std::move(frame));
-    const Flow flow = exec(fd->get_body());
-    ConstValue result = m_frames.back().result;
-    m_frames.pop_back();
-    if (env) m_types.pop_subst();
-
-    if (flow == Flow::Fail)   return m_failure;
-    if (flow != Flow::Return) return ConstValue::error(ConstValue::Fail::NoReturn);
-    if (ret && ret->is_reference()) ret = static_cast<ReferenceType*>(ret)->referent();
-    return coerce(result, ret);
+    return invoke(fn, nullptr, nullptr, args);
 }
 
 ConstValue ConstEvaluator::eval_value_function(Symbol* fn) {
@@ -902,6 +1034,11 @@ ConstValue ConstEvaluator::eval_value_function(Symbol* fn) {
     auto* fd = static_cast<nodes::FunctionDeclaration*>(fn->decl);
     if (!is_constexpr_function(fd) || !fd->has_body()) return {};
     if (m_frames.size() >= kMaxCallDepth) return ConstValue::error(ConstValue::Fail::StepLimit);
+    if (ensure_body) {
+        const Blame saved = blame;
+        ensure_body(fn);
+        blame = saved;
+    }
     const SubstEnv* env = env_of ? env_of(fn) : nullptr;
     if (env) m_types.push_subst(env);
     Type* ret = m_types.canonicalize(fd->get_return_type());
@@ -917,7 +1054,7 @@ ConstValue ConstEvaluator::eval_value_function(Symbol* fn) {
 }
 
 bool ConstEvaluator::test(nodes::ASTNode* cond, bool& taken) {
-    ConstValue v = eval(cond);
+    ConstValue v = eval_any(cond);
     bool ok = false;
     taken = truthy(v, ok);
     if (!ok) { m_failure = v.is_error() ? v : ConstValue{}; return false; }
@@ -951,7 +1088,7 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
             return Flow::Normal;
 
         case K::ExpressionStatement: {
-            ConstValue v = eval(static_cast<nodes::ExpressionStatement*>(s)->expr);
+            ConstValue v = eval_any(static_cast<nodes::ExpressionStatement*>(s)->expr);
             return v.ok() ? Flow::Normal : fail(v);
         }
 
@@ -961,19 +1098,44 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
             Local slot;
             slot.type = m_types.canonicalize(vd->get_type_info());
             if (vd->m_initializer) {
-                ConstValue v = eval(vd->m_initializer);
+                ConstValue v = init_value(slot.type, vd->m_initializer, vd->direct_init);
                 if (!v.ok()) return fail(v);
                 slot.value = coerce(v, slot.type);
+                if (!slot.value.ok()) return fail(slot.value);
+            } else if (slot.type && is_aggregate_type(m_types.strip_cv(slot.type))) {
+                slot.value = default_construct(slot.type);
                 if (!slot.value.ok()) return fail(slot.value);
             }
             m_frames.back().locals[vd->symbol] = slot;
             return Flow::Normal;
         }
 
+        case K::ArrayDeclaration: {
+            auto* ad = static_cast<nodes::ArrayDeclaration*>(s);
+            if (!ad->symbol) return fail({});
+            Type* el = m_types.canonicalize(ad->m_element_type);
+            std::optional<std::size_t> extent = ad->m_dimension;
+            if (!extent && ad->m_dimension_expr) {
+                ConstValue d = eval_any(ad->m_dimension_expr);
+                if (!d.is_int() || d.i->is_negative()) return fail(d);
+                extent = static_cast<std::size_t>(d.i->get_lowest_bits());
+            }
+            if (!extent && ad->m_initializer) extent = ad->m_initializer->m_elements.size();
+            if (!el || !extent) return fail({});
+            Local slot;
+            slot.type = m_types.array(el, extent, CV{});
+            slot.value = ad->m_initializer ? aggregate_from(slot.type, Span<nodes::ASTNode* const>(ad->m_initializer->m_elements)) : default_construct(slot.type);
+            if (!slot.value.ok()) return fail(slot.value);
+            m_frames.back().locals[ad->symbol] = slot;
+            return Flow::Normal;
+        }
+
+        case K::ForEachStatement: return exec_for_each(static_cast<nodes::ForEachStatement*>(s));
+
         case K::ReturnStatement: {
             auto* r = static_cast<nodes::ReturnStatement*>(s);
-            if (!r->has_value()) return fail({});
-            ConstValue v = eval(r->get_value());
+            if (!r->has_value()) { m_frames.back().result = make_bool(false); return Flow::Return; }
+            ConstValue v = eval_any(r->get_value());
             if (!v.ok()) return fail(v);
             m_frames.back().result = v;
             return Flow::Return;
@@ -1036,7 +1198,7 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
                 const Flow f = exec(fs->var_init);
                 if (f != Flow::Normal) return f;
             } else if (fs->initializer) {
-                ConstValue v = eval(fs->initializer);
+                ConstValue v = eval_any(fs->initializer);
                 if (!v.ok()) return fail(v);
             }
 
@@ -1048,7 +1210,7 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
                 if (stop) return f == Flow::Normal ? Flow::Normal : f;
 
                 if (fs->increment) {
-                    ConstValue v = eval(fs->increment);
+                    ConstValue v = eval_any(fs->increment);
                     if (!v.ok()) return fail(v);
                 }
 
@@ -1059,14 +1221,43 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
         case K::SingleStatement: {
             using V = nodes::SingleStatement::Variant;
             switch (static_cast<nodes::SingleStatement*>(s)->variant) {
+                case V::Fallthrough: return Flow::Normal;
                 case V::Break:    m_jump_label = static_cast<nodes::SingleStatement*>(s)->label; return Flow::Break;
                 case V::Continue: m_jump_label = static_cast<nodes::SingleStatement*>(s)->label; return Flow::Continue;
                 default:          return fail({});
             }
         }
 
+        case K::SwitchStatement: {
+            auto* sw = static_cast<nodes::SwitchStatement*>(s);
+            ConstValue subject = eval_any(sw->condition);
+            if (!subject.ok()) return fail(subject);
+            std::size_t start = sw->cases.size();
+            std::size_t fallback = sw->cases.size();
+            for (std::size_t i = 0; i < sw->cases.size(); ++i) {
+                nodes::SwitchCase* c = sw->cases[i];
+                if (!c) return fail({});
+                if (c->is_default()) { fallback = i; continue; }
+                ConstValue v = eval_any(c->value);
+                if (!v.ok()) return fail(v);
+                if (const_values_equal(subject, v)) { start = i; break; }
+            }
+            if (start == sw->cases.size()) start = fallback;
+            for (std::size_t i = start; i < sw->cases.size(); ++i) {
+                for (nodes::ASTNode* st : sw->cases[i]->body) {
+                    const Flow f = exec(st);
+                    if (f == Flow::Normal) continue;
+                    if (f == Flow::Break && m_jump_label.empty()) return Flow::Normal;
+                    return f;
+                }
+            }
+            return Flow::Normal;
+        }
+
         case K::StaticAssertDeclaration: return Flow::Normal;
-        default:                          return fail({});
+        default:
+            note(s, "this kind of statement can't run while compiling");
+            return fail({});
     }
 }
 
@@ -1078,7 +1269,7 @@ ConstValue ConstEvaluator::eval_enum_constant(Symbol* s) {
 
     for (nodes::EnumValue* v : ed->get_values()) {
         if (v->initializer) {
-            ConstValue cv = eval(v->initializer);
+            ConstValue cv = eval_any(v->initializer);
             if (!cv.is_int()) return {};
             cur = *cv.i;
         }
@@ -1091,20 +1282,47 @@ ConstValue ConstEvaluator::eval_enum_constant(Symbol* s) {
 }
 
 ConstValue ConstEvaluator::eval_binary(nodes::BinaryExpression* b) {
+    if (b->memberwise) {
+        ConstValue l = eval_any(b->left), r = eval_any(b->right);
+        if (!l.ok()) return l;
+        if (!r.ok()) return r;
+        const bool same = const_values_equal(l, r);
+        return make_bool(b->negate_result ? !same : same);
+    }
+
+    if (b->resolved) {
+        Type* lt = b->left ? b->left->expr_type.type : nullptr;
+        if (lt && lt->is_reference()) lt = static_cast<ReferenceType*>(lt)->referent();
+        const bool record_left = lt && m_types.strip_cv(lt)->is_record();
+        if (b->op != TK::Equal || record_left) {
+            const Callee cal = callee_of(b->resolved);
+            const bool plain_copy = b->op == TK::Equal && (!cal.decl || !cal.body);
+            if (!plain_copy) {
+                if (m_frames.empty() && is_assignment_op(b->op)) return {};
+                ConstValue v = eval_operator(b->resolved, b->left, b->right, b->swap_operands, b->negate_result);
+                if (!v.ok() && !v.is_error()) {
+                    const bool native = b->resolved->decl && b->resolved->decl->kind == K::FunctionDeclaration && !static_cast<nodes::FunctionDeclaration*>(b->resolved->decl)->native_name.empty();
+                    note(b, native ? "this operator is native code, so it can't run while compiling" : (cal.decl && !cal.constant ? "this operator isn't constexpr" : "this operator can't be worked out while compiling"));
+                }
+                return v;
+            }
+        }
+    }
+
     if (is_assignment_op(b->op)) return m_frames.empty() ? ConstValue{} : eval_assign(b);
 
     if (b->op == TK::LogicAnd || b->op == TK::LogicOr) {
-        ConstValue l = eval(b->left);
+        ConstValue l = eval_any(b->left);
         bool ok = false; bool lt = truthy(l, ok);
         if (!ok) return l.is_error() ? l : ConstValue{};
         if (b->op == TK::LogicAnd && !lt) return make_bool(false);
         if (b->op == TK::LogicOr  &&  lt) return make_bool(true);   
-        ConstValue r = eval(b->right);
+        ConstValue r = eval_any(b->right);
         bool rt = truthy(r, ok);
         return ok ? make_bool(rt) : (r.is_error() ? r : ConstValue{});
     }
 
-    ConstValue l = eval(b->left), r = eval(b->right);
+    ConstValue l = eval_any(b->left), r = eval_any(b->right);
     if (!l.ok()) return l;                         
     if (!r.ok()) return r;
     return apply_binary(b->op, l, r, b);
@@ -1145,7 +1363,9 @@ ConstValue ConstEvaluator::apply_binary(TK op, ConstValue l, ConstValue r, nodes
         }
 
         if (!l.is_float() || !r.is_float()) return {};
-        ConstValue v = narrow(eval_float_op(op, *l.f, *r.f), b);
+        bool handled = false;
+        ConstValue v = float_at_site(op, *l.f, *r.f, b, handled);
+        if (!handled) v = narrow(eval_float_op(op, *l.f, *r.f), b);
         if (v.ok() && lossy && v.fail == ConstValue::Fail::NotConstant) v.fail = ConstValue::Fail::Precision;
         return v;
     }
@@ -1269,8 +1489,8 @@ ConstValue ConstEvaluator::guard_range(const WideFloat& r, const WideFloat& a, c
 
 ConstValue ConstEvaluator::eval_float_op(TK op, const WideFloat& a, const WideFloat& b) {
     switch (op) {
-        case TK::Plus:     return guard_range(a + b, a, b);
-        case TK::Minus:    return guard_range(a - b, a, b);
+        case TK::Plus:     return a + b == WideFloat(0) && a.is_finite() && b.is_finite() ? make_float(a + b) : guard_range(a + b, a, b);
+        case TK::Minus:    return a - b == WideFloat(0) && a.is_finite() && b.is_finite() ? make_float(a - b) : guard_range(a - b, a, b);
         case TK::Asterisk: return guard_range(a * b, a, b);
         case TK::Slash:    return guard_range(a / b, a, b);
 
@@ -1345,7 +1565,7 @@ ConstValue ConstEvaluator::convert_to(const ConstValue& v, BuiltinType* dst, boo
             else return {};
 
             WideFloat out;
-            if (!wf_round_to_width(src, bit_width_of_rank(dst->width()), out)) return {};
+            if (!round_float_to(src, dst, out)) return {};
             if (!src.is_infinite() && out.is_infinite()) return ConstValue::error(ConstValue::Fail::Overflow);
             if (!src.is_zero()     && out.is_zero())     return ConstValue::error(ConstValue::Fail::Underflow);
             return make_float(out);
@@ -1377,6 +1597,941 @@ ConstValue ConstEvaluator::bitnot_at_width(const WideInt& v, unsigned width, boo
     }
         
     return make_int(WideInt(flipped));
+}
+
+bool const_values_equal(const ConstValue& l, const ConstValue& r) {
+    if (l.kind != r.kind) {
+        if ((l.is_int() || l.is_float()) && (r.is_int() || r.is_float())) {
+            const WideFloat a = l.is_int() ? wf_from_int(*l.i) : *l.f;
+            const WideFloat b = r.is_int() ? wf_from_int(*r.i) : *r.f;
+            return a == b;
+        }
+        return false;
+    }
+    switch (l.kind) {
+        case ConstValue::Kind::Int:     return *l.i == *r.i;
+        case ConstValue::Kind::Float:   return *l.f == *r.f;
+        case ConstValue::Kind::Bool:    return l.b == r.b;
+        case ConstValue::Kind::Special: return l.sp == r.sp;
+        case ConstValue::Kind::String:  return *l.s == *r.s;
+        case ConstValue::Kind::Aggregate: {
+            if (l.a == r.a) return true;
+            if (!l.a || !r.a || l.a->elems.size() != r.a->elems.size() || l.a->active != r.a->active) return false;
+            for (std::size_t i = 0; i < l.a->elems.size(); ++i) {
+                if (l.a->is_union && static_cast<int>(i) != l.a->active) continue;
+                if (!const_values_equal(l.a->elems[i], r.a->elems[i])) return false;
+            }
+            return true;
+        }
+        default: return false;
+    }
+}
+
+bool ConstEvaluator::is_aggregate_type(Type* t) {
+    if (t && t->is_reference()) t = static_cast<ReferenceType*>(t)->referent();
+    return t && (t->is_record() || (t->is_array() && static_cast<ArrayType*>(t)->extent()));
+}
+
+ConstAggregate& ConstEvaluator::own(ConstValue& v) {
+    if (v.a.use_count() > 1) v.a = std::make_shared<ConstAggregate>(*v.a);
+    return *v.a;
+}
+
+ConstValue ConstEvaluator::make_aggregate(ConstAggregate agg) {
+    ConstValue c;
+    c.kind = ConstValue::Kind::Aggregate;
+    c.a = std::make_shared<ConstAggregate>(std::move(agg));
+    return c;
+}
+
+bool ConstEvaluator::is_field(const Symbol* s) const {
+    if (!s || s->kind != SymbolKind::Variable || !s->owner || s->owner->kind != Scope::Kind::Record || !s->decl) return false;
+    using RM = modifiers::RawModifiers;
+    if (s->decl->kind == K::VariableDeclaration) return !static_cast<nodes::VariableDeclaration*>(s->decl)->get_type_info().modifiers.has(RM::Static);
+    if (s->decl->kind == K::ArrayDeclaration) return !static_cast<nodes::ArrayDeclaration*>(s->decl)->get_array_modifiers().has(RM::Static);
+    return false;
+}
+
+Type* ConstEvaluator::field_type_of(const Symbol* field) {
+    if (!field || !field->decl) return nullptr;
+    if (field->decl->kind == K::VariableDeclaration) return m_types.canonicalize(static_cast<nodes::VariableDeclaration*>(field->decl)->get_type_info());
+    return nullptr;
+}
+
+bool ConstEvaluator::record_shape(Type* t, RecordShape& out) {
+    t = t ? m_types.strip_cv(t) : nullptr;
+    if (!t || !t->is_record()) return false;
+    auto* rt = static_cast<RecordType*>(t);
+    Symbol* owner = rt->decl();
+    if (rt->is_instantiation() && m_types.record_scope_hook) {
+        Scope* sc = m_types.record_scope_hook(rt);
+        if (!sc || !sc->owner_symbol) return false;
+        owner = sc->owner_symbol;
+    }
+    if (!owner || !owner->decl || owner->decl->kind != K::RecordDeclaration) return false;
+    auto* rd = static_cast<nodes::RecordDeclaration*>(owner->decl);
+    if (rd->m_native || rd->is_forward()) return false;
+    out.decl = rd;
+    out.env = env_of ? env_of(owner) : nullptr;
+    if (out.env) m_types.push_subst(out.env);
+    struct Pop { TypeContext& t; bool on; ~Pop() { if (on) t.pop_subst(); } } pop{ m_types, out.env != nullptr };
+    using RM = modifiers::RawModifiers;
+
+    for (parser_types::TypeInfo* info : rd->all_bases()) {
+        Type* b = m_types.canonicalize(*info);
+        if (!b) return false;
+        out.bases.push_back(m_types.strip_cv(b));
+    }
+
+    for (const auto& member : rd->get_members()) {
+        nodes::ASTNode* n = member.node;
+        if (!n) continue;
+        if (n->kind == K::VariableDeclaration) {
+            auto* v = static_cast<nodes::VariableDeclaration*>(n);
+            if (v->get_type_info().modifiers.has(RM::Static) || !v->symbol) continue;
+            out.fields.push_back(v->symbol);
+            out.field_decls.push_back(v);
+            out.field_types.push_back(m_types.canonicalize(v->get_type_info()));
+        } else if (n->kind == K::ArrayDeclaration) {
+            auto* a = static_cast<nodes::ArrayDeclaration*>(n);
+            if (a->get_array_modifiers().has(RM::Static) || !a->symbol) continue;
+            Type* el = m_types.canonicalize(a->m_element_type);
+            std::optional<std::size_t> extent = a->m_dimension;
+            if (!extent && a->m_initializer && !a->m_dimension_expr) extent = a->m_initializer->m_elements.size();
+            out.fields.push_back(a->symbol);
+            out.field_decls.push_back(a);
+            out.field_types.push_back(el && extent ? m_types.array(el, extent, CV{}) : nullptr);
+        }
+    }
+
+    return true;
+}
+
+ConstValue ConstEvaluator::blank_value(Type* t, int depth) {
+    using BK = parser_types::PrimitiveType::BaseKind;
+    if (!t || depth > 64) return {};
+    if (t->is_reference()) return {};
+    t = m_types.strip_cv(t);
+
+    if (t->is_builtin()) {
+        switch (static_cast<BuiltinType*>(t)->base()) {
+            case BK::Int: case BK::Char: return make_int(WideInt());
+            case BK::Float:              return make_float(WideFloat(0));
+            case BK::Bool:               return make_bool(false);
+            case BK::String: case BK::Text: return make_string(m_types.intern_string(std::string()));
+            default:                     return {};
+        }
+    }
+
+    if (t->is_enum()) return make_int(WideInt());
+
+    if (t->is_array()) {
+        auto* at = static_cast<ArrayType*>(t);
+        if (!at->extent()) return {};
+        ConstAggregate agg;
+        agg.type = t;
+        agg.is_array = true;
+        const ConstValue each = default_construct(at->element(), depth + 1);
+        agg.elems.assign(*at->extent(), each);
+        return make_aggregate(std::move(agg));
+    }
+
+    RecordShape shape;
+    if (!record_shape(t, shape)) return {};
+    ConstAggregate agg;
+    agg.type = t;
+    agg.is_union = shape.decl->is_union();
+    agg.bases = shape.bases.size();
+    agg.fields = shape.fields;
+    agg.field_types = shape.field_types;
+    for (Type* b : shape.bases) agg.elems.push_back(default_construct(b, depth + 1));
+    agg.elems.resize(agg.bases + shape.fields.size());
+    ConstValue self = make_aggregate(std::move(agg));
+
+    Frame frame;
+    frame.self = self;
+    frame.has_self = true;
+    m_frames.push_back(std::move(frame));
+    if (shape.env) m_types.push_subst(shape.env);
+    int chosen = -1;
+
+    for (std::size_t i = 0; i < shape.fields.size(); ++i) {
+        nodes::ASTNode* d = shape.field_decls[i];
+        nodes::ASTNode* init = nullptr;
+        bool direct = false;
+        if (d->kind == K::VariableDeclaration) { init = static_cast<nodes::VariableDeclaration*>(d)->m_initializer; direct = static_cast<nodes::VariableDeclaration*>(d)->direct_init; }
+        else if (d->kind == K::ArrayDeclaration) init = static_cast<nodes::ArrayDeclaration*>(d)->m_initializer;
+        if (self.a->is_union) {
+            if (init && chosen < 0) chosen = static_cast<int>(i);
+            continue;
+        }
+        ConstValue v = init ? init_value(shape.field_types[i], init, direct) : default_construct(shape.field_types[i], depth + 1);
+        if (!v.ok() && !init) v = blank_value(shape.field_types[i], depth + 1);
+        if (!v.ok()) v = ConstValue{};
+        own(m_frames.back().self).elems[self.a->bases + i] = v;
+    }
+
+    if (self.a->is_union && !shape.fields.empty()) {
+        if (chosen < 0) chosen = 0;
+        nodes::ASTNode* d = shape.field_decls[chosen];
+        nodes::ASTNode* init = d->kind == K::VariableDeclaration ? static_cast<nodes::VariableDeclaration*>(d)->m_initializer : static_cast<nodes::ASTNode*>(d->kind == K::ArrayDeclaration ? static_cast<nodes::ArrayDeclaration*>(d)->m_initializer : nullptr);
+        ConstValue v = init ? init_value(shape.field_types[chosen], init, false) : blank_value(shape.field_types[chosen], depth + 1);
+        ConstAggregate& u = own(m_frames.back().self);
+        u.elems[u.bases + chosen] = v;
+        u.active = chosen;
+    }
+
+    if (shape.env) m_types.pop_subst();
+    ConstValue out = m_frames.back().self;
+    m_frames.pop_back();
+    return out;
+}
+
+Symbol* ConstEvaluator::default_constructor(Type* t) {
+    RecordShape shape;
+    if (!record_shape(t, shape)) return nullptr;
+    for (const auto& member : shape.decl->get_members()) {
+        if (!member.node || member.node->kind != K::ConstructorDeclaration) continue;
+        auto* c = static_cast<nodes::ConstructorDeclaration*>(member.node);
+        if (c->is_deleted() || c->is_defaulted()) continue;
+        bool ok = true;
+        if (const nodes::FunctionParameters* ps = c->get_parameters()) {
+            for (const nodes::FunctionParameter* p : ps->m_params) if (!p->has_initializer()) { ok = false; break; }
+        }
+        if (ok) return c->symbol;
+    }
+    return nullptr;
+}
+
+ConstValue ConstEvaluator::default_construct(Type* t, int depth) {
+    if (!t || depth > 64) return {};
+    Type* v = m_types.strip_cv(t);
+    if (v && v->is_record()) {
+        if (Symbol* ctor = default_constructor(v)) return invoke(ctor, nullptr, nullptr, Span<nodes::ASTNode* const>(), nullptr, v);
+    }
+    return blank_value(v, depth);
+}
+
+ConstValue ConstEvaluator::aggregate_from(Type* t, Span<nodes::ASTNode* const> elements) {
+    if (t && t->is_reference()) t = static_cast<ReferenceType*>(t)->referent();
+    t = t ? m_types.strip_cv(t) : nullptr;
+    if (!t) return {};
+
+    if (t->is_array()) {
+        auto* at = static_cast<ArrayType*>(t);
+        const std::size_t n = at->extent() ? *at->extent() : elements.size();
+        if (elements.size() > n) return {};
+        Type* full = at->extent() ? t : m_types.array(at->element(), n, CV{});
+        ConstAggregate agg;
+        agg.type = full;
+        agg.is_array = true;
+        agg.elems.reserve(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            ConstValue v = i < elements.size() ? init_value(at->element(), elements[i], false) : default_construct(at->element());
+            if (!v.ok()) return v.is_error() ? v : ConstValue{};
+            agg.elems.push_back(std::move(v));
+        }
+        return make_aggregate(std::move(agg));
+    }
+
+    if (t->is_record()) {
+        RecordShape shape;
+        if (!record_shape(t, shape)) return {};
+        if (elements.size() > shape.fields.size()) return {};
+        ConstValue out = blank_value(t);
+        if (!out.ok()) return {};
+        if (shape.env) m_types.push_subst(shape.env);
+        ConstValue failed;
+        bool bad = false;
+        for (std::size_t i = 0; i < elements.size(); ++i) {
+            ConstValue v = init_value(shape.field_types[i], elements[i], false);
+            if (!v.ok()) { failed = v; bad = true; break; }
+            ConstAggregate& agg = own(out);
+            agg.elems[agg.bases + i] = std::move(v);
+            if (agg.is_union) {
+                for (std::size_t j = 0; j < shape.fields.size(); ++j) if (j != i) agg.elems[agg.bases + j] = ConstValue{};
+                agg.active = static_cast<int>(i);
+            }
+        }
+        if (shape.env) m_types.pop_subst();
+        if (bad) return failed.is_error() ? failed : ConstValue{};
+        return out;
+    }
+
+    if (elements.empty()) return blank_value(t);
+    if (elements.size() == 1) return init_value(t, elements[0], false);
+    return {};
+}
+
+ConstValue ConstEvaluator::init_value(Type* t, nodes::ASTNode* init, bool direct) {
+    (void)direct;
+    if (!init) return t ? default_construct(t) : ConstValue{};
+    Type* want = t;
+    if (want && want->is_reference()) want = static_cast<ReferenceType*>(want)->referent();
+    want = want ? m_types.strip_cv(want) : nullptr;
+
+    if (init->kind == K::BraceInitializerList) {
+        auto* bl = static_cast<nodes::BraceInitializerList*>(init);
+        if (bl->init_list_ctor) return {};
+        if (!want) want = bl->expr_type.type ? m_types.strip_cv(bl->expr_type.type) : nullptr;
+        if (bl->ctor) return invoke(bl->ctor, nullptr, nullptr, Span<nodes::ASTNode* const>(bl->m_elements), nullptr, want);
+        return aggregate_from(want, Span<nodes::ASTNode* const>(bl->m_elements));
+    }
+
+    ConstValue v = eval_any(init);
+    if (!v.ok() || !want) return v;
+    if (v.is_aggregate()) return v;
+    return coerce(v, want);
+}
+
+auto ConstEvaluator::callee_of(Symbol* fn) -> Callee {
+    using RM = modifiers::RawModifiers;
+    using FQ = modifiers::FunctionQualifiers;
+    Callee c;
+    if (!fn || fn->kind != SymbolKind::Function || !fn->decl) return c;
+    Scope* home = fn->owner;
+    while (home && home->kind == Scope::Kind::Template) home = home->parent;
+    const bool in_record = home && home->kind == Scope::Kind::Record;
+
+    switch (fn->decl->kind) {
+        case K::FunctionDeclaration: {
+            auto* fd = static_cast<nodes::FunctionDeclaration*>(fn->decl);
+            c.decl = fd;
+            c.params = fd->get_parameters();
+            c.body = fd->has_body() ? fd->get_body() : nullptr;
+            c.ret = &fd->get_return_type();
+            c.constant = is_constexpr_function(fd);
+            c.member = in_record && !fd->get_modifiers().has(RM::Static) && !fd->friend_of;
+            c.is_const = fd->qualifiers().has(FQ::Const);
+            break;
+        }
+        case K::OperatorFunctionDeclaration: {
+            auto* od = static_cast<nodes::OperatorFunctionDeclaration*>(fn->decl);
+            if (od->is_deleted()) return Callee{};
+            c.decl = od;
+            c.params = od->get_parameters();
+            c.body = od->has_body() ? od->get_body() : nullptr;
+            c.ret = &od->get_return_type();
+            c.constant = od->get_modifiers().has(RM::Constexpr) || od->qualifiers().has(FQ::Consteval);
+            c.member = in_record && !od->get_modifiers().has(RM::Static) && !od->friend_of;
+            c.is_const = od->qualifiers().has(FQ::Const);
+            break;
+        }
+        case K::ConstructorDeclaration: {
+            auto* cd = static_cast<nodes::ConstructorDeclaration*>(fn->decl);
+            if (cd->is_deleted()) return Callee{};
+            c.decl = cd;
+            c.ctor = cd;
+            c.params = cd->get_parameters();
+            c.body = cd->get_body();
+            c.constant = cd->modifiers().has(RM::Constexpr) || cd->qualifiers().has(FQ::Consteval) || cd->is_defaulted();
+            break;
+        }
+        default: break;
+    }
+    return c;
+}
+
+ConstValue ConstEvaluator::read_field(const ConstValue& object, const Symbol* field, std::string_view name) {
+    if (!object.is_aggregate() || object.a->is_array) return {};
+    const ConstAggregate& agg = *object.a;
+    for (std::size_t i = 0; i < agg.fields.size(); ++i) {
+        if (agg.fields[i] != field) continue;
+        if (agg.is_union && agg.active != static_cast<int>(i)) return ConstValue::error(ConstValue::Fail::InactiveMember);
+        return agg.elems[agg.bases + i];
+    }
+    for (std::size_t b = 0; b < agg.bases; ++b) {
+        ConstValue v = read_field(agg.elems[b], field, name);
+        if (v.ok() || v.is_error()) return v;
+    }
+    if (name.empty()) return {};
+    for (std::size_t i = 0; i < agg.fields.size(); ++i) {
+        if (!agg.fields[i] || agg.fields[i]->name != name) continue;
+        if (agg.is_union && agg.active != static_cast<int>(i)) return ConstValue::error(ConstValue::Fail::InactiveMember);
+        return agg.elems[agg.bases + i];
+    }
+    return {};
+}
+
+ConstValue* ConstEvaluator::field_place(ConstValue& object, const Symbol* field, std::string_view name, bool write) {
+    if (!object.is_aggregate() || object.a->is_array) return nullptr;
+    auto search = [&](bool by_name) -> ConstValue* {
+        for (std::size_t i = 0; i < object.a->fields.size(); ++i) {
+            const Symbol* f = object.a->fields[i];
+            if (by_name ? (!f || f->name != name) : f != field) continue;
+            ConstAggregate& agg = write ? own(object) : *object.a;
+            if (agg.is_union && write && agg.active != static_cast<int>(i)) {
+                for (std::size_t j = 0; j < agg.fields.size(); ++j) if (j != i) agg.elems[agg.bases + j] = ConstValue{};
+                agg.active = static_cast<int>(i);
+            }
+            return &agg.elems[agg.bases + i];
+        }
+        return nullptr;
+    };
+    if (ConstValue* p = search(false)) return p;
+    for (std::size_t b = 0; b < object.a->bases; ++b) {
+        ConstValue& base = (write ? own(object) : *object.a).elems[b];
+        if (ConstValue* p = field_place(base, field, name, write)) return p;
+    }
+    if (name.empty()) return nullptr;
+    return search(true);
+}
+
+static bool is_this_literal(const nodes::ASTNode* n) {
+    return n && n->kind == nodes::ASTNode::Kind::Literal && static_cast<const nodes::Literal*>(n)->token_kind == tokenizing::Token::Kind::ThisKeyword;
+}
+
+ConstValue* ConstEvaluator::place_of(nodes::ASTNode* target, Type** type) {
+    if (m_frames.empty() || !target) return nullptr;
+    Frame& top = m_frames.back();
+    if (type) *type = target->expr_type.type;
+
+    switch (target->kind) {
+        case K::Identifier:
+        case K::QualifiedIdentifier: {
+            Symbol* s = target->kind == K::Identifier ? static_cast<nodes::Identifier*>(target)->resolved : static_cast<nodes::QualifiedIdentifier*>(target)->resolved;
+            if (!s) return nullptr;
+            if (auto it = top.locals.find(s); it != top.locals.end()) {
+                if (type && it->second.type) *type = it->second.type;
+                return &it->second.value;
+            }
+            if (top.has_self && is_field(s)) return field_place(top.self, s, s->name, true);
+            return nullptr;
+        }
+        case K::DereferenceExpression: {
+            auto* d = static_cast<nodes::DereferenceExpression*>(target);
+            if (is_this_literal(d->operand) && top.has_self) return &top.self;
+            return nullptr;
+        }
+        case K::MemberAccessExpression: {
+            auto* m = static_cast<nodes::MemberAccessExpression*>(target);
+            if (m->is_scope()) return nullptr;
+            ConstValue* obj = nullptr;
+            if (m->is_arrow()) { if (is_this_literal(m->m_object) && top.has_self) obj = &top.self; }
+            else obj = place_of(m->m_object);
+            if (!obj) return nullptr;
+            return field_place(*obj, m->resolved, m->m_member, true);
+        }
+        case K::SubscriptExpression: {
+            auto* s = static_cast<nodes::SubscriptExpression*>(target);
+            if (s->resolved) return nullptr;
+            ConstValue idx = eval_any(s->m_index);
+            if (!idx.is_int()) return nullptr;
+            ConstValue* arr = place_of(s->m_array);
+            if (!arr || !arr->is_aggregate() || !arr->a->is_array) return nullptr;
+            if (idx.i->is_negative() || !(*idx.i < WideInt(std::uint64_t(arr->a->elems.size())))) return nullptr;
+            return &own(*arr).elems[static_cast<std::size_t>(idx.i->get_lowest_bits())];
+        }
+        default: return nullptr;
+    }
+}
+
+namespace {
+
+template <typename F>
+bool native_math_as(std::string_view name, const F& a, const F& b, std::size_t n, F& r) {
+    if (n == 1) {
+        if      (name == "abs")     r = fizmo::math::abs(a);
+        else if (name == "floor")   r = fizmo::math::floor(a);
+        else if (name == "ceiling") r = fizmo::math::ceiling(a);
+        else if (name == "round")   r = fizmo::math::round(a);
+        else if (name == "trunc")   r = fizmo::math::trunc(a);
+        else if (name == "sqrt")    r = fizmo::math::sqrt(a);
+        else if (name == "cbrt")    r = fizmo::math::cbrt(a);
+        else if (name == "exp")     r = fizmo::math::exp(a);
+        else if (name == "ln")      r = fizmo::math::ln(a);
+        else if (name == "log2")    r = fizmo::math::log2(a);
+        else if (name == "log10")   r = fizmo::math::log10(a);
+        else if (name == "sin")     r = fizmo::math::sin(a);
+        else if (name == "cos")     r = fizmo::math::cos(a);
+        else if (name == "tan")     r = fizmo::math::tan(a);
+        else if (name == "sinh")    r = fizmo::math::sinh(a);
+        else if (name == "cosh")    r = fizmo::math::cosh(a);
+        else if (name == "tanh")    r = fizmo::math::tanh(a);
+        else return false;
+        return true;
+    }
+    if      (name == "pow")      r = fizmo::math::pow(a, b);
+    else if (name == "fmod")     r = fizmo::math::fmod(a, b);
+    else if (name == "log_base") r = fizmo::math::log(a, b);
+    else return false;
+    return true;
+}
+
+template <typename H>
+bool native_math_hw(std::string_view name, H a, H b, std::size_t n, H& r) {
+    if (n == 1) {
+        if      (name == "abs")     r = std::fabs(a);
+        else if (name == "floor")   r = std::floor(a);
+        else if (name == "ceiling") r = std::ceil(a);
+        else if (name == "round")   r = std::round(a);
+        else if (name == "trunc")   r = std::trunc(a);
+        else if (name == "sqrt")    r = std::sqrt(a);
+        else if (name == "cbrt")    r = std::cbrt(a);
+        else if (name == "exp")     r = std::exp(a);
+        else if (name == "ln")      r = std::log(a);
+        else if (name == "log2")    r = std::log2(a);
+        else if (name == "log10")   r = std::log10(a);
+        else if (name == "sin")     r = std::sin(a);
+        else if (name == "cos")     r = std::cos(a);
+        else if (name == "tan")     r = std::tan(a);
+        else if (name == "sinh")    r = std::sinh(a);
+        else if (name == "cosh")    r = std::cosh(a);
+        else if (name == "tanh")    r = std::tanh(a);
+        else return false;
+        return true;
+    }
+    if      (name == "pow")      r = std::pow(a, b);
+    else if (name == "fmod")     r = std::fmod(a, b);
+    else if (name == "log_base") r = std::log(a) / std::log(b);
+    else return false;
+    return true;
+}
+
+}
+
+ConstValue ConstEvaluator::eval_native_math(Symbol* fn, std::string_view name, Span<nodes::ASTNode* const> args, const std::vector<ConstValue>* preset) {
+    auto* fd = static_cast<nodes::FunctionDeclaration*>(fn->decl);
+    const nodes::FunctionParameters* ps = fd->get_parameters();
+    const std::size_t n = preset ? preset->size() : args.size();
+    if (!ps || n != ps->m_params.size() || n == 0 || n > 2) return {};
+    WideFloat x[2];
+    for (std::size_t i = 0; i < n; ++i) {
+        ConstValue v = preset ? (*preset)[i] : eval_any(args[i]);
+        if (!v.ok()) return v;
+        if (!as_wide_float(v, x[i])) return {};
+    }
+    if (n == 1) x[1] = x[0];
+    const SubstEnv* env = env_of ? env_of(fn) : nullptr;
+    if (env) m_types.push_subst(env);
+    Type* ret = m_types.canonicalize(fd->get_return_type());
+    if (env) m_types.pop_subst();
+    if (ret && ret->is_reference()) ret = static_cast<ReferenceType*>(ret)->referent();
+    ret = ret ? m_types.strip_cv(ret) : nullptr;
+    if (!ret || !ret->is_builtin() || static_cast<BuiltinType*>(ret)->base() != parser_types::PrimitiveType::BaseKind::Float) return {};
+    auto* rb = static_cast<BuiltinType*>(ret);
+    if (name == "fmod" && x[1].is_zero()) return make_special(SpecialKind::Undefined, ConstValue::Fail::Undefined);
+
+    WideFloat r;
+    bool done = false;
+    if (rb->is_hardware()) {
+        const bool finite = x[0].is_finite() && x[1].is_finite();
+        if (finite && rb->width() == kHardwareFloatWidth) {
+            float h = 0;
+            done = native_math_hw<float>(name, std::strtof(x[0].to_string(40).c_str(), nullptr), std::strtof(x[1].to_string(40).c_str(), nullptr), n, h);
+            if (done) r = WideFloat(static_cast<double>(h));
+        } else if (finite) {
+            double h = 0;
+            done = native_math_hw<double>(name, std::strtod(x[0].to_string(40).c_str(), nullptr), std::strtod(x[1].to_string(40).c_str(), nullptr), n, h);
+            if (done) r = WideFloat(h);
+        }
+    } else if (!rb->is_unsigned()) {
+        switch (bit_width_of_rank(rb->width())) {
+            #define WALNUT_X(B) case B: { using F = mp::StandardFloat<B>; F out; done = native_math_as<F>(name, F(x[0]), F(x[1]), n, out); if (done) r = WideFloat(out); break; }
+            WALNUT_FLOAT_WIDTHS(WALNUT_X)
+            #undef WALNUT_X
+            default: break;
+        }
+    }
+    if (!done) return {};
+    if (r.is_unordered()) return special_of_float(r, x[0].is_unordered() || x[1].is_unordered());
+    if (r.is_infinite() && x[0].is_finite() && x[1].is_finite()) return ConstValue::error(ConstValue::Fail::Overflow);
+    return coerce(make_float(r), ret);
+}
+
+namespace {
+
+bool float_site(walnut::semantics::Type* t, unsigned& bits, bool& hardware) {
+    using namespace walnut::semantics;
+    if (t && t->is_reference()) t = static_cast<ReferenceType*>(t)->referent();
+    if (!t || !t->is_builtin()) return false;
+    auto* b = static_cast<BuiltinType*>(t);
+    if (b->base() != parser_types::PrimitiveType::BaseKind::Float || b->is_unsigned()) return false;
+    hardware = b->is_hardware();
+    bits = hardware ? (b->width() == kHardwareFloatWidth ? 32u : 64u) : bit_width_of_rank(b->width());
+    return true;
+}
+
+double to_double(const walnut::WideFloat& v) { return std::strtod(v.to_string(40).c_str(), nullptr); }
+
+template <typename F>
+bool typed_op(walnut::tokenizing::Token::Kind op, const F& a, const F& b, F& r) {
+    using TK = walnut::tokenizing::Token::Kind;
+    switch (op) {
+        case TK::Plus:     r = a + b; return true;
+        case TK::Minus:    r = a - b; return true;
+        case TK::Asterisk: r = a * b; return true;
+        case TK::Slash:    r = a / b; return true;
+        default:           return false;
+    }
+}
+
+}
+
+ConstValue ConstEvaluator::float_at_site(TK op, const WideFloat& a, const WideFloat& b, nodes::ASTNode* site, bool& handled) {
+    handled = false;
+    unsigned bits = 0;
+    bool hardware = false;
+    if (!site || !float_site(site->expr_type.type, bits, hardware)) return {};
+    if (op != TK::Plus && op != TK::Minus && op != TK::Asterisk && op != TK::Slash && op != TK::DoubleAsterisk) return {};
+    if (!a.is_finite() || !b.is_finite()) return {};
+    WideFloat r;
+    if (hardware) {
+        if (bits == 32) {
+            const float x = static_cast<float>(to_double(a)), y = static_cast<float>(to_double(b));
+            float out = 0;
+            if (op == TK::DoubleAsterisk) out = std::pow(x, y);
+            else if (!typed_op<float>(op, x, y, out)) return {};
+            r = WideFloat(static_cast<double>(out));
+        } else {
+            const double x = to_double(a), y = to_double(b);
+            double out = 0;
+            if (op == TK::DoubleAsterisk) out = std::pow(x, y);
+            else if (!typed_op<double>(op, x, y, out)) return {};
+            r = WideFloat(out);
+        }
+    } else {
+        bool done = false;
+        switch (bits) {
+            #define WALNUT_X(B) case B: { using F = mp::StandardFloat<B>; const F x(a), y(b); F out; \
+                if (op == TK::DoubleAsterisk) { out = F(mp::math::pow(x, y)); done = true; } else done = typed_op<F>(op, x, y, out); \
+                if (done) r = WideFloat(out); break; }
+            WALNUT_FLOAT_WIDTHS(WALNUT_X)
+            #undef WALNUT_X
+            default: break;
+        }
+        if (!done) return {};
+    }
+    handled = true;
+    if (r.is_unordered()) return special_of_float(r, false);
+    if (r.is_infinite()) return ConstValue::error(ConstValue::Fail::Overflow);
+    if (r.is_zero() && !a.is_zero() && !b.is_zero() && (op == TK::Asterisk || op == TK::Slash)) return ConstValue::error(ConstValue::Fail::Underflow);
+    return narrow(make_float(r), site);
+}
+
+ConstValue ConstEvaluator::round_literal(nodes::Literal* lit, ConstValue v) {
+    if (!v.is_float() || !lit) return v;
+    const tokenizing::NumericLiteral n = tokenizing::parse_numeric_literal(lit->value);
+    if (!n.error.empty() || n.has_suffix) return v;
+    unsigned bits = 0;
+    bool hardware = false;
+    if (!float_site(lit->expr_type.type, bits, hardware)) return v;
+    const std::string text(n.body);
+    if (hardware) return make_float(WideFloat(bits == 32 ? static_cast<double>(std::strtof(text.c_str(), nullptr)) : std::strtod(text.c_str(), nullptr)));
+    switch (bits) {
+        #define WALNUT_X(B) case B: return make_float(WideFloat(mp::StandardFloat<B>(text)));
+        WALNUT_FLOAT_WIDTHS(WALNUT_X)
+        #undef WALNUT_X
+        default: return v;
+    }
+}
+
+ConstValue ConstEvaluator::invoke(Symbol* fn, nodes::ASTNode* receiver, ConstValue* self, Span<nodes::ASTNode* const> args, const std::vector<ConstValue>* preset, Type* made) {
+    if (fn && fn->decl && fn->decl->kind == K::FunctionDeclaration) {
+        const std::string_view native = static_cast<nodes::FunctionDeclaration*>(fn->decl)->native_name;
+        constexpr std::string_view prefix = "walnut_rt::math::";
+        if (native.substr(0, prefix.size()) == prefix) return eval_native_math(fn, native.substr(prefix.size()), args, preset);
+    }
+    Callee cal = callee_of(fn);
+    if (!cal.decl || !cal.constant) return {};
+    if (ensure_body) {
+        const Blame saved = blame;
+        ensure_body(fn);
+        blame = saved;
+        cal = callee_of(fn);
+    }
+    if (!cal.ctor && !cal.body) return {};
+    if (m_frames.size() >= kMaxCallDepth) return ConstValue::error(ConstValue::Fail::StepLimit);
+
+    const std::size_t nparams = cal.params ? cal.params->m_params.size() : 0;
+    const std::size_t given = preset ? preset->size() : args.size();
+    if (given > nparams) return ConstValue::error(ConstValue::Fail::BadCall);
+    const SubstEnv* env = env_of ? env_of(fn) : nullptr;
+
+    std::vector<ConstValue> values;
+    std::vector<Type*> types;
+    std::vector<nodes::ASTNode*> writeback;
+    values.reserve(nparams);
+
+    if (env) m_types.push_subst(env);
+    for (std::size_t i = 0; i < nparams; ++i) {
+        nodes::FunctionParameter* p = cal.params->m_params[i];
+        if (p->is_variadic()) { if (env) m_types.pop_subst(); return {}; }
+        Type* pt = m_types.canonicalize(p->get_type());
+        Type* bare = pt && pt->is_reference() ? static_cast<ReferenceType*>(pt)->referent() : pt;
+        const bool out_ref = pt && pt->is_reference() && static_cast<ReferenceType*>(pt)->ref_qual() == RefQual::LValue && bare && !bare->cv().is_const;
+        types.push_back(bare);
+        writeback.push_back(out_ref && !preset && i < args.size() ? args[i] : nullptr);
+        values.emplace_back();
+        if (preset && i < preset->size()) { values.back() = (*preset)[i]; continue; }
+        nodes::ASTNode* src = i < args.size() ? args[i] : const_cast<nodes::ASTNode*>(p->get_initializer());
+        if (!src) { if (env) m_types.pop_subst(); return ConstValue::error(ConstValue::Fail::BadCall); }
+        if (env && i < args.size()) m_types.pop_subst();
+        ConstValue v = init_value(bare, src, false);
+        if (env && i < args.size()) m_types.push_subst(env);
+        if (!v.ok()) { if (env) m_types.pop_subst(); return v.is_error() ? v : ConstValue{}; }
+        values.back() = std::move(v);
+    }
+    if (env) m_types.pop_subst();
+
+    ConstValue receiver_value;
+    bool has_receiver = false;
+    if (cal.member && !cal.ctor) {
+        if (self) receiver_value = *self;
+        else if (receiver && is_this_literal(receiver) && !m_frames.empty() && m_frames.back().has_self) receiver_value = m_frames.back().self;
+        else if (receiver) receiver_value = eval_any(receiver);
+        else if (!m_frames.empty() && m_frames.back().has_self) receiver_value = m_frames.back().self;
+        if (!receiver_value.is_aggregate()) return receiver_value.is_error() ? receiver_value : ConstValue{};
+        has_receiver = true;
+    }
+
+    if (env) m_types.push_subst(env);
+    Frame frame;
+    for (std::size_t i = 0; i < nparams; ++i) {
+        nodes::FunctionParameter* p = cal.params->m_params[i];
+        Local slot;
+        slot.type = types[i];
+        slot.value = values[i].is_aggregate() ? values[i] : coerce(values[i], slot.type);
+        if (!slot.value.ok()) { if (env) m_types.pop_subst(); return slot.value.is_error() ? slot.value : ConstValue{}; }
+        if (p->symbol) frame.locals[p->symbol] = slot;
+    }
+    if (has_receiver) { frame.self = receiver_value; frame.has_self = true; }
+
+    Type* ret = cal.ret ? m_types.canonicalize(*cal.ret) : nullptr;
+    m_frames.push_back(std::move(frame));
+    ConstValue result;
+    Flow flow = Flow::Normal;
+
+    if (cal.ctor) {
+        result = run_constructor(made, fn, cal, m_frames.back());
+        flow = result.ok() ? Flow::Return : Flow::Fail;
+        if (!result.ok()) m_failure = result;
+    } else {
+        flow = exec(cal.body);
+        result = m_frames.back().result;
+    }
+
+    Frame done = std::move(m_frames.back());
+    m_frames.pop_back();
+    if (env) m_types.pop_subst();
+
+    if (flow == Flow::Fail) return m_failure.is_error() ? m_failure : (cal.ctor && result.is_error() ? result : ConstValue{});
+    const bool returns_void = ret && ret->is_builtin() && static_cast<BuiltinType*>(ret)->is_void();
+    if (flow != Flow::Return && !returns_void && !cal.ctor) return ConstValue::error(ConstValue::Fail::NoReturn);
+
+    for (std::size_t i = 0; i < writeback.size(); ++i) {
+        if (!writeback[i]) continue;
+        nodes::FunctionParameter* p = cal.params->m_params[i];
+        auto it = done.locals.find(p->symbol);
+        if (it == done.locals.end()) continue;
+        if (ConstValue* place = place_of(writeback[i])) *place = it->second.value;
+    }
+
+    if (has_receiver && !cal.is_const) {
+        if (self) *self = done.self;
+        else if (receiver) { if (ConstValue* place = is_this_literal(receiver) ? (m_frames.empty() || !m_frames.back().has_self ? nullptr : &m_frames.back().self) : place_of(receiver)) *place = done.self; }
+        else if (!m_frames.empty() && m_frames.back().has_self) m_frames.back().self = done.self;
+    }
+
+    if (cal.ctor) return result;
+    if (returns_void) return make_bool(false);
+    if (ret && ret->is_reference()) ret = static_cast<ReferenceType*>(ret)->referent();
+    if (result.is_aggregate()) return result;
+    return coerce(result, ret);
+}
+
+ConstValue ConstEvaluator::run_constructor(Type* t, Symbol* ctor, const Callee& cal, Frame& frame) {
+    Scope* home = ctor->owner;
+    while (home && home->kind == Scope::Kind::Template) home = home->parent;
+    Symbol* owner = home ? home->owner_symbol : nullptr;
+    if (!owner) return {};
+    Type* rt = t;
+    if (rt && rt->is_reference()) rt = static_cast<ReferenceType*>(rt)->referent();
+    if (!rt && m_types.instance_type_hook) rt = m_types.instance_type_hook(owner);
+    if (!rt) return {};
+    rt = m_types.strip_cv(rt);
+    if (!rt->is_record()) return {};
+    RecordShape shape;
+    if (!record_shape(rt, shape)) return {};
+
+    frame.self = blank_value(rt);
+    frame.has_self = frame.self.is_aggregate();
+    if (!frame.has_self) return {};
+
+    auto field_of = [&](Symbol* target) -> int {
+        for (std::size_t i = 0; i < shape.fields.size(); ++i) if (shape.fields[i] == target) return static_cast<int>(i);
+        if (target) for (std::size_t i = 0; i < shape.fields.size(); ++i) if (shape.fields[i] && shape.fields[i]->name == target->name) return static_cast<int>(i);
+        return -1;
+    };
+    auto base_of = [&](Symbol* target) -> int {
+        for (std::size_t i = 0; i < shape.bases.size(); ++i) {
+            Type* b = shape.bases[i];
+            if (b && b->is_record()) {
+                auto* brt = static_cast<RecordType*>(b);
+                if (brt->decl() == target) return static_cast<int>(i);
+                if (target && brt->decl() && brt->decl()->name == target->name) return static_cast<int>(i);
+            }
+        }
+        return shape.bases.size() == 1 ? 0 : -1;
+    };
+    auto put = [&](int idx, bool is_base, ConstValue v) -> bool {
+        if (!v.ok()) { m_failure = v; return false; }
+        ConstAggregate& agg = own(frame.self);
+        const std::size_t at = is_base ? static_cast<std::size_t>(idx) : agg.bases + static_cast<std::size_t>(idx);
+        agg.elems[at] = std::move(v);
+        if (agg.is_union && !is_base) {
+            for (std::size_t j = 0; j < shape.fields.size(); ++j) if (static_cast<int>(j) != idx) agg.elems[agg.bases + j] = ConstValue{};
+            agg.active = idx;
+        }
+        return true;
+    };
+
+    if (shape.env) m_types.push_subst(shape.env);
+    struct Pop { TypeContext& t; bool on; ~Pop() { if (on) t.pop_subst(); } } pop{ m_types, shape.env != nullptr };
+
+    for (nodes::ASTNode* init : cal.ctor->get_init_list()) {
+        if (!init) return {};
+        if (init->kind == K::BraceConstructExpression) {
+            auto* bc = static_cast<nodes::BraceConstructExpression*>(init);
+            Symbol* target = bc->m_callee && bc->m_callee->kind == K::Identifier ? static_cast<nodes::Identifier*>(bc->m_callee)->resolved : nullptr;
+            Span<nodes::ASTNode* const> els = bc->m_init ? Span<nodes::ASTNode* const>(bc->m_init->m_elements) : Span<nodes::ASTNode* const>();
+            if (target && target->kind == SymbolKind::Variable) {
+                const int f = field_of(target);
+                if (f < 0) return {};
+                ConstValue v = bc->ctor ? invoke(bc->ctor, nullptr, nullptr, els, nullptr, shape.field_types[f]) : (bc->m_init ? init_value(shape.field_types[f], bc->m_init, true) : default_construct(shape.field_types[f]));
+                if (!put(f, false, v)) return m_failure;
+            } else if (target && target->kind == SymbolKind::Type) {
+                const int b = base_of(target);
+                if (b < 0) return {};
+                ConstValue v = bc->ctor ? invoke(bc->ctor, nullptr, nullptr, els, nullptr, shape.bases[b]) : aggregate_from(shape.bases[b], els);
+                if (!put(b, true, v)) return m_failure;
+            } else {
+                return {};
+            }
+            continue;
+        }
+
+        if (init->kind != K::CallExpression) return {};
+        auto* ce = static_cast<nodes::CallExpression*>(init);
+        Symbol* target = ce->m_callee && ce->m_callee->kind == K::Identifier ? static_cast<nodes::Identifier*>(ce->m_callee)->resolved : nullptr;
+        Span<nodes::ASTNode* const> args(ce->m_arguments);
+
+        if (target && target->kind == SymbolKind::Variable) {
+            const int f = field_of(target);
+            if (f < 0) return {};
+            Type* ft = shape.field_types[f];
+            ConstValue v;
+            if (ce->resolved && ce->resolved->decl && ce->resolved->decl->kind == K::ConstructorDeclaration) v = invoke(ce->resolved, nullptr, nullptr, args, nullptr, ft);
+            else if (args.empty()) v = default_construct(ft);
+            else if (args.size() == 1) v = init_value(ft, args[0], true);
+            else v = aggregate_from(ft, args);
+            if (!put(f, false, v)) return m_failure;
+        } else if (target && target->kind == SymbolKind::Type) {
+            if (target == owner || (ce->resolved && ce->resolved->owner == ctor->owner) || (shape.decl && target->decl == shape.decl)) {
+                ConstValue v = invoke(ce->resolved, nullptr, nullptr, args, nullptr, rt);
+                if (!v.is_aggregate()) return v.is_error() ? v : ConstValue{};
+                frame.self = v;
+                continue;
+            }
+            const int b = base_of(target);
+            if (b < 0) return {};
+            ConstValue v = ce->resolved ? invoke(ce->resolved, nullptr, nullptr, args, nullptr, shape.bases[b]) : aggregate_from(shape.bases[b], args);
+            if (!put(b, true, v)) return m_failure;
+        } else {
+            return {};
+        }
+    }
+
+    if (cal.body) {
+        const Flow flow = exec(cal.body);
+        if (flow == Flow::Fail) return m_failure.is_error() ? m_failure : ConstValue{};
+    }
+    return frame.self;
+}
+
+ConstValue ConstEvaluator::eval_member(nodes::MemberAccessExpression* m) {
+    if (m->is_scope()) {
+        if (scoped_member_value && m->m_object && m->m_object->kind == K::TemplateInstantiation) {
+            ConstValue v = scoped_member_value(m);
+            if (v.ok() || v.is_error()) return v;
+        }
+        return m->resolved ? eval_symbol(m->resolved) : ConstValue{};
+    }
+    if (m->resolved && !is_field(m->resolved)) {
+        if (m->resolved->kind == SymbolKind::Variable || m->resolved->kind == SymbolKind::EnumConstant) return eval_symbol(m->resolved);
+        return {};
+    }
+    if (m->is_arrow()) {
+        if (is_this_literal(m->m_object) && !m_frames.empty() && m_frames.back().has_self) return read_field(m_frames.back().self, m->resolved, m->m_member);
+        note(m, "pointers can't be used while compiling");
+        return {};
+    }
+    ConstValue obj = eval_any(m->m_object);
+    if (!obj.is_aggregate()) return obj.is_error() ? obj : ConstValue{};
+    return read_field(obj, m->resolved, m->m_member);
+}
+
+ConstValue ConstEvaluator::eval_subscript(nodes::SubscriptExpression* s) {
+    if (s->resolved) {
+        nodes::ASTNode* const one[] = { s->m_index };
+        return invoke(s->resolved, s->m_array, nullptr, Span<nodes::ASTNode* const>(one, 1));
+    }
+    ConstValue arr = eval_any(s->m_array);
+    if (!arr.ok()) return arr;
+    ConstValue idx = eval_any(s->m_index);
+    if (!idx.ok()) return idx;
+    if (!idx.is_int()) return {};
+    if (arr.is_aggregate() && arr.a->is_array) {
+        if (idx.i->is_negative() || !(*idx.i < WideInt(std::uint64_t(arr.a->elems.size())))) return ConstValue::error(ConstValue::Fail::OutOfRange);
+        return arr.a->elems[static_cast<std::size_t>(idx.i->get_lowest_bits())];
+    }
+    return {};
+}
+
+ConstValue ConstEvaluator::eval_operator(Symbol* op, nodes::ASTNode* left, nodes::ASTNode* right, bool swap, bool negate) {
+    nodes::ASTNode* a = swap ? right : left;
+    nodes::ASTNode* b = swap ? left : right;
+    const Callee cal = callee_of(op);
+    ConstValue v;
+    if (cal.member) {
+        nodes::ASTNode* const one[] = { b };
+        v = invoke(op, a, nullptr, Span<nodes::ASTNode* const>(one, b ? 1 : 0));
+    } else {
+        nodes::ASTNode* const two[] = { a, b };
+        v = invoke(op, nullptr, nullptr, Span<nodes::ASTNode* const>(two, b ? 2 : 1));
+    }
+    if (!negate || !v.ok()) return v;
+    bool ok = false;
+    const bool t = truthy(v, ok);
+    return ok ? make_bool(!t) : ConstValue{};
+}
+
+auto ConstEvaluator::exec_for_each(nodes::ForEachStatement* f) -> Flow {
+    if (f->is_structured_binding() || !f->symbol) return fail({});
+    ConstValue range = eval_any(f->m_container);
+    if (!range.ok()) return fail(range);
+    if (!range.is_aggregate() || !range.a->is_array) return fail({});
+    Type* et = m_types.canonicalize(f->m_element_type);
+    const bool by_ref = et && et->is_reference() && static_cast<ReferenceType*>(et)->ref_qual() == RefQual::LValue && !static_cast<ReferenceType*>(et)->referent()->cv().is_const;
+    if (et && et->is_reference()) et = static_cast<ReferenceType*>(et)->referent();
+    const std::size_t n = range.a->elems.size();
+
+    for (std::size_t i = 0; i < n; ++i) {
+        Local slot;
+        slot.type = et;
+        const ConstValue& element = by_ref ? (place_of(f->m_container) ? place_of(f->m_container)->a->elems[i] : range.a->elems[i]) : range.a->elems[i];
+        slot.value = element.is_aggregate() || !et ? element : coerce(element, et);
+        if (!slot.value.ok()) return fail(slot.value);
+        m_frames.back().locals[f->symbol] = slot;
+        bool stop = false;
+        const Flow r = exec_loop_body(f->m_body, stop, f->label);
+        if (by_ref) {
+            if (ConstValue* place = place_of(f->m_container); place && place->is_aggregate() && i < place->a->elems.size()) own(*place).elems[i] = m_frames.back().locals[f->symbol].value;
+        }
+        if (stop) return r == Flow::Normal ? Flow::Normal : r;
+        if (++m_steps > kMaxSteps) return fail(ConstValue::error(ConstValue::Fail::StepLimit));
+    }
+    return Flow::Normal;
 }
 
 } // namespace semantics

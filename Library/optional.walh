@@ -5,9 +5,9 @@ namespace std {
             public:
                 string: message;
 
-                constructor(string: m) : message = m { }
+                constexpr constructor(string: m) : message = m { }
 
-                function what(const self&) -> string {
+                constexpr function what(const self&) -> string {
                     return self.message;
                 } end function what
             } end class optional_error
@@ -218,11 +218,11 @@ namespace std {
 
             struct None {
                 template <typename T>
-                operator(Optional<T>) function(const self&) {
+                constexpr operator(Optional<T>) function(const self&) {
                     return Optional<T>();
                 }
 
-                operator(==) function(const self&, const None&: other) noexcept -> bool {
+                constexpr operator(==) function(const self&, const None&: other) noexcept -> bool {
                     return true;
                 }
             } end struct None
@@ -230,17 +230,17 @@ namespace std {
             const None: none = None{};
 
             template <typename T>
-            function some(const T&: value) -> Optional<T> {
+            constexpr function some(const T&: value) -> Optional<T> {
                 return Optional<T>(value);
             } end function some
 
             template <typename T>
-            function make_optional(const T&: value) -> Optional<T> {
+            constexpr function make_optional(const T&: value) -> Optional<T> {
                 return Optional<T>(value);
             } end function make_optional
 
             template <typename T>
-            function nothing() -> Optional<T> {
+            constexpr function nothing() -> Optional<T> {
                 return Optional<T>();
             } end function nothing
 
@@ -253,55 +253,55 @@ namespace std {
                 using value_type = T;
                 using error_type = E;
 
-                constructor() { }
+                constexpr constructor() { }
 
-                static function ok(const T&: value) -> Result {
+                static constexpr function ok(const T&: value) -> Result {
                     Result: out;
                     out.m_value.set(value);
                     return out;
                 } end function ok
 
-                static function err(const E&: error) -> Result {
+                static constexpr function err(const E&: error) -> Result {
                     Result: out;
                     out.m_error.set(error);
                     return out;
                 } end function err
 
-                function is_ok(const self&) -> bool {
+                constexpr function is_ok(const self&) -> bool {
                     return self.m_value.has_value();
                 } end function is_ok
 
-                function is_err(const self&) -> bool {
+                constexpr function is_err(const self&) -> bool {
                     return !self.m_value.has_value();
                 } end function is_err
 
-                operator(bool) function(const self&) explicit {
+                constexpr operator(bool) function(const self&) explicit {
                     return self.m_value.has_value();
                 }
 
-                function value(const self&) -> const T& {
+                constexpr function value(const self&) -> const T& {
                     if (!self.m_value.has_value()) then {
                         throw std::errors::optional_error("value() on a Result that holds an error");
                     }
                     return self.m_value.value();
                 } end function value
 
-                function error(const self&) -> const E& {
+                constexpr function error(const self&) -> const E& {
                     if (!self.m_error.has_value()) then {
                         throw std::errors::optional_error("error() on a Result that holds a value");
                     }
                     return self.m_error.value();
                 } end function error
 
-                function value_or(const self&, const T&: fallback) -> T {
+                constexpr function value_or(const self&, const T&: fallback) -> T {
                     return self.m_value.has_value() ? self.m_value.value() : fallback;
                 } end function value_or
 
-                function ok_value(const self&) -> Optional<T> {
+                constexpr function ok_value(const self&) -> Optional<T> {
                     return self.m_value;
                 } end function ok_value
 
-                function err_value(const self&) -> Optional<E> {
+                constexpr function err_value(const self&) -> Optional<E> {
                     return self.m_error;
                 } end function err_value
 
@@ -322,18 +322,18 @@ namespace std {
                 } end function map_error
 
                 requires std::traits::is_stringifiable<T> && std::traits::is_stringifiable<E>
-                function to_string(const self&) -> string {
+                constexpr function to_string(const self&) -> string {
                     if (self.m_value.has_value()) then {
                         return "ok(" + std::core::to_string(self.m_value.value()) + ")";
                     }
                     return "error(" + std::core::to_string(self.m_error.value()) + ")";
                 } end function to_string
 
-                operator(==) function(const self&, const Result&: other) -> bool {
+                constexpr operator(==) function(const self&, const Result&: other) -> bool {
                     return self.m_value == other.m_value && self.m_error == other.m_error;
                 }
 
-                operator(!=) function(const self&, const Result&: other) -> bool {
+                constexpr operator(!=) function(const self&, const Result&: other) -> bool {
                     return !(*this == other);
                 }
             } end class Result
@@ -343,7 +343,7 @@ namespace std {
                 T: value;
 
                 template <typename E>
-                operator(Result<T, E>) function(const self&) {
+                constexpr operator(Result<T, E>) function(const self&) {
                     return Result<T, E>::ok(self.value);
                 }
             } end struct Ok
@@ -353,18 +353,18 @@ namespace std {
                 E: error;
 
                 template <typename T>
-                operator(Result<T, E>) function(const self&) {
+                constexpr operator(Result<T, E>) function(const self&) {
                     return Result<T, E>::err(self.error);
                 }
             } end struct Err
 
             template <typename T>
-            function ok(const T&: value) -> Ok<T> {
+            constexpr function ok(const T&: value) -> Ok<T> {
                 return Ok<T>{value};
             } end function ok
 
             template <typename E>
-            function error(const E&: error) -> Err<E> {
+            constexpr function error(const E&: error) -> Err<E> {
                 return Err<E>{error};
             } end function error
         } end safe
@@ -373,9 +373,9 @@ namespace std {
             safe(compile) {
                 class Propagated {
                 public:
-                    constructor() noexcept { }
+                    constexpr constructor() noexcept { }
 
-                    function what(const self&) virtual -> string {
+                    constexpr function what(const self&) virtual -> string {
                         return "a '?' found nothing to unwrap";
                     } end function what
                 } end class Propagated
@@ -461,9 +461,9 @@ namespace std {
                 public:
                     E: error;
 
-                    constructor(const E&: e) : error = e { }
+                    constexpr constructor(const E&: e) : error = e { }
 
-                    function what(const self&) override -> string {
+                    constexpr function what(const self&) override -> string {
                         return "a '?' found an error";
                     } end function what
                 } end class PropagatedError
@@ -475,7 +475,7 @@ namespace std {
                 concept result_like = requires (R: r) { r.is_ok(); r.error(); }
 
                 template <typename T>
-                function unwrap(const Optional<T>&: value) -> T {
+                constexpr function unwrap(const Optional<T>&: value) -> T {
                     if (!value.has_value()) then {
                         throw Propagated();
                     }
@@ -483,7 +483,7 @@ namespace std {
                 } end function unwrap
 
                 template <typename T, typename E>
-                function unwrap(const Result<T, E>&: result) -> T {
+                constexpr function unwrap(const Result<T, E>&: result) -> T {
                     if (result.is_err()) then {
                         throw PropagatedError<E>(result.error());
                     }

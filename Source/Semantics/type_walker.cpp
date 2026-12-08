@@ -24,6 +24,7 @@ TypeWalker::TypeWalker(
     m_eval.concept_value = [this](nodes::TemplateInstantiation* t) { return concept_id_value(t); };
     m_eval.variable_template_value = [this](nodes::TemplateInstantiation* t) { return variable_template_value(t); };
     m_eval.scoped_member_value = [this](nodes::MemberAccessExpression* m) { return scoped_member_value(m); };
+    m_eval.ensure_body = [this](Symbol* fn) { ensure_constant_body(fn); };
 
     m_saved_walk_hook = m_types.expr_walk_hook;
     m_saved_error_hook = m_types.type_error_hook;
@@ -314,6 +315,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
         case K::VariableDeclaration: {
             auto* v = static_cast<nodes::VariableDeclaration*>(node);
+            if (v->symbol && v->symbol->owner && (v->symbol->owner->kind == Scope::Kind::Namespace || v->symbol->owner->kind == Scope::Kind::Module) && !m_walked_bodies.insert(v).second) break;
             if (v->m_type_info.modifiers.is_final() && !v->receiver_copy) {
                 if (v->symbol && v->symbol->owner && v->symbol->owner->kind == Scope::Kind::Record) {
                     SemanticError::emit(m_reporter, file_of(v), v->line, "Final", "'final' is for variables and parameters, not fields; use 'const' for a field that never changes");
@@ -367,6 +369,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
         case K::ArrayDeclaration: {
             auto* a = static_cast<nodes::ArrayDeclaration*>(node);
+            if (a->symbol && a->symbol->owner && (a->symbol->owner->kind == Scope::Kind::Namespace || a->symbol->owner->kind == Scope::Kind::Module) && !m_walked_bodies.insert(a).second) break;
             walk_expr(a->m_dimension_expr);
             walk_expr(a->m_initializer);
             check_array_declaration(a);
@@ -377,11 +380,13 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
         case K::FunctionDeclaration: {
             auto* fn = static_cast<nodes::FunctionDeclaration*>(node);
+            if (m_walked_bodies.count(fn)) break;
             check_signature_defaults(fn->symbol, fn->get_parameters(), fn);
             if (defer_member_body(fn, fn->symbol, fn->has_body(), fn->qualifiers().has_any(modifiers::FunctionQualifiers::Virtual | modifiers::FunctionQualifiers::Override) || fn->m_lowered_operator != nodes::OverloadableOperator::None)) {
                 fn->lazy_untyped = true;
                 break;
             }
+            m_walked_bodies.insert(fn);
             Scope* saved = m_current;
             ControlContextGuard ctx(*this);
             if (Scope* fs = inner_of(fn->symbol)) m_current = fs;
@@ -405,11 +410,13 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
         case K::OperatorFunctionDeclaration: {
             auto* op = static_cast<nodes::OperatorFunctionDeclaration*>(node);
+            if (m_walked_bodies.count(op)) break;
             check_operator_signature(op, op->symbol);
             if (defer_member_body(op, op->symbol, op->has_body(), op->qualifiers().has_any(modifiers::FunctionQualifiers::Virtual | modifiers::FunctionQualifiers::Override) || op->is_conversion() || op->get_overload() == nodes::OverloadableOperator::Assign)) {
                 op->lazy_untyped = true;
                 break;
             }
+            m_walked_bodies.insert(op);
             Scope* saved = m_current;
             ControlContextGuard ctx(*this);
             if (Scope* fs = inner_of(op->symbol)) m_current = fs;
@@ -432,6 +439,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
         case K::ConstructorDeclaration: {
             auto* ct = static_cast<nodes::ConstructorDeclaration*>(node);
+            if (!m_walked_bodies.insert(ct).second) break;
             Scope* saved = m_current;
             ControlContextGuard ctx(*this);
             if (Scope* fs = inner_of(ct->symbol)) m_current = fs;
@@ -720,6 +728,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
                     if (br->is_constexpr) {
                         ConstValue v;
+                        m_eval.blame = {};
                         {
                             ConstEvaluator::RandomPermit permit(m_eval, cond);
                             v = eval_checked(cond, true);
@@ -727,7 +736,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
                         bool ok = false;
                         const bool taken = v.ok() && ConstEvaluator::truthy(v, ok);
                         if (v.ok() && ok) br->constant_value = taken ? 1 : 0;
-                        else if (!v.is_error()) SemanticError::not_a_constant(m_reporter, file_of(cond), cond->line, fail_message(ConstValue::Fail::NotConstant));
+                        else if (!v.is_error()) SemanticError::not_a_constant(m_reporter, file_of(cond), cond->line, not_constant_reason(fail_message(ConstValue::Fail::NotConstant)));
                     }
                 }
 
@@ -971,6 +980,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
                 if (!is_bool_testable(t)) SemanticError::condition_not_bool(m_reporter, file_of(sa), sa->line, type_str(t));
 
             ConstValue v;
+            m_eval.blame = {};
             {
                 ConstEvaluator::RandomPermit permit(m_eval, sa->constraint);
                 v = eval_checked(sa->constraint, true);
@@ -980,7 +990,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
                 bool ok = false;
                 if (!ConstEvaluator::truthy(v, ok) && ok) SemanticError::static_assert_failed(m_reporter, file_of(sa), sa->line, sa->message);
             } else if (!v.is_error() && m_reporter.error_count() == errors_before) {
-                SemanticError::not_a_constant(m_reporter, file_of(sa), sa->line, fail_message(ConstValue::Fail::NotConstant));
+                SemanticError::not_a_constant(m_reporter, file_of(sa), sa->line, not_constant_reason(fail_message(ConstValue::Fail::NotConstant)));
             }
                 
             break;
@@ -2319,6 +2329,12 @@ void TypeWalker::check_array_declaration(nodes::ArrayDeclaration* a) {
         if (!x || x->kind == K::BraceInitializerList) continue;
         Type* xt = type_of(x);
         if (xt && el && !is_dynamic_t(el)) check_binding(x, xt, el, a);
+    }
+
+    if (a->get_array_modifiers().has(modifiers::RawModifiers::Constexpr) && a->symbol && !t->is_dependent() && (!el || !el->is_dependent())) {
+        m_eval.blame = {};
+        const ConstValue whole = m_eval.value_of_any(a->symbol);
+        if (!whole.ok()) SemanticError::not_a_constant(m_reporter, file_of(a), a->line, whole.is_error() ? std::string(fail_message(whole.fail)) : not_constant_reason("an element is built with something that can't run while compiling (every constructor, method and operator it uses has to be 'constexpr')"));
     }
 }
 

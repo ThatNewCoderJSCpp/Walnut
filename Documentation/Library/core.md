@@ -523,7 +523,7 @@ function main() -> int {
 } end function main
 ```
 
-This prints `-65535 to 65535, 4 digits` and `-1.7976931348623158e+308 to 1.7976931348623158e+308, 16 digits`.
+This prints `-65535 to 65535, 4 digits` and `-1.797693134862316e+308 to 1.797693134862316e+308, 16 digits`.
 
 - As in C++, `min()` is the most negative value for an integer but the smallest positive normal value for a float; use `lowest()` for the most negative value of either.
 - The functions are `constexpr` for both kinds, so they work in `static_assert`, `constexpr` variables and template arguments. For an integer, `epsilon()`, `round_error()` and `subnormal_min()` are `0`, and `infinity()` and `nan()` give those special values, which Walnut integers can hold.

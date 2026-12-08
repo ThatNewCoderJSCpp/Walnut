@@ -224,6 +224,10 @@ public:
         ErrorReporter& reporter, FileId file_id, std::size_t line, const char* why
     );
 
+    static SemanticError not_a_constant(
+        ErrorReporter& reporter, FileId file_id, std::size_t line, const std::string& why
+    );
+
     static SemanticError fallthrough_at_end(ErrorReporter& reporter, FileId file_id, std::size_t line);
 
     static SemanticError fallthrough_not_last(ErrorReporter& reporter, FileId file_id, std::size_t line);

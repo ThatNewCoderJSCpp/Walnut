@@ -150,6 +150,7 @@ struct Options {
     std::size_t                                      bake_bits = 0;
     bool                                             opt_set = false;
     bool                                             lto = false;
+    bool                                             virtual_tables = false;
     bool                                             native_cpu = false;
     DebugMode                                        debug = DebugMode::None;
     bool                                             line_map = false;

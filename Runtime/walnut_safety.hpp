@@ -15,6 +15,7 @@
 #include <new>
 #include <string>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -75,6 +76,80 @@
 #endif
 
 namespace walnut_rt {
+
+[[noreturn]] inline void closed_unreachable() noexcept { std::abort(); }
+
+struct closed_tag {
+    std::uint64_t v = 0;
+    closed_tag() noexcept = default;
+    closed_tag(const closed_tag&) noexcept {}
+    closed_tag& operator=(const closed_tag&) noexcept { return *this; }
+};
+
+template <typename Root>
+struct closed_root {
+    using walnut_closed_root_t = Root;
+    closed_tag walnut_tag;
+};
+
+template <typename Self, std::uint64_t Id, std::uint64_t Parent>
+struct closed_mark {
+    closed_mark() noexcept { set(Id); }
+    closed_mark(const closed_mark&) noexcept { set(Id); }
+    closed_mark& operator=(const closed_mark&) noexcept { return *this; }
+    ~closed_mark() { set(Parent); }
+
+private:
+    void set(std::uint64_t id) noexcept { static_cast<Self*>(this)->walnut_tag.v = id; }
+};
+
+template <typename T, typename = void>
+struct is_closed : std::false_type {};
+
+template <typename T>
+struct is_closed<T, std::void_t<typename T::walnut_closed_root_t>> : std::true_type {};
+
+template <typename T>
+inline constexpr bool is_closed_v = is_closed<std::remove_cv_t<T>>::value;
+
+template <typename T, typename U>
+inline bool closed_is(const U* u) noexcept {
+    using B = std::remove_cv_t<T>;
+    using S = std::remove_cv_t<U>;
+    if constexpr (std::is_base_of_v<B, S>) {
+        return true;
+    } else if constexpr (is_closed_v<B> && is_closed_v<S>) {
+        if constexpr (std::is_same_v<typename B::walnut_closed_root_t, typename S::walnut_closed_root_t>) {
+            const std::uint64_t id = u->walnut_tag.v;
+            return id >= B::walnut_closed_first && id <= B::walnut_closed_last;
+        } else {
+            return false;
+        }
+    } else if constexpr (is_closed_v<S>) {
+        return false;
+    } else {
+        return dynamic_cast<const B*>(u) != nullptr;
+    }
+}
+
+template <typename To, typename U>
+inline To poly_cast_ptr(U* u) {
+    using T = std::remove_pointer_t<To>;
+    if constexpr (is_closed_v<U>) return u && closed_is<T>(u) ? static_cast<To>(u) : nullptr;
+    else return dynamic_cast<To>(u);
+}
+
+template <typename To, typename U>
+inline To poly_cast_ref(U& u) {
+    using T = std::remove_reference_t<To>;
+    if constexpr (is_closed_v<U>) {
+        if (!closed_is<T>(&u)) throw std::bad_cast();
+        return static_cast<To>(u);
+    } else {
+        return dynamic_cast<To>(u);
+    }
+}
+
 namespace safety {
 
 struct site {
@@ -880,6 +955,24 @@ struct has_own_delete<T, std::void_t<decltype(T::operator delete(static_cast<voi
 
 template <typename T>
 inline void delete_one(T* p, const char* file, int line) {
+    if constexpr (is_closed_v<T>) {
+        using bare = std::remove_cv_t<T>;
+        using root = typename bare::walnut_closed_root_t;
+        if (!p) return;
+        root* q = const_cast<bare*>(p);
+        void* whole = root::walnut_closed_whole(q);
+        before_delete(whole, false, file, line);
+#if defined(WALNUT_TRACK_ALLOCATIONS) && defined(WALNUT_CHECK_NULL)
+        if constexpr (alignof(bare) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
+            const std::size_t size = root::walnut_closed_size(q);
+            root::walnut_closed_destroy(q);
+            registry::get().quarantine(whole, size);
+            return;
+        }
+#endif
+        root::walnut_closed_delete(q);
+        return;
+    }
     before_delete(p, false, file, line);
 #if defined(WALNUT_TRACK_ALLOCATIONS) && defined(WALNUT_CHECK_NULL)
     using bare = std::remove_cv_t<T>;

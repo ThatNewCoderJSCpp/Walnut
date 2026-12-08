@@ -19,9 +19,9 @@ safe(compile) {
             public:
                 string: message;
 
-                constructor(string: m) : message = m { }
+                constexpr constructor(string: m) : message = m { }
 
-                function what(const self&) -> string {
+                constexpr function what(const self&) -> string {
                     return self.message;
                 } end function what
             } end class linalg_error
@@ -39,7 +39,7 @@ safe(compile) {
                 } end function tolerance
 
                 template <typename T>
-                function clamp_unit(const T&: value) -> T {
+                constexpr function clamp_unit(const T&: value) -> T {
                     if (value > T(1)) then {
                         return T(1);
                     }
@@ -50,22 +50,22 @@ safe(compile) {
                 } end function clamp_unit
 
                 template <typename T>
-                function sign_of(const T&: value) -> T {
+                constexpr function sign_of(const T&: value) -> T {
                     return value < T(0) ? T(-1) : T(1);
                 } end function sign_of
 
                 template <typename T>
-                function copy_sign(const T&: magnitude, const T&: sign) -> T {
+                constexpr function copy_sign(const T&: magnitude, const T&: sign) -> T {
                     const T: m = std::math::abs(magnitude);
                     return sign < T(0) ? -m : m;
                 } end function copy_sign
 
-                function fail(const string&: message) -> void {
+                constexpr function fail(const string&: message) -> void {
                     throw std::errors::linalg_error(message);
                 } end function fail
 
                 template <typename T>
-                function pi() -> T {
+                constexpr function pi() -> T {
                     return std::math::detail::Fn<T>::pi();
                 } end function pi
             } end namespace detail
@@ -98,35 +98,35 @@ safe(compile) {
                 T: x = T(0);
                 T: y = T(0);
 
-                constructor() { }
+                constexpr constructor() { }
 
-                constructor(const T&: x_value, const T&: y_value) : x = x_value, y = y_value { }
+                constexpr constructor(const T&: x_value, const T&: y_value) : x = x_value, y = y_value { }
 
-                static function zero() -> Vector2 {
+                static constexpr function zero() -> Vector2 {
                     return Vector2();
                 } end function zero
 
-                static function one() -> Vector2 {
+                static constexpr function one() -> Vector2 {
                     return Vector2(T(1), T(1));
                 } end function one
 
-                static function filled(const T&: value) -> Vector2 {
+                static constexpr function filled(const T&: value) -> Vector2 {
                     return Vector2(value, value);
                 } end function filled
 
-                static function unit_x() -> Vector2 {
+                static constexpr function unit_x() -> Vector2 {
                     return Vector2(T(1), T(0));
                 } end function unit_x
 
-                static function unit_y() -> Vector2 {
+                static constexpr function unit_y() -> Vector2 {
                     return Vector2(T(0), T(1));
                 } end function unit_y
 
-                static function size() -> unsigned long int {
+                static constexpr function size() -> unsigned long int {
                     return 2;
                 } end function size
 
-                operator([]) function(self&, unsigned long int: index) -> T& {
+                constexpr operator([]) function(self&, unsigned long int: index) -> T& {
                     if (index == 0) then {
                         return self.x;
                     }
@@ -136,7 +136,7 @@ safe(compile) {
                     throw std::errors::linalg_error(static_cast<string>(`index ${index} is out of range for a Vector2`));
                 }
 
-                operator([]) function(const self&, unsigned long int: index) -> const T& {
+                constexpr operator([]) function(const self&, unsigned long int: index) -> const T& {
                     if (index == 0) then {
                         return self.x;
                     }
@@ -146,103 +146,103 @@ safe(compile) {
                     throw std::errors::linalg_error(static_cast<string>(`index ${index} is out of range for a Vector2`));
                 }
 
-                function at(self&, unsigned long int: index) -> T& {
+                constexpr function at(self&, unsigned long int: index) -> T& {
                     return (*this)[index];
                 } end function at
 
-                function at(const self&, unsigned long int: index) -> const T& {
+                constexpr function at(const self&, unsigned long int: index) -> const T& {
                     return (*this)[index];
                 } end function at
 
-                operator(+) function(const self&, const Vector2&: o) -> Vector2 {
+                constexpr operator(+) function(const self&, const Vector2&: o) -> Vector2 {
                     return Vector2(self.x + o.x, self.y + o.y);
                 }
 
-                operator(-) function(const self&, const Vector2&: o) -> Vector2 {
+                constexpr operator(-) function(const self&, const Vector2&: o) -> Vector2 {
                     return Vector2(self.x - o.x, self.y - o.y);
                 }
 
-                operator(*) function(const self&, const Vector2&: o) -> Vector2 {
+                constexpr operator(*) function(const self&, const Vector2&: o) -> Vector2 {
                     return Vector2(self.x * o.x, self.y * o.y);
                 }
 
-                operator(/) function(const self&, const Vector2&: o) -> Vector2 {
+                constexpr operator(/) function(const self&, const Vector2&: o) -> Vector2 {
                     return Vector2(self.x / o.x, self.y / o.y);
                 }
 
-                operator(*) function(const self&, const T&: k) -> Vector2 {
+                constexpr operator(*) function(const self&, const T&: k) -> Vector2 {
                     return Vector2(self.x * k, self.y * k);
                 }
 
-                operator(/) function(const self&, const T&: k) -> Vector2 {
+                constexpr operator(/) function(const self&, const T&: k) -> Vector2 {
                     return Vector2(self.x / k, self.y / k);
                 }
 
-                operator(-) function(const self&) -> Vector2 {
+                constexpr operator(-) function(const self&) -> Vector2 {
                     return Vector2(-self.x, -self.y);
                 }
 
-                operator(+=) function(self&, const Vector2&: o) -> Vector2& {
+                constexpr operator(+=) function(self&, const Vector2&: o) -> Vector2& {
                     self.x = self.x + o.x;
                     self.y = self.y + o.y;
                     return *this;
                 }
 
-                operator(-=) function(self&, const Vector2&: o) -> Vector2& {
+                constexpr operator(-=) function(self&, const Vector2&: o) -> Vector2& {
                     self.x = self.x - o.x;
                     self.y = self.y - o.y;
                     return *this;
                 }
 
-                operator(*=) function(self&, const Vector2&: o) -> Vector2& {
+                constexpr operator(*=) function(self&, const Vector2&: o) -> Vector2& {
                     self.x = self.x * o.x;
                     self.y = self.y * o.y;
                     return *this;
                 }
 
-                operator(/=) function(self&, const Vector2&: o) -> Vector2& {
+                constexpr operator(/=) function(self&, const Vector2&: o) -> Vector2& {
                     self.x = self.x / o.x;
                     self.y = self.y / o.y;
                     return *this;
                 }
 
-                operator(*=) function(self&, const T&: k) -> Vector2& {
+                constexpr operator(*=) function(self&, const T&: k) -> Vector2& {
                     self.x = self.x * k;
                     self.y = self.y * k;
                     return *this;
                 }
 
-                operator(/=) function(self&, const T&: k) -> Vector2& {
+                constexpr operator(/=) function(self&, const T&: k) -> Vector2& {
                     self.x = self.x / k;
                     self.y = self.y / k;
                     return *this;
                 }
 
-                operator(==) function(const self&, const Vector2&: o) -> bool {
+                constexpr operator(==) function(const self&, const Vector2&: o) -> bool {
                     return self.x == o.x && self.y == o.y;
                 }
 
-                operator(!=) function(const self&, const Vector2&: o) -> bool {
+                constexpr operator(!=) function(const self&, const Vector2&: o) -> bool {
                     return !(*this == o);
                 }
 
-                function dot(const self&, const Vector2&: o) -> T {
+                constexpr function dot(const self&, const Vector2&: o) -> T {
                     return self.x * o.x + self.y * o.y;
                 } end function dot
 
-                function length_squared(const self&) -> T {
+                constexpr function length_squared(const self&) -> T {
                     return self.dot(*this);
                 } end function length_squared
 
-                function length(const self&) -> T {
+                constexpr function length(const self&) -> T {
                     return std::math::sqrt(self.dot(*this));
                 } end function length
 
-                function magnitude(const self&) -> T {
+                constexpr function magnitude(const self&) -> T {
                     return self.length();
                 } end function magnitude
 
-                function normalized(const self&) -> Vector2 {
+                constexpr function normalized(const self&) -> Vector2 {
                     const T: len = self.length();
                     if (len == T(0)) then {
                         return Vector2();
@@ -250,7 +250,7 @@ safe(compile) {
                     return *this / len;
                 } end function normalized
 
-                function normalize(self&) -> Vector2& {
+                constexpr function normalize(self&) -> Vector2& {
                     *this = self.normalized();
                     return *this;
                 } end function normalize
@@ -259,23 +259,23 @@ safe(compile) {
                     return std::math::abs(self.length_squared() - T(1)) <= detail::tolerance<T>() * T(16);
                 } end function is_normalized
 
-                function is_zero(const self&) -> bool {
+                constexpr function is_zero(const self&) -> bool {
                     return self.x == T(0) && self.y == T(0);
                 } end function is_zero
 
-                function distance(const self&, const Vector2&: o) -> T {
+                constexpr function distance(const self&, const Vector2&: o) -> T {
                     return (*this - o).length();
                 } end function distance
 
-                function distance_squared(const self&, const Vector2&: o) -> T {
+                constexpr function distance_squared(const self&, const Vector2&: o) -> T {
                     return (*this - o).length_squared();
                 } end function distance_squared
 
-                function lerp(const self&, const Vector2&: o, const T&: t) -> Vector2 {
+                constexpr function lerp(const self&, const Vector2&: o, const T&: t) -> Vector2 {
                     return *this + (o - *this) * t;
                 } end function lerp
 
-                function angle_to(const self&, const Vector2&: o) -> T {
+                constexpr function angle_to(const self&, const Vector2&: o) -> T {
                     const T: denom = self.length() * o.length();
                     if (denom == T(0)) then {
                         return T(0);
@@ -283,7 +283,7 @@ safe(compile) {
                     return std::math::acos(detail::clamp_unit(self.dot(o) / denom));
                 } end function angle_to
 
-                function project_onto(const self&, const Vector2&: o) -> Vector2 {
+                constexpr function project_onto(const self&, const Vector2&: o) -> Vector2 {
                     const T: d = o.length_squared();
                     if (d == T(0)) then {
                         return Vector2();
@@ -291,39 +291,39 @@ safe(compile) {
                     return o * (self.dot(o) / d);
                 } end function project_onto
 
-                function reject_from(const self&, const Vector2&: o) -> Vector2 {
+                constexpr function reject_from(const self&, const Vector2&: o) -> Vector2 {
                     return *this - self.project_onto(o);
                 } end function reject_from
 
-                function reflect(const self&, const Vector2&: normal) -> Vector2 {
+                constexpr function reflect(const self&, const Vector2&: normal) -> Vector2 {
                     return *this - normal * (T(2) * self.dot(normal));
                 } end function reflect
 
-                function min(const self&, const Vector2&: o) -> Vector2 {
+                constexpr function min(const self&, const Vector2&: o) -> Vector2 {
                     return Vector2(self.x < o.x ? self.x : o.x, self.y < o.y ? self.y : o.y);
                 } end function min
 
-                function max(const self&, const Vector2&: o) -> Vector2 {
+                constexpr function max(const self&, const Vector2&: o) -> Vector2 {
                     return Vector2(self.x > o.x ? self.x : o.x, self.y > o.y ? self.y : o.y);
                 } end function max
 
-                function abs(const self&) -> Vector2 {
+                constexpr function abs(const self&) -> Vector2 {
                     return Vector2(std::math::abs(self.x), std::math::abs(self.y));
                 } end function abs
 
-                function clamp(const self&, const Vector2&: lo, const Vector2&: hi) -> Vector2 {
+                constexpr function clamp(const self&, const Vector2&: lo, const Vector2&: hi) -> Vector2 {
                     return self.max(lo).min(hi);
                 } end function clamp
 
-                function sum(const self&) -> T {
+                constexpr function sum(const self&) -> T {
                     return self.x + self.y;
                 } end function sum
 
-                function product(const self&) -> T {
+                constexpr function product(const self&) -> T {
                     return self.x * self.y;
                 } end function product
 
-                function min_component(const self&) -> T {
+                constexpr function min_component(const self&) -> T {
                     T: best = self.x;
                     if (self.y < best) then {
                         best = self.y;
@@ -331,7 +331,7 @@ safe(compile) {
                     return best;
                 } end function min_component
 
-                function max_component(const self&) -> T {
+                constexpr function max_component(const self&) -> T {
                     T: best = self.x;
                     if (self.y > best) then {
                         best = self.y;
@@ -339,7 +339,7 @@ safe(compile) {
                     return best;
                 } end function max_component
 
-                function approx_equal(const self&, const Vector2&: o, const T&: tolerance) -> bool {
+                constexpr function approx_equal(const self&, const Vector2&: o, const T&: tolerance) -> bool {
                     return std::math::abs(self.x - o.x) <= tolerance && std::math::abs(self.y - o.y) <= tolerance;
                 } end function approx_equal
 
@@ -365,39 +365,39 @@ safe(compile) {
                     return static_cast<string>(`(${std::core::to_string(self.x)}, ${std::core::to_string(self.y)})`);
                 } end function to_string
 
-                function cross(const self&, const Vector2&: o) -> T {
+                constexpr function cross(const self&, const Vector2&: o) -> T {
                     return self.x * o.y - self.y * o.x;
                 } end function cross
 
-                function perp_dot(const self&, const Vector2&: o) -> T {
+                constexpr function perp_dot(const self&, const Vector2&: o) -> T {
                     return self.x * o.y - self.y * o.x;
                 } end function perp_dot
 
-                function perpendicular(const self&) -> Vector2 {
+                constexpr function perpendicular(const self&) -> Vector2 {
                     return Vector2(-self.y, self.x);
                 } end function perpendicular
 
-                function angle(const self&) -> T {
+                constexpr function angle(const self&) -> T {
                     return std::math::atan2(self.y, self.x);
                 } end function angle
 
-                function rotated(const self&, const T&: radians) -> Vector2 {
+                constexpr function rotated(const self&, const T&: radians) -> Vector2 {
                     const T: c = std::math::cos(radians);
                     const T: s = std::math::sin(radians);
                     return Vector2(self.x * c - self.y * s, self.x * s + self.y * c);
                 } end function rotated
 
-                static function from_angle(const T&: radians) -> Vector2 {
+                static constexpr function from_angle(const T&: radians) -> Vector2 {
                     return Vector2(std::math::cos(radians), std::math::sin(radians));
                 } end function from_angle
 
-                function extend(const self&, const T&: z_value) -> Vector3<T> {
+                constexpr function extend(const self&, const T&: z_value) -> Vector3<T> {
                     return Vector3<T>(self.x, self.y, z_value);
                 } end function extend
             } end struct Vector2
 
             template <typename T>
-            operator(*) function(const T&: k, const Vector2<T>&: v) -> Vector2<T> {
+            constexpr operator(*) function(const T&: k, const Vector2<T>&: v) -> Vector2<T> {
                 return v * k;
             }
 
@@ -409,39 +409,39 @@ safe(compile) {
                 T: y = T(0);
                 T: z = T(0);
 
-                constructor() { }
+                constexpr constructor() { }
 
-                constructor(const T&: x_value, const T&: y_value, const T&: z_value) : x = x_value, y = y_value, z = z_value { }
+                constexpr constructor(const T&: x_value, const T&: y_value, const T&: z_value) : x = x_value, y = y_value, z = z_value { }
 
-                static function zero() -> Vector3 {
+                static constexpr function zero() -> Vector3 {
                     return Vector3();
                 } end function zero
 
-                static function one() -> Vector3 {
+                static constexpr function one() -> Vector3 {
                     return Vector3(T(1), T(1), T(1));
                 } end function one
 
-                static function filled(const T&: value) -> Vector3 {
+                static constexpr function filled(const T&: value) -> Vector3 {
                     return Vector3(value, value, value);
                 } end function filled
 
-                static function unit_x() -> Vector3 {
+                static constexpr function unit_x() -> Vector3 {
                     return Vector3(T(1), T(0), T(0));
                 } end function unit_x
 
-                static function unit_y() -> Vector3 {
+                static constexpr function unit_y() -> Vector3 {
                     return Vector3(T(0), T(1), T(0));
                 } end function unit_y
 
-                static function unit_z() -> Vector3 {
+                static constexpr function unit_z() -> Vector3 {
                     return Vector3(T(0), T(0), T(1));
                 } end function unit_z
 
-                static function size() -> unsigned long int {
+                static constexpr function size() -> unsigned long int {
                     return 3;
                 } end function size
 
-                operator([]) function(self&, unsigned long int: index) -> T& {
+                constexpr operator([]) function(self&, unsigned long int: index) -> T& {
                     if (index == 0) then {
                         return self.x;
                     }
@@ -454,7 +454,7 @@ safe(compile) {
                     throw std::errors::linalg_error(static_cast<string>(`index ${index} is out of range for a Vector3`));
                 }
 
-                operator([]) function(const self&, unsigned long int: index) -> const T& {
+                constexpr operator([]) function(const self&, unsigned long int: index) -> const T& {
                     if (index == 0) then {
                         return self.x;
                     }
@@ -467,109 +467,109 @@ safe(compile) {
                     throw std::errors::linalg_error(static_cast<string>(`index ${index} is out of range for a Vector3`));
                 }
 
-                function at(self&, unsigned long int: index) -> T& {
+                constexpr function at(self&, unsigned long int: index) -> T& {
                     return (*this)[index];
                 } end function at
 
-                function at(const self&, unsigned long int: index) -> const T& {
+                constexpr function at(const self&, unsigned long int: index) -> const T& {
                     return (*this)[index];
                 } end function at
 
-                operator(+) function(const self&, const Vector3&: o) -> Vector3 {
+                constexpr operator(+) function(const self&, const Vector3&: o) -> Vector3 {
                     return Vector3(self.x + o.x, self.y + o.y, self.z + o.z);
                 }
 
-                operator(-) function(const self&, const Vector3&: o) -> Vector3 {
+                constexpr operator(-) function(const self&, const Vector3&: o) -> Vector3 {
                     return Vector3(self.x - o.x, self.y - o.y, self.z - o.z);
                 }
 
-                operator(*) function(const self&, const Vector3&: o) -> Vector3 {
+                constexpr operator(*) function(const self&, const Vector3&: o) -> Vector3 {
                     return Vector3(self.x * o.x, self.y * o.y, self.z * o.z);
                 }
 
-                operator(/) function(const self&, const Vector3&: o) -> Vector3 {
+                constexpr operator(/) function(const self&, const Vector3&: o) -> Vector3 {
                     return Vector3(self.x / o.x, self.y / o.y, self.z / o.z);
                 }
 
-                operator(*) function(const self&, const T&: k) -> Vector3 {
+                constexpr operator(*) function(const self&, const T&: k) -> Vector3 {
                     return Vector3(self.x * k, self.y * k, self.z * k);
                 }
 
-                operator(/) function(const self&, const T&: k) -> Vector3 {
+                constexpr operator(/) function(const self&, const T&: k) -> Vector3 {
                     return Vector3(self.x / k, self.y / k, self.z / k);
                 }
 
-                operator(-) function(const self&) -> Vector3 {
+                constexpr operator(-) function(const self&) -> Vector3 {
                     return Vector3(-self.x, -self.y, -self.z);
                 }
 
-                operator(+=) function(self&, const Vector3&: o) -> Vector3& {
+                constexpr operator(+=) function(self&, const Vector3&: o) -> Vector3& {
                     self.x = self.x + o.x;
                     self.y = self.y + o.y;
                     self.z = self.z + o.z;
                     return *this;
                 }
 
-                operator(-=) function(self&, const Vector3&: o) -> Vector3& {
+                constexpr operator(-=) function(self&, const Vector3&: o) -> Vector3& {
                     self.x = self.x - o.x;
                     self.y = self.y - o.y;
                     self.z = self.z - o.z;
                     return *this;
                 }
 
-                operator(*=) function(self&, const Vector3&: o) -> Vector3& {
+                constexpr operator(*=) function(self&, const Vector3&: o) -> Vector3& {
                     self.x = self.x * o.x;
                     self.y = self.y * o.y;
                     self.z = self.z * o.z;
                     return *this;
                 }
 
-                operator(/=) function(self&, const Vector3&: o) -> Vector3& {
+                constexpr operator(/=) function(self&, const Vector3&: o) -> Vector3& {
                     self.x = self.x / o.x;
                     self.y = self.y / o.y;
                     self.z = self.z / o.z;
                     return *this;
                 }
 
-                operator(*=) function(self&, const T&: k) -> Vector3& {
+                constexpr operator(*=) function(self&, const T&: k) -> Vector3& {
                     self.x = self.x * k;
                     self.y = self.y * k;
                     self.z = self.z * k;
                     return *this;
                 }
 
-                operator(/=) function(self&, const T&: k) -> Vector3& {
+                constexpr operator(/=) function(self&, const T&: k) -> Vector3& {
                     self.x = self.x / k;
                     self.y = self.y / k;
                     self.z = self.z / k;
                     return *this;
                 }
 
-                operator(==) function(const self&, const Vector3&: o) -> bool {
+                constexpr operator(==) function(const self&, const Vector3&: o) -> bool {
                     return self.x == o.x && self.y == o.y && self.z == o.z;
                 }
 
-                operator(!=) function(const self&, const Vector3&: o) -> bool {
+                constexpr operator(!=) function(const self&, const Vector3&: o) -> bool {
                     return !(*this == o);
                 }
 
-                function dot(const self&, const Vector3&: o) -> T {
+                constexpr function dot(const self&, const Vector3&: o) -> T {
                     return self.x * o.x + self.y * o.y + self.z * o.z;
                 } end function dot
 
-                function length_squared(const self&) -> T {
+                constexpr function length_squared(const self&) -> T {
                     return self.dot(*this);
                 } end function length_squared
 
-                function length(const self&) -> T {
+                constexpr function length(const self&) -> T {
                     return std::math::sqrt(self.dot(*this));
                 } end function length
 
-                function magnitude(const self&) -> T {
+                constexpr function magnitude(const self&) -> T {
                     return self.length();
                 } end function magnitude
 
-                function normalized(const self&) -> Vector3 {
+                constexpr function normalized(const self&) -> Vector3 {
                     const T: len = self.length();
                     if (len == T(0)) then {
                         return Vector3();
@@ -577,7 +577,7 @@ safe(compile) {
                     return *this / len;
                 } end function normalized
 
-                function normalize(self&) -> Vector3& {
+                constexpr function normalize(self&) -> Vector3& {
                     *this = self.normalized();
                     return *this;
                 } end function normalize
@@ -586,23 +586,23 @@ safe(compile) {
                     return std::math::abs(self.length_squared() - T(1)) <= detail::tolerance<T>() * T(16);
                 } end function is_normalized
 
-                function is_zero(const self&) -> bool {
+                constexpr function is_zero(const self&) -> bool {
                     return self.x == T(0) && self.y == T(0) && self.z == T(0);
                 } end function is_zero
 
-                function distance(const self&, const Vector3&: o) -> T {
+                constexpr function distance(const self&, const Vector3&: o) -> T {
                     return (*this - o).length();
                 } end function distance
 
-                function distance_squared(const self&, const Vector3&: o) -> T {
+                constexpr function distance_squared(const self&, const Vector3&: o) -> T {
                     return (*this - o).length_squared();
                 } end function distance_squared
 
-                function lerp(const self&, const Vector3&: o, const T&: t) -> Vector3 {
+                constexpr function lerp(const self&, const Vector3&: o, const T&: t) -> Vector3 {
                     return *this + (o - *this) * t;
                 } end function lerp
 
-                function angle_to(const self&, const Vector3&: o) -> T {
+                constexpr function angle_to(const self&, const Vector3&: o) -> T {
                     const T: denom = self.length() * o.length();
                     if (denom == T(0)) then {
                         return T(0);
@@ -610,7 +610,7 @@ safe(compile) {
                     return std::math::acos(detail::clamp_unit(self.dot(o) / denom));
                 } end function angle_to
 
-                function project_onto(const self&, const Vector3&: o) -> Vector3 {
+                constexpr function project_onto(const self&, const Vector3&: o) -> Vector3 {
                     const T: d = o.length_squared();
                     if (d == T(0)) then {
                         return Vector3();
@@ -618,39 +618,39 @@ safe(compile) {
                     return o * (self.dot(o) / d);
                 } end function project_onto
 
-                function reject_from(const self&, const Vector3&: o) -> Vector3 {
+                constexpr function reject_from(const self&, const Vector3&: o) -> Vector3 {
                     return *this - self.project_onto(o);
                 } end function reject_from
 
-                function reflect(const self&, const Vector3&: normal) -> Vector3 {
+                constexpr function reflect(const self&, const Vector3&: normal) -> Vector3 {
                     return *this - normal * (T(2) * self.dot(normal));
                 } end function reflect
 
-                function min(const self&, const Vector3&: o) -> Vector3 {
+                constexpr function min(const self&, const Vector3&: o) -> Vector3 {
                     return Vector3(self.x < o.x ? self.x : o.x, self.y < o.y ? self.y : o.y, self.z < o.z ? self.z : o.z);
                 } end function min
 
-                function max(const self&, const Vector3&: o) -> Vector3 {
+                constexpr function max(const self&, const Vector3&: o) -> Vector3 {
                     return Vector3(self.x > o.x ? self.x : o.x, self.y > o.y ? self.y : o.y, self.z > o.z ? self.z : o.z);
                 } end function max
 
-                function abs(const self&) -> Vector3 {
+                constexpr function abs(const self&) -> Vector3 {
                     return Vector3(std::math::abs(self.x), std::math::abs(self.y), std::math::abs(self.z));
                 } end function abs
 
-                function clamp(const self&, const Vector3&: lo, const Vector3&: hi) -> Vector3 {
+                constexpr function clamp(const self&, const Vector3&: lo, const Vector3&: hi) -> Vector3 {
                     return self.max(lo).min(hi);
                 } end function clamp
 
-                function sum(const self&) -> T {
+                constexpr function sum(const self&) -> T {
                     return self.x + self.y + self.z;
                 } end function sum
 
-                function product(const self&) -> T {
+                constexpr function product(const self&) -> T {
                     return self.x * self.y * self.z;
                 } end function product
 
-                function min_component(const self&) -> T {
+                constexpr function min_component(const self&) -> T {
                     T: best = self.x;
                     if (self.y < best) then {
                         best = self.y;
@@ -661,7 +661,7 @@ safe(compile) {
                     return best;
                 } end function min_component
 
-                function max_component(const self&) -> T {
+                constexpr function max_component(const self&) -> T {
                     T: best = self.x;
                     if (self.y > best) then {
                         best = self.y;
@@ -672,7 +672,7 @@ safe(compile) {
                     return best;
                 } end function max_component
 
-                function approx_equal(const self&, const Vector3&: o, const T&: tolerance) -> bool {
+                constexpr function approx_equal(const self&, const Vector3&: o, const T&: tolerance) -> bool {
                     return std::math::abs(self.x - o.x) <= tolerance && std::math::abs(self.y - o.y) <= tolerance && std::math::abs(self.z - o.z) <= tolerance;
                 } end function approx_equal
 
@@ -700,37 +700,37 @@ safe(compile) {
                     return static_cast<string>(`(${std::core::to_string(self.x)}, ${std::core::to_string(self.y)}, ${std::core::to_string(self.z)})`);
                 } end function to_string
 
-                function cross(const self&, const Vector3&: o) -> Vector3 {
+                constexpr function cross(const self&, const Vector3&: o) -> Vector3 {
                     return Vector3(self.y * o.z - self.z * o.y, self.z * o.x - self.x * o.z, self.x * o.y - self.y * o.x);
                 } end function cross
 
-                function triple(const self&, const Vector3&: b, const Vector3&: c) -> T {
+                constexpr function triple(const self&, const Vector3&: b, const Vector3&: c) -> T {
                     return self.dot(b.cross(c));
                 } end function triple
 
-                function xy(const self&) -> Vector2<T> {
+                constexpr function xy(const self&) -> Vector2<T> {
                     return Vector2<T>(self.x, self.y);
                 } end function xy
 
-                function extend(const self&, const T&: w_value) -> Vector4<T> {
+                constexpr function extend(const self&, const T&: w_value) -> Vector4<T> {
                     return Vector4<T>(self.x, self.y, self.z, w_value);
                 } end function extend
 
-                function rotated(const self&, const Vector3&: axis, const T&: radians) -> Vector3 {
+                constexpr function rotated(const self&, const Vector3&: axis, const T&: radians) -> Vector3 {
                     const Vector3: k = axis.normalized();
                     const T: c = std::math::cos(radians);
                     const T: s = std::math::sin(radians);
                     return *this * c + k.cross(*this) * s + k * (k.dot(*this) * (T(1) - c));
                 } end function rotated
 
-                function any_perpendicular(const self&) -> Vector3 {
+                constexpr function any_perpendicular(const self&) -> Vector3 {
                     const Vector3: other = std::math::abs(self.x) < std::math::abs(self.z) ? Vector3::unit_x() : Vector3::unit_z();
                     return self.cross(other).normalized();
                 } end function any_perpendicular
             } end struct Vector3
 
             template <typename T>
-            operator(*) function(const T&: k, const Vector3<T>&: v) -> Vector3<T> {
+            constexpr operator(*) function(const T&: k, const Vector3<T>&: v) -> Vector3<T> {
                 return v * k;
             }
 
@@ -743,43 +743,43 @@ safe(compile) {
                 T: z = T(0);
                 T: w = T(0);
 
-                constructor() { }
+                constexpr constructor() { }
 
-                constructor(const T&: x_value, const T&: y_value, const T&: z_value, const T&: w_value) : x = x_value, y = y_value, z = z_value, w = w_value { }
+                constexpr constructor(const T&: x_value, const T&: y_value, const T&: z_value, const T&: w_value) : x = x_value, y = y_value, z = z_value, w = w_value { }
 
-                static function zero() -> Vector4 {
+                static constexpr function zero() -> Vector4 {
                     return Vector4();
                 } end function zero
 
-                static function one() -> Vector4 {
+                static constexpr function one() -> Vector4 {
                     return Vector4(T(1), T(1), T(1), T(1));
                 } end function one
 
-                static function filled(const T&: value) -> Vector4 {
+                static constexpr function filled(const T&: value) -> Vector4 {
                     return Vector4(value, value, value, value);
                 } end function filled
 
-                static function unit_x() -> Vector4 {
+                static constexpr function unit_x() -> Vector4 {
                     return Vector4(T(1), T(0), T(0), T(0));
                 } end function unit_x
 
-                static function unit_y() -> Vector4 {
+                static constexpr function unit_y() -> Vector4 {
                     return Vector4(T(0), T(1), T(0), T(0));
                 } end function unit_y
 
-                static function unit_z() -> Vector4 {
+                static constexpr function unit_z() -> Vector4 {
                     return Vector4(T(0), T(0), T(1), T(0));
                 } end function unit_z
 
-                static function unit_w() -> Vector4 {
+                static constexpr function unit_w() -> Vector4 {
                     return Vector4(T(0), T(0), T(0), T(1));
                 } end function unit_w
 
-                static function size() -> unsigned long int {
+                static constexpr function size() -> unsigned long int {
                     return 4;
                 } end function size
 
-                operator([]) function(self&, unsigned long int: index) -> T& {
+                constexpr operator([]) function(self&, unsigned long int: index) -> T& {
                     if (index == 0) then {
                         return self.x;
                     }
@@ -795,7 +795,7 @@ safe(compile) {
                     throw std::errors::linalg_error(static_cast<string>(`index ${index} is out of range for a Vector4`));
                 }
 
-                operator([]) function(const self&, unsigned long int: index) -> const T& {
+                constexpr operator([]) function(const self&, unsigned long int: index) -> const T& {
                     if (index == 0) then {
                         return self.x;
                     }
@@ -811,43 +811,43 @@ safe(compile) {
                     throw std::errors::linalg_error(static_cast<string>(`index ${index} is out of range for a Vector4`));
                 }
 
-                function at(self&, unsigned long int: index) -> T& {
+                constexpr function at(self&, unsigned long int: index) -> T& {
                     return (*this)[index];
                 } end function at
 
-                function at(const self&, unsigned long int: index) -> const T& {
+                constexpr function at(const self&, unsigned long int: index) -> const T& {
                     return (*this)[index];
                 } end function at
 
-                operator(+) function(const self&, const Vector4&: o) -> Vector4 {
+                constexpr operator(+) function(const self&, const Vector4&: o) -> Vector4 {
                     return Vector4(self.x + o.x, self.y + o.y, self.z + o.z, self.w + o.w);
                 }
 
-                operator(-) function(const self&, const Vector4&: o) -> Vector4 {
+                constexpr operator(-) function(const self&, const Vector4&: o) -> Vector4 {
                     return Vector4(self.x - o.x, self.y - o.y, self.z - o.z, self.w - o.w);
                 }
 
-                operator(*) function(const self&, const Vector4&: o) -> Vector4 {
+                constexpr operator(*) function(const self&, const Vector4&: o) -> Vector4 {
                     return Vector4(self.x * o.x, self.y * o.y, self.z * o.z, self.w * o.w);
                 }
 
-                operator(/) function(const self&, const Vector4&: o) -> Vector4 {
+                constexpr operator(/) function(const self&, const Vector4&: o) -> Vector4 {
                     return Vector4(self.x / o.x, self.y / o.y, self.z / o.z, self.w / o.w);
                 }
 
-                operator(*) function(const self&, const T&: k) -> Vector4 {
+                constexpr operator(*) function(const self&, const T&: k) -> Vector4 {
                     return Vector4(self.x * k, self.y * k, self.z * k, self.w * k);
                 }
 
-                operator(/) function(const self&, const T&: k) -> Vector4 {
+                constexpr operator(/) function(const self&, const T&: k) -> Vector4 {
                     return Vector4(self.x / k, self.y / k, self.z / k, self.w / k);
                 }
 
-                operator(-) function(const self&) -> Vector4 {
+                constexpr operator(-) function(const self&) -> Vector4 {
                     return Vector4(-self.x, -self.y, -self.z, -self.w);
                 }
 
-                operator(+=) function(self&, const Vector4&: o) -> Vector4& {
+                constexpr operator(+=) function(self&, const Vector4&: o) -> Vector4& {
                     self.x = self.x + o.x;
                     self.y = self.y + o.y;
                     self.z = self.z + o.z;
@@ -855,7 +855,7 @@ safe(compile) {
                     return *this;
                 }
 
-                operator(-=) function(self&, const Vector4&: o) -> Vector4& {
+                constexpr operator(-=) function(self&, const Vector4&: o) -> Vector4& {
                     self.x = self.x - o.x;
                     self.y = self.y - o.y;
                     self.z = self.z - o.z;
@@ -863,7 +863,7 @@ safe(compile) {
                     return *this;
                 }
 
-                operator(*=) function(self&, const Vector4&: o) -> Vector4& {
+                constexpr operator(*=) function(self&, const Vector4&: o) -> Vector4& {
                     self.x = self.x * o.x;
                     self.y = self.y * o.y;
                     self.z = self.z * o.z;
@@ -871,7 +871,7 @@ safe(compile) {
                     return *this;
                 }
 
-                operator(/=) function(self&, const Vector4&: o) -> Vector4& {
+                constexpr operator(/=) function(self&, const Vector4&: o) -> Vector4& {
                     self.x = self.x / o.x;
                     self.y = self.y / o.y;
                     self.z = self.z / o.z;
@@ -879,7 +879,7 @@ safe(compile) {
                     return *this;
                 }
 
-                operator(*=) function(self&, const T&: k) -> Vector4& {
+                constexpr operator(*=) function(self&, const T&: k) -> Vector4& {
                     self.x = self.x * k;
                     self.y = self.y * k;
                     self.z = self.z * k;
@@ -887,7 +887,7 @@ safe(compile) {
                     return *this;
                 }
 
-                operator(/=) function(self&, const T&: k) -> Vector4& {
+                constexpr operator(/=) function(self&, const T&: k) -> Vector4& {
                     self.x = self.x / k;
                     self.y = self.y / k;
                     self.z = self.z / k;
@@ -895,31 +895,31 @@ safe(compile) {
                     return *this;
                 }
 
-                operator(==) function(const self&, const Vector4&: o) -> bool {
+                constexpr operator(==) function(const self&, const Vector4&: o) -> bool {
                     return self.x == o.x && self.y == o.y && self.z == o.z && self.w == o.w;
                 }
 
-                operator(!=) function(const self&, const Vector4&: o) -> bool {
+                constexpr operator(!=) function(const self&, const Vector4&: o) -> bool {
                     return !(*this == o);
                 }
 
-                function dot(const self&, const Vector4&: o) -> T {
+                constexpr function dot(const self&, const Vector4&: o) -> T {
                     return self.x * o.x + self.y * o.y + self.z * o.z + self.w * o.w;
                 } end function dot
 
-                function length_squared(const self&) -> T {
+                constexpr function length_squared(const self&) -> T {
                     return self.dot(*this);
                 } end function length_squared
 
-                function length(const self&) -> T {
+                constexpr function length(const self&) -> T {
                     return std::math::sqrt(self.dot(*this));
                 } end function length
 
-                function magnitude(const self&) -> T {
+                constexpr function magnitude(const self&) -> T {
                     return self.length();
                 } end function magnitude
 
-                function normalized(const self&) -> Vector4 {
+                constexpr function normalized(const self&) -> Vector4 {
                     const T: len = self.length();
                     if (len == T(0)) then {
                         return Vector4();
@@ -927,7 +927,7 @@ safe(compile) {
                     return *this / len;
                 } end function normalized
 
-                function normalize(self&) -> Vector4& {
+                constexpr function normalize(self&) -> Vector4& {
                     *this = self.normalized();
                     return *this;
                 } end function normalize
@@ -936,23 +936,23 @@ safe(compile) {
                     return std::math::abs(self.length_squared() - T(1)) <= detail::tolerance<T>() * T(16);
                 } end function is_normalized
 
-                function is_zero(const self&) -> bool {
+                constexpr function is_zero(const self&) -> bool {
                     return self.x == T(0) && self.y == T(0) && self.z == T(0) && self.w == T(0);
                 } end function is_zero
 
-                function distance(const self&, const Vector4&: o) -> T {
+                constexpr function distance(const self&, const Vector4&: o) -> T {
                     return (*this - o).length();
                 } end function distance
 
-                function distance_squared(const self&, const Vector4&: o) -> T {
+                constexpr function distance_squared(const self&, const Vector4&: o) -> T {
                     return (*this - o).length_squared();
                 } end function distance_squared
 
-                function lerp(const self&, const Vector4&: o, const T&: t) -> Vector4 {
+                constexpr function lerp(const self&, const Vector4&: o, const T&: t) -> Vector4 {
                     return *this + (o - *this) * t;
                 } end function lerp
 
-                function angle_to(const self&, const Vector4&: o) -> T {
+                constexpr function angle_to(const self&, const Vector4&: o) -> T {
                     const T: denom = self.length() * o.length();
                     if (denom == T(0)) then {
                         return T(0);
@@ -960,7 +960,7 @@ safe(compile) {
                     return std::math::acos(detail::clamp_unit(self.dot(o) / denom));
                 } end function angle_to
 
-                function project_onto(const self&, const Vector4&: o) -> Vector4 {
+                constexpr function project_onto(const self&, const Vector4&: o) -> Vector4 {
                     const T: d = o.length_squared();
                     if (d == T(0)) then {
                         return Vector4();
@@ -968,39 +968,39 @@ safe(compile) {
                     return o * (self.dot(o) / d);
                 } end function project_onto
 
-                function reject_from(const self&, const Vector4&: o) -> Vector4 {
+                constexpr function reject_from(const self&, const Vector4&: o) -> Vector4 {
                     return *this - self.project_onto(o);
                 } end function reject_from
 
-                function reflect(const self&, const Vector4&: normal) -> Vector4 {
+                constexpr function reflect(const self&, const Vector4&: normal) -> Vector4 {
                     return *this - normal * (T(2) * self.dot(normal));
                 } end function reflect
 
-                function min(const self&, const Vector4&: o) -> Vector4 {
+                constexpr function min(const self&, const Vector4&: o) -> Vector4 {
                     return Vector4(self.x < o.x ? self.x : o.x, self.y < o.y ? self.y : o.y, self.z < o.z ? self.z : o.z, self.w < o.w ? self.w : o.w);
                 } end function min
 
-                function max(const self&, const Vector4&: o) -> Vector4 {
+                constexpr function max(const self&, const Vector4&: o) -> Vector4 {
                     return Vector4(self.x > o.x ? self.x : o.x, self.y > o.y ? self.y : o.y, self.z > o.z ? self.z : o.z, self.w > o.w ? self.w : o.w);
                 } end function max
 
-                function abs(const self&) -> Vector4 {
+                constexpr function abs(const self&) -> Vector4 {
                     return Vector4(std::math::abs(self.x), std::math::abs(self.y), std::math::abs(self.z), std::math::abs(self.w));
                 } end function abs
 
-                function clamp(const self&, const Vector4&: lo, const Vector4&: hi) -> Vector4 {
+                constexpr function clamp(const self&, const Vector4&: lo, const Vector4&: hi) -> Vector4 {
                     return self.max(lo).min(hi);
                 } end function clamp
 
-                function sum(const self&) -> T {
+                constexpr function sum(const self&) -> T {
                     return self.x + self.y + self.z + self.w;
                 } end function sum
 
-                function product(const self&) -> T {
+                constexpr function product(const self&) -> T {
                     return self.x * self.y * self.z * self.w;
                 } end function product
 
-                function min_component(const self&) -> T {
+                constexpr function min_component(const self&) -> T {
                     T: best = self.x;
                     if (self.y < best) then {
                         best = self.y;
@@ -1014,7 +1014,7 @@ safe(compile) {
                     return best;
                 } end function min_component
 
-                function max_component(const self&) -> T {
+                constexpr function max_component(const self&) -> T {
                     T: best = self.x;
                     if (self.y > best) then {
                         best = self.y;
@@ -1028,7 +1028,7 @@ safe(compile) {
                     return best;
                 } end function max_component
 
-                function approx_equal(const self&, const Vector4&: o, const T&: tolerance) -> bool {
+                constexpr function approx_equal(const self&, const Vector4&: o, const T&: tolerance) -> bool {
                     return std::math::abs(self.x - o.x) <= tolerance && std::math::abs(self.y - o.y) <= tolerance && std::math::abs(self.z - o.z) <= tolerance && std::math::abs(self.w - o.w) <= tolerance;
                 } end function approx_equal
 
@@ -1058,15 +1058,15 @@ safe(compile) {
                     return static_cast<string>(`(${std::core::to_string(self.x)}, ${std::core::to_string(self.y)}, ${std::core::to_string(self.z)}, ${std::core::to_string(self.w)})`);
                 } end function to_string
 
-                function xyz(const self&) -> Vector3<T> {
+                constexpr function xyz(const self&) -> Vector3<T> {
                     return Vector3<T>(self.x, self.y, self.z);
                 } end function xyz
 
-                function xy(const self&) -> Vector2<T> {
+                constexpr function xy(const self&) -> Vector2<T> {
                     return Vector2<T>(self.x, self.y);
                 } end function xy
 
-                function project(const self&) -> Vector3<T> {
+                constexpr function project(const self&) -> Vector3<T> {
                     if (self.w == T(0)) then {
                         return Vector3<T>(self.x, self.y, self.z);
                     }
@@ -1075,7 +1075,7 @@ safe(compile) {
             } end struct Vector4
 
             template <typename T>
-            operator(*) function(const T&: k, const Vector4<T>&: v) -> Vector4<T> {
+            constexpr operator(*) function(const T&: k, const Vector4<T>&: v) -> Vector4<T> {
                 return v * k;
             }
 
@@ -1087,13 +1087,13 @@ safe(compile) {
                 static_assert(N > 0, "a VectorN needs at least one component");
                 array[N] T: data;
 
-                constructor() {
+                constexpr constructor() {
                     for (unsigned long int: i = 0; i < N; ++i) {
                         self.data[i] = T(0);
                     }
                 }
 
-                constructor(const array[N] T&: values) : data = values { }
+                constexpr constructor(const array[N] T&: values) : data = values { }
 
                 template <typename... Ts>
                 constructor(Ts...: values) {
@@ -1124,7 +1124,7 @@ safe(compile) {
                     return out;
                 } end function unit
 
-                static function size() -> unsigned long int {
+                static constexpr function size() -> unsigned long int {
                     return N;
                 } end function size
 
@@ -1142,11 +1142,11 @@ safe(compile) {
                     return self.data[index];
                 }
 
-                function at(self&, unsigned long int: index) -> T& {
+                constexpr function at(self&, unsigned long int: index) -> T& {
                     return (*this)[index];
                 } end function at
 
-                function at(const self&, unsigned long int: index) -> const T& {
+                constexpr function at(const self&, unsigned long int: index) -> const T& {
                     return (*this)[index];
                 } end function at
 
@@ -1269,23 +1269,23 @@ safe(compile) {
                     return total;
                 } end function dot
 
-                function length_squared(const self&) -> T {
+                constexpr function length_squared(const self&) -> T {
                     return self.dot(*this);
                 } end function length_squared
 
-                function length(const self&) -> T {
+                constexpr function length(const self&) -> T {
                     return std::math::sqrt(self.dot(*this));
                 } end function length
 
-                function magnitude(const self&) -> T {
+                constexpr function magnitude(const self&) -> T {
                     return self.length();
                 } end function magnitude
 
-                function norm(const self&) -> T {
+                constexpr function norm(const self&) -> T {
                     return self.length();
                 } end function norm
 
-                function norm_1(const self&) -> T {
+                constexpr function norm_1(const self&) -> T {
                     T: total = T(0);
                     for (unsigned long int: i = 0; i < N; ++i) {
                         total += std::math::abs(self.data[i]);
@@ -1293,7 +1293,7 @@ safe(compile) {
                     return total;
                 } end function norm_1
 
-                function norm_inf(const self&) -> T {
+                constexpr function norm_inf(const self&) -> T {
                     T: best = T(0);
                     for (unsigned long int: i = 0; i < N; ++i) {
                         if (std::math::abs(self.data[i]) > best) then {
@@ -1303,7 +1303,7 @@ safe(compile) {
                     return best;
                 } end function norm_inf
 
-                function norm_p(const self&, const T&: p) -> T {
+                constexpr function norm_p(const self&, const T&: p) -> T {
                     T: total = T(0);
                     for (unsigned long int: i = 0; i < N; ++i) {
                         total += std::math::pow(std::math::abs(self.data[i]), p);
@@ -1328,7 +1328,7 @@ safe(compile) {
                     return std::math::abs(self.length_squared() - T(1)) <= detail::tolerance<T>() * T(16);
                 } end function is_normalized
 
-                function is_zero(const self&) -> bool {
+                constexpr function is_zero(const self&) -> bool {
                     for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] != T(0)) then {
                             return false;
@@ -1401,7 +1401,7 @@ safe(compile) {
                     return self.max(lo).min(hi);
                 } end function clamp
 
-                function sum(const self&) -> T {
+                constexpr function sum(const self&) -> T {
                     T: total = T(0);
                     for (unsigned long int: i = 0; i < N; ++i) {
                         total += self.data[i];
@@ -1409,7 +1409,7 @@ safe(compile) {
                     return total;
                 } end function sum
 
-                function product(const self&) -> T {
+                constexpr function product(const self&) -> T {
                     T: total = T(1);
                     for (unsigned long int: i = 0; i < N; ++i) {
                         total *= self.data[i];
@@ -1417,11 +1417,11 @@ safe(compile) {
                     return total;
                 } end function product
 
-                function mean(const self&) -> T {
+                constexpr function mean(const self&) -> T {
                     return self.sum() / T(N);
                 } end function mean
 
-                function min_component(const self&) -> T {
+                constexpr function min_component(const self&) -> T {
                     T: best = self.data[0];
                     for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] < best) then {
@@ -1431,7 +1431,7 @@ safe(compile) {
                     return best;
                 } end function min_component
 
-                function max_component(const self&) -> T {
+                constexpr function max_component(const self&) -> T {
                     T: best = self.data[0];
                     for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] > best) then {
@@ -1441,7 +1441,7 @@ safe(compile) {
                     return best;
                 } end function max_component
 
-                function argmin(const self&) -> unsigned long int {
+                constexpr function argmin(const self&) -> unsigned long int {
                     unsigned long int: best = 0;
                     for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] < self.data[best]) then {
@@ -1451,7 +1451,7 @@ safe(compile) {
                     return best;
                 } end function argmin
 
-                function argmax(const self&) -> unsigned long int {
+                constexpr function argmax(const self&) -> unsigned long int {
                     unsigned long int: best = 0;
                     for (unsigned long int: i = 0; i < N; ++i) {
                         if (self.data[i] > self.data[best]) then {
@@ -1528,7 +1528,7 @@ safe(compile) {
                     return detail::past(&self.data[0], N);
                 } end function end
 
-                function to_string(const self&) -> string {
+                constexpr function to_string(const self&) -> string {
                     string: out = "(";
                     for (unsigned long int: i = 0; i < N; ++i) {
                         if (i > 0) then {
@@ -2054,7 +2054,7 @@ safe(compile) {
                 template <unsigned int N, unsigned int K>
                 constexpr unsigned long int: kv_components = (K < 0 || K > N) ? 0 : kv_factorial<N> / (kv_factorial<(K < 0 ? 0 : K)> * kv_factorial<(K < 0 || K > N ? 0 : N - K)>);
 
-                function kv_choose(unsigned long int: n, unsigned long int: k) noexcept -> unsigned long int {
+                constexpr function kv_choose(unsigned long int: n, unsigned long int: k) noexcept -> unsigned long int {
                     if (k > n) then {
                         return 0;
                     }
@@ -2117,13 +2117,13 @@ safe(compile) {
                 static_assert(K >= 0 && K <= N, "a KVector's grade K has to be between 0 and its dimension N");
                 array[detail::kv_components<N, K>] T: data;
 
-                constructor() {
+                constexpr constructor() {
                     for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         self.data[i] = T(0);
                     }
                 }
 
-                constructor(const array[detail::kv_components<N, K>] T&: values) : data = values { }
+                constexpr constructor(const array[detail::kv_components<N, K>] T&: values) : data = values { }
 
                 template <typename... Ts>
                 constructor(Ts...: values) {
@@ -2158,15 +2158,15 @@ safe(compile) {
                     return out;
                 } end function of_scalar
 
-                static function size() -> unsigned long int {
+                static constexpr function size() -> unsigned long int {
                     return detail::kv_components<N, K>;
                 } end function size
 
-                static function grade() -> unsigned long int {
+                static constexpr function grade() -> unsigned long int {
                     return K;
                 } end function grade
 
-                static function dimension() -> unsigned long int {
+                static constexpr function dimension() -> unsigned long int {
                     return N;
                 } end function dimension
 
@@ -2206,11 +2206,11 @@ safe(compile) {
                     return self.data[component];
                 }
 
-                function component(self&, unsigned long int: index) -> T& {
+                constexpr function component(self&, unsigned long int: index) -> T& {
                     return (*this)[index];
                 } end function component
 
-                function component(const self&, unsigned long int: index) -> const T& {
+                constexpr function component(const self&, unsigned long int: index) -> const T& {
                     return (*this)[index];
                 } end function component
 
@@ -2236,7 +2236,7 @@ safe(compile) {
                     return self.data[static_cast<unsigned long int>(component_of(list))];
                 } end function at
 
-                function scalar(const self&) -> T {
+                constexpr function scalar(const self&) -> T {
                     static_assert(K == 0 || K == N, "scalar() is for 0-vectors and pseudoscalars");
                     return self.data[0];
                 } end function scalar
@@ -2322,15 +2322,15 @@ safe(compile) {
                     return total;
                 } end function dot
 
-                function norm_squared(const self&) -> T {
+                constexpr function norm_squared(const self&) -> T {
                     return self.dot(*this);
                 } end function norm_squared
 
-                function norm(const self&) -> T {
+                constexpr function norm(const self&) -> T {
                     return std::math::sqrt(self.norm_squared());
                 } end function norm
 
-                function magnitude(const self&) -> T {
+                constexpr function magnitude(const self&) -> T {
                     return self.norm();
                 } end function magnitude
 
@@ -2342,7 +2342,7 @@ safe(compile) {
                     return *this / n;
                 } end function normalized
 
-                function is_zero(const self&) -> bool {
+                constexpr function is_zero(const self&) -> bool {
                     for (unsigned long int: i = 0; i < detail::kv_components<N, K>; ++i) {
                         if (self.data[i] != T(0)) then {
                             return false;
@@ -3940,13 +3940,13 @@ safe(compile) {
                 static_assert(R > 0 && C > 0, "a Matrix needs at least one row and one column");
                 array[R * C] T: cells;
 
-                constructor() {
+                constexpr constructor() {
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] = T(0);
                     }
                 }
 
-                constructor(const array[R * C] T&: values) : cells = values { }
+                constexpr constructor(const array[R * C] T&: values) : cells = values { }
 
                 template <typename... Ts>
                 constructor(Ts...: values) {
@@ -3955,11 +3955,11 @@ safe(compile) {
                     self.cells = given;
                 }
 
-                static function zero() -> Matrix {
+                static constexpr function zero() -> Matrix {
                     return Matrix();
                 } end function zero
 
-                static function filled(const T&: value) -> Matrix {
+                static constexpr function filled(const T&: value) -> Matrix {
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = value;
@@ -3967,7 +3967,7 @@ safe(compile) {
                     return out;
                 } end function filled
 
-                static function identity() -> Matrix {
+                static constexpr function identity() -> Matrix {
                     static_assert(R == C, "identity() needs a square matrix");
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R; ++i) {
@@ -4014,19 +4014,19 @@ safe(compile) {
                     return out;
                 } end function from_dyn
 
-                static function rows() -> unsigned long int {
+                static constexpr function rows() -> unsigned long int {
                     return R;
                 } end function rows
 
-                static function cols() -> unsigned long int {
+                static constexpr function cols() -> unsigned long int {
                     return C;
                 } end function cols
 
-                static function size() -> unsigned long int {
+                static constexpr function size() -> unsigned long int {
                     return R * C;
                 } end function size
 
-                static function is_square() -> bool {
+                static constexpr function is_square() -> bool {
                     return R == C;
                 } end function is_square
 
@@ -4044,11 +4044,11 @@ safe(compile) {
                     return self.cells[static_cast<unsigned long int>(r * C + c)];
                 }
 
-                function at(self&, unsigned long int: r, unsigned long int: c) -> T& {
+                constexpr function at(self&, unsigned long int: r, unsigned long int: c) -> T& {
                     return (*this)(r, c);
                 } end function at
 
-                function at(const self&, unsigned long int: r, unsigned long int: c) -> const T& {
+                constexpr function at(const self&, unsigned long int: r, unsigned long int: c) -> const T& {
                     return (*this)(r, c);
                 } end function at
 
@@ -4092,7 +4092,7 @@ safe(compile) {
                     self.set_column(b, held);
                 } end function swap_columns
 
-                operator(+) function(const self&, const Matrix&: o) -> Matrix {
+                constexpr operator(+) function(const self&, const Matrix&: o) -> Matrix {
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] + o.cells[i];
@@ -4100,7 +4100,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(-) function(const self&, const Matrix&: o) -> Matrix {
+                constexpr operator(-) function(const self&, const Matrix&: o) -> Matrix {
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] - o.cells[i];
@@ -4108,7 +4108,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(-) function(const self&) -> Matrix {
+                constexpr operator(-) function(const self&) -> Matrix {
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = -self.cells[i];
@@ -4116,7 +4116,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(*) function(const self&, const T&: k) -> Matrix {
+                constexpr operator(*) function(const self&, const T&: k) -> Matrix {
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] * k;
@@ -4124,7 +4124,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(/) function(const self&, const T&: k) -> Matrix {
+                constexpr operator(/) function(const self&, const T&: k) -> Matrix {
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] / k;
@@ -4159,41 +4159,41 @@ safe(compile) {
                     return out;
                 }
 
-                operator(+=) function(self&, const Matrix&: o) -> Matrix& {
+                constexpr operator(+=) function(self&, const Matrix&: o) -> Matrix& {
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] += o.cells[i];
                     }
                     return *this;
                 }
 
-                operator(-=) function(self&, const Matrix&: o) -> Matrix& {
+                constexpr operator(-=) function(self&, const Matrix&: o) -> Matrix& {
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] -= o.cells[i];
                     }
                     return *this;
                 }
 
-                operator(*=) function(self&, const T&: k) -> Matrix& {
+                constexpr operator(*=) function(self&, const T&: k) -> Matrix& {
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] *= k;
                     }
                     return *this;
                 }
 
-                operator(/=) function(self&, const T&: k) -> Matrix& {
+                constexpr operator(/=) function(self&, const T&: k) -> Matrix& {
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         self.cells[i] /= k;
                     }
                     return *this;
                 }
 
-                operator(*=) function(self&, const Matrix&: o) -> Matrix& {
+                constexpr operator(*=) function(self&, const Matrix&: o) -> Matrix& {
                     static_assert(R == C, "'*=' with a matrix needs a square matrix");
                     *this = *this * o;
                     return *this;
                 }
 
-                operator(==) function(const self&, const Matrix&: o) -> bool {
+                constexpr operator(==) function(const self&, const Matrix&: o) -> bool {
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         if (self.cells[i] != o.cells[i]) then {
                             return false;
@@ -4202,11 +4202,11 @@ safe(compile) {
                     return true;
                 }
 
-                operator(!=) function(const self&, const Matrix&: o) -> bool {
+                constexpr operator(!=) function(const self&, const Matrix&: o) -> bool {
                     return !(*this == o);
                 }
 
-                function hadamard(const self&, const Matrix&: o) -> Matrix {
+                constexpr function hadamard(const self&, const Matrix&: o) -> Matrix {
                     Matrix: out;
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         out.cells[i] = self.cells[i] * o.cells[i];
@@ -4224,7 +4224,7 @@ safe(compile) {
                     return out;
                 } end function transpose
 
-                function trace(const self&) -> T {
+                constexpr function trace(const self&) -> T {
                     static_assert(R == C, "trace() needs a square matrix");
                     T: total = T(0);
                     for (unsigned long int: i = 0; i < R; ++i) {
@@ -4243,7 +4243,7 @@ safe(compile) {
                     return out;
                 } end function to_dyn
 
-                function determinant(const self&) -> T {
+                constexpr function determinant(const self&) -> T {
                     static_assert(R == C, "determinant() needs a square matrix");
                     return self.to_dyn().determinant();
                 } end function determinant
@@ -4261,15 +4261,15 @@ safe(compile) {
                     }
                 } end function inverse
 
-                function is_invertible(const self&) -> bool {
+                constexpr function is_invertible(const self&) -> bool {
                     return R == C && self.to_dyn().is_invertible();
                 } end function is_invertible
 
-                function is_singular(const self&) -> bool {
+                constexpr function is_singular(const self&) -> bool {
                     return !self.is_invertible();
                 } end function is_singular
 
-                function rank(const self&) -> unsigned long int {
+                constexpr function rank(const self&) -> unsigned long int {
                     return self.to_dyn().rank();
                 } end function rank
 
@@ -4287,12 +4287,12 @@ safe(compile) {
                     return from_dyn(self.to_dyn().power(n));
                 } end function power
 
-                function minor(const self&, unsigned long int: r, unsigned long int: c) -> T {
+                constexpr function minor(const self&, unsigned long int: r, unsigned long int: c) -> T {
                     static_assert(R == C, "minor() needs a square matrix");
                     return self.to_dyn().minor(r, c);
                 } end function minor
 
-                function cofactor(const self&, unsigned long int: r, unsigned long int: c) -> T {
+                constexpr function cofactor(const self&, unsigned long int: r, unsigned long int: c) -> T {
                     static_assert(R == C, "cofactor() needs a square matrix");
                     return self.to_dyn().cofactor(r, c);
                 } end function cofactor
@@ -4302,12 +4302,12 @@ safe(compile) {
                     return from_dyn(self.to_dyn().adjugate());
                 } end function adjugate
 
-                function lu(const self&) -> LUDecomposition<T> {
+                constexpr function lu(const self&) -> LUDecomposition<T> {
                     static_assert(R == C, "lu() needs a square matrix");
                     return self.to_dyn().lu();
                 } end function lu
 
-                function qr(const self&) -> QRDecomposition<T> {
+                constexpr function qr(const self&) -> QRDecomposition<T> {
                     return self.to_dyn().qr();
                 } end function qr
 
@@ -4316,7 +4316,7 @@ safe(compile) {
                     return from_dyn(self.to_dyn().cholesky());
                 } end function cholesky
 
-                function svd(const self&) -> SingularValueDecomposition<T> {
+                constexpr function svd(const self&) -> SingularValueDecomposition<T> {
                     return self.to_dyn().svd();
                 } end function svd
 
@@ -4324,7 +4324,7 @@ safe(compile) {
                     return self.to_dyn().singular_values();
                 } end function singular_values
 
-                function condition_number(const self&) -> T {
+                constexpr function condition_number(const self&) -> T {
                     return self.to_dyn().condition_number();
                 } end function condition_number
 
@@ -4332,7 +4332,7 @@ safe(compile) {
                     return Matrix<T, C, R>::from_dyn(self.to_dyn().pseudo_inverse());
                 } end function pseudo_inverse
 
-                function symmetric_eigen(const self&) -> SymmetricEigen<T> {
+                constexpr function symmetric_eigen(const self&) -> SymmetricEigen<T> {
                     static_assert(R == C, "symmetric_eigen() needs a square matrix");
                     return self.to_dyn().symmetric_eigen();
                 } end function symmetric_eigen
@@ -4357,7 +4357,7 @@ safe(compile) {
                     return self.to_dyn().eigenvectors();
                 } end function eigenvectors
 
-                function max_abs(const self&) -> T {
+                constexpr function max_abs(const self&) -> T {
                     T: best = T(0);
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         if (std::math::abs(self.cells[i]) > best) then {
@@ -4367,7 +4367,7 @@ safe(compile) {
                     return best;
                 } end function max_abs
 
-                function frobenius_norm(const self&) -> T {
+                constexpr function frobenius_norm(const self&) -> T {
                     T: total = T(0);
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         total += self.cells[i] * self.cells[i];
@@ -4375,23 +4375,23 @@ safe(compile) {
                     return std::math::sqrt(total);
                 } end function frobenius_norm
 
-                function norm(const self&) -> T {
+                constexpr function norm(const self&) -> T {
                     return self.frobenius_norm();
                 } end function norm
 
-                function norm_1(const self&) -> T {
+                constexpr function norm_1(const self&) -> T {
                     return self.to_dyn().norm_1();
                 } end function norm_1
 
-                function norm_inf(const self&) -> T {
+                constexpr function norm_inf(const self&) -> T {
                     return self.to_dyn().norm_inf();
                 } end function norm_inf
 
-                function norm_2(const self&) -> T {
+                constexpr function norm_2(const self&) -> T {
                     return self.to_dyn().norm_2();
                 } end function norm_2
 
-                function approx_equal(const self&, const Matrix&: o, const T&: tolerance) -> bool {
+                constexpr function approx_equal(const self&, const Matrix&: o, const T&: tolerance) -> bool {
                     for (unsigned long int: i = 0; i < R * C; ++i) {
                         if (std::math::abs(self.cells[i] - o.cells[i]) > tolerance) then {
                             return false;
@@ -4400,39 +4400,39 @@ safe(compile) {
                     return true;
                 } end function approx_equal
 
-                function approx_equal(const self&, const Matrix&: o) -> bool {
+                constexpr function approx_equal(const self&, const Matrix&: o) -> bool {
                     return self.to_dyn().approx_equal(o.to_dyn());
                 } end function approx_equal
 
-                function is_symmetric(const self&) -> bool {
+                constexpr function is_symmetric(const self&) -> bool {
                     return self.to_dyn().is_symmetric();
                 } end function is_symmetric
 
-                function is_diagonal(const self&) -> bool {
+                constexpr function is_diagonal(const self&) -> bool {
                     return self.to_dyn().is_diagonal();
                 } end function is_diagonal
 
-                function is_identity(const self&) -> bool {
+                constexpr function is_identity(const self&) -> bool {
                     return self.to_dyn().is_identity();
                 } end function is_identity
 
-                function is_upper_triangular(const self&) -> bool {
+                constexpr function is_upper_triangular(const self&) -> bool {
                     return self.to_dyn().is_upper_triangular();
                 } end function is_upper_triangular
 
-                function is_lower_triangular(const self&) -> bool {
+                constexpr function is_lower_triangular(const self&) -> bool {
                     return self.to_dyn().is_lower_triangular();
                 } end function is_lower_triangular
 
-                function is_orthogonal(const self&) -> bool {
+                constexpr function is_orthogonal(const self&) -> bool {
                     return self.to_dyn().is_orthogonal();
                 } end function is_orthogonal
 
-                function is_positive_definite(const self&) -> bool {
+                constexpr function is_positive_definite(const self&) -> bool {
                     return self.to_dyn().is_positive_definite();
                 } end function is_positive_definite
 
-                function to_string(const self&) -> string {
+                constexpr function to_string(const self&) -> string {
                     return self.to_dyn().to_string();
                 } end function to_string
             } end struct Matrix
@@ -4639,28 +4639,28 @@ safe(compile) {
                 T: y = T(0);
                 T: z = T(0);
 
-                constructor() { }
+                constexpr constructor() { }
 
-                constructor(const T&: w_value, const T&: x_value, const T&: y_value, const T&: z_value) : w = w_value, x = x_value, y = y_value, z = z_value { }
+                constexpr constructor(const T&: w_value, const T&: x_value, const T&: y_value, const T&: z_value) : w = w_value, x = x_value, y = y_value, z = z_value { }
 
-                constructor(const T&: scalar, const Vector3<T>&: vector) : w = scalar, x = vector.x, y = vector.y, z = vector.z { }
+                constexpr constructor(const T&: scalar, const Vector3<T>&: vector) : w = scalar, x = vector.x, y = vector.y, z = vector.z { }
 
-                static function identity() -> Quaternion {
+                static constexpr function identity() -> Quaternion {
                     return Quaternion();
                 } end function identity
 
-                static function zero() -> Quaternion {
+                static constexpr function zero() -> Quaternion {
                     return Quaternion(T(0), T(0), T(0), T(0));
                 } end function zero
 
-                static function from_axis_angle(const Vector3<T>&: axis, const T&: radians) -> Quaternion {
+                static constexpr function from_axis_angle(const Vector3<T>&: axis, const T&: radians) -> Quaternion {
                     const Vector3<T>: k = axis.normalized();
                     const T: half = radians / T(2);
                     const T: s = std::math::sin(half);
                     return Quaternion(std::math::cos(half), k.x * s, k.y * s, k.z * s);
                 } end function from_axis_angle
 
-                static function from_euler(const T&: roll, const T&: pitch, const T&: yaw) -> Quaternion {
+                static constexpr function from_euler(const T&: roll, const T&: pitch, const T&: yaw) -> Quaternion {
                     const T: cr = std::math::cos(roll / T(2));
                     const T: sr = std::math::sin(roll / T(2));
                     const T: cp = std::math::cos(pitch / T(2));
@@ -4673,7 +4673,7 @@ safe(compile) {
                                       cr * cp * sy - sr * sp * cy);
                 } end function from_euler
 
-                static function from_euler(const Vector3<T>&: angles) -> Quaternion {
+                static constexpr function from_euler(const Vector3<T>&: angles) -> Quaternion {
                     return from_euler(angles.x, angles.y, angles.z);
                 } end function from_euler
 
@@ -4716,99 +4716,99 @@ safe(compile) {
                     return from_matrix(Matrix<T, 3, 3>(r.x, u.x, f.x, r.y, u.y, f.y, r.z, u.z, f.z));
                 } end function look_rotation
 
-                operator(+) function(const self&, const Quaternion&: o) -> Quaternion {
+                constexpr operator(+) function(const self&, const Quaternion&: o) -> Quaternion {
                     return Quaternion(self.w + o.w, self.x + o.x, self.y + o.y, self.z + o.z);
                 }
 
-                operator(-) function(const self&, const Quaternion&: o) -> Quaternion {
+                constexpr operator(-) function(const self&, const Quaternion&: o) -> Quaternion {
                     return Quaternion(self.w - o.w, self.x - o.x, self.y - o.y, self.z - o.z);
                 }
 
-                operator(-) function(const self&) -> Quaternion {
+                constexpr operator(-) function(const self&) -> Quaternion {
                     return Quaternion(-self.w, -self.x, -self.y, -self.z);
                 }
 
-                operator(*) function(const self&, const Quaternion&: o) -> Quaternion {
+                constexpr operator(*) function(const self&, const Quaternion&: o) -> Quaternion {
                     return Quaternion(self.w * o.w - self.x * o.x - self.y * o.y - self.z * o.z,
                                       self.w * o.x + self.x * o.w + self.y * o.z - self.z * o.y,
                                       self.w * o.y - self.x * o.z + self.y * o.w + self.z * o.x,
                                       self.w * o.z + self.x * o.y - self.y * o.x + self.z * o.w);
                 }
 
-                operator(*) function(const self&, const T&: k) -> Quaternion {
+                constexpr operator(*) function(const self&, const T&: k) -> Quaternion {
                     return Quaternion(self.w * k, self.x * k, self.y * k, self.z * k);
                 }
 
-                operator(/) function(const self&, const T&: k) -> Quaternion {
+                constexpr operator(/) function(const self&, const T&: k) -> Quaternion {
                     return Quaternion(self.w / k, self.x / k, self.y / k, self.z / k);
                 }
 
-                operator(/) function(const self&, const Quaternion&: o) -> Quaternion {
+                constexpr operator(/) function(const self&, const Quaternion&: o) -> Quaternion {
                     return *this * o.inverse();
                 }
 
-                operator(*) function(const self&, const Vector3<T>&: v) -> Vector3<T> {
+                constexpr operator(*) function(const self&, const Vector3<T>&: v) -> Vector3<T> {
                     return self.rotate(v);
                 }
 
-                operator(+=) function(self&, const Quaternion&: o) -> Quaternion& {
+                constexpr operator(+=) function(self&, const Quaternion&: o) -> Quaternion& {
                     *this = *this + o;
                     return *this;
                 }
 
-                operator(-=) function(self&, const Quaternion&: o) -> Quaternion& {
+                constexpr operator(-=) function(self&, const Quaternion&: o) -> Quaternion& {
                     *this = *this - o;
                     return *this;
                 }
 
-                operator(*=) function(self&, const Quaternion&: o) -> Quaternion& {
+                constexpr operator(*=) function(self&, const Quaternion&: o) -> Quaternion& {
                     *this = *this * o;
                     return *this;
                 }
 
-                operator(*=) function(self&, const T&: k) -> Quaternion& {
+                constexpr operator(*=) function(self&, const T&: k) -> Quaternion& {
                     *this = *this * k;
                     return *this;
                 }
 
-                operator(/=) function(self&, const T&: k) -> Quaternion& {
+                constexpr operator(/=) function(self&, const T&: k) -> Quaternion& {
                     *this = *this / k;
                     return *this;
                 }
 
-                operator(==) function(const self&, const Quaternion&: o) -> bool {
+                constexpr operator(==) function(const self&, const Quaternion&: o) -> bool {
                     return self.w == o.w && self.x == o.x && self.y == o.y && self.z == o.z;
                 }
 
-                operator(!=) function(const self&, const Quaternion&: o) -> bool {
+                constexpr operator(!=) function(const self&, const Quaternion&: o) -> bool {
                     return !(*this == o);
                 }
 
-                function scalar_part(const self&) -> T {
+                constexpr function scalar_part(const self&) -> T {
                     return self.w;
                 } end function scalar_part
 
-                function vector_part(const self&) -> Vector3<T> {
+                constexpr function vector_part(const self&) -> Vector3<T> {
                     return Vector3<T>(self.x, self.y, self.z);
                 } end function vector_part
 
-                function dot(const self&, const Quaternion&: o) -> T {
+                constexpr function dot(const self&, const Quaternion&: o) -> T {
                     return self.w * o.w + self.x * o.x + self.y * o.y + self.z * o.z;
                 } end function dot
 
-                function norm_squared(const self&) -> T {
+                constexpr function norm_squared(const self&) -> T {
                     return self.dot(*this);
                 } end function norm_squared
 
-                function norm(const self&) -> T {
+                constexpr function norm(const self&) -> T {
                     return std::math::sqrt(self.norm_squared());
                 } end function norm
 
-                function length(const self&) -> T {
+                constexpr function length(const self&) -> T {
                     return self.norm();
                 } end function length
 
-                function normalized(const self&) -> Quaternion {
+                constexpr function normalized(const self&) -> Quaternion {
                     const T: n = self.norm();
                     if (n == T(0)) then {
                         return Quaternion();
@@ -4816,7 +4816,7 @@ safe(compile) {
                     return *this / n;
                 } end function normalized
 
-                function normalize(self&) -> Quaternion& {
+                constexpr function normalize(self&) -> Quaternion& {
                     *this = self.normalized();
                     return *this;
                 } end function normalize
@@ -4825,11 +4825,11 @@ safe(compile) {
                     return std::math::abs(self.norm_squared() - T(1)) <= detail::tolerance<T>() * T(16);
                 } end function is_normalized
 
-                function conjugate(const self&) -> Quaternion {
+                constexpr function conjugate(const self&) -> Quaternion {
                     return Quaternion(self.w, -self.x, -self.y, -self.z);
                 } end function conjugate
 
-                function inverse(const self&) -> Quaternion {
+                constexpr function inverse(const self&) -> Quaternion {
                     const T: n = self.norm_squared();
                     if (n == T(0)) then {
                         detail::fail("inverse() of a zero quaternion");
@@ -4837,13 +4837,13 @@ safe(compile) {
                     return self.conjugate() / n;
                 } end function inverse
 
-                function rotate(const self&, const Vector3<T>&: v) -> Vector3<T> {
+                constexpr function rotate(const self&, const Vector3<T>&: v) -> Vector3<T> {
                     const Vector3<T>: u(self.x, self.y, self.z);
                     const Vector3<T>: t = u.cross(v) * T(2);
                     return v + t * self.w + u.cross(t);
                 } end function rotate
 
-                function angle(const self&) -> T {
+                constexpr function angle(const self&) -> T {
                     return T(2) * std::math::acos(detail::clamp_unit(self.normalized().w));
                 } end function angle
 
@@ -4856,14 +4856,14 @@ safe(compile) {
                     return Vector3<T>(q.x / s, q.y / s, q.z / s);
                 } end function axis
 
-                function to_axis_angle(const self&) -> AxisAngle<T> {
+                constexpr function to_axis_angle(const self&) -> AxisAngle<T> {
                     AxisAngle<T>: out;
                     out.axis = self.axis();
                     out.angle = self.angle();
                     return out;
                 } end function to_axis_angle
 
-                function to_euler(const self&) -> Vector3<T> {
+                constexpr function to_euler(const self&) -> Vector3<T> {
                     const Quaternion: q = self.normalized();
                     const T: one = T(1);
                     const T: two = T(2);
@@ -4899,7 +4899,7 @@ safe(compile) {
                     return out;
                 } end function to_matrix4
 
-                function exp(const self&) -> Quaternion {
+                constexpr function exp(const self&) -> Quaternion {
                     const Vector3<T>: v = self.vector_part();
                     const T: theta = v.length();
                     const T: ew = std::math::exp(self.w);
@@ -4910,7 +4910,7 @@ safe(compile) {
                     return Quaternion(ew * std::math::cos(theta), v.x * s, v.y * s, v.z * s);
                 } end function exp
 
-                function log(const self&) -> Quaternion {
+                constexpr function log(const self&) -> Quaternion {
                     const T: n = self.norm();
                     if (n == T(0)) then {
                         detail::fail("log() of a zero quaternion");
@@ -4924,7 +4924,7 @@ safe(compile) {
                     return Quaternion(std::math::ln(n), v.x * s, v.y * s, v.z * s);
                 } end function log
 
-                function pow(const self&, const T&: power) -> Quaternion {
+                constexpr function pow(const self&, const T&: power) -> Quaternion {
                     return (self.log() * power).exp();
                 } end function pow
 
@@ -4945,17 +4945,17 @@ safe(compile) {
                     return (*this * a + target * b).normalized();
                 } end function slerp
 
-                function nlerp(const self&, const Quaternion&: o, const T&: t) -> Quaternion {
+                constexpr function nlerp(const self&, const Quaternion&: o, const T&: t) -> Quaternion {
                     const Quaternion: target = self.dot(o) < T(0) ? -o : o;
                     return (*this * (T(1) - t) + target * t).normalized();
                 } end function nlerp
 
-                function angle_to(const self&, const Quaternion&: o) -> T {
+                constexpr function angle_to(const self&, const Quaternion&: o) -> T {
                     const T: d = std::math::abs(self.normalized().dot(o.normalized()));
                     return T(2) * std::math::acos(detail::clamp_unit(d));
                 } end function angle_to
 
-                function approx_equal(const self&, const Quaternion&: o, const T&: tolerance) -> bool {
+                constexpr function approx_equal(const self&, const Quaternion&: o, const T&: tolerance) -> bool {
                     return std::math::abs(self.w - o.w) <= tolerance && std::math::abs(self.x - o.x) <= tolerance && std::math::abs(self.y - o.y) <= tolerance && std::math::abs(self.z - o.z) <= tolerance;
                 } end function approx_equal
 
@@ -4963,11 +4963,11 @@ safe(compile) {
                     return self.approx_equal(o, detail::tolerance<T>() * T(64));
                 } end function approx_equal
 
-                function same_rotation(const self&, const Quaternion&: o) -> bool {
+                constexpr function same_rotation(const self&, const Quaternion&: o) -> bool {
                     return self.approx_equal(o) || self.approx_equal(-o);
                 } end function same_rotation
 
-                function to_vector(const self&) -> Vector4<T> {
+                constexpr function to_vector(const self&) -> Vector4<T> {
                     return Vector4<T>(self.x, self.y, self.z, self.w);
                 } end function to_vector
 
@@ -4977,7 +4977,7 @@ safe(compile) {
             } end struct Quaternion
 
             template <typename T>
-            operator(*) function(const T&: k, const Quaternion<T>&: q) -> Quaternion<T> {
+            constexpr operator(*) function(const T&: k, const Quaternion<T>&: q) -> Quaternion<T> {
                 return q * k;
             }
 
@@ -4987,15 +4987,15 @@ safe(compile) {
                 static_assert(std::traits::is_float<T>, "octonions need a real float type, such as float or double, not an integer or other type");
                 array[8] T: e;
 
-                constructor() {
+                constexpr constructor() {
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         self.e[i] = T(0);
                     }
                 }
 
-                constructor(const array[8] T&: values) : e = values { }
+                constexpr constructor(const array[8] T&: values) : e = values { }
 
-                constructor(const T&: e0, const T&: e1, const T&: e2, const T&: e3, const T&: e4, const T&: e5, const T&: e6, const T&: e7) {
+                constexpr constructor(const T&: e0, const T&: e1, const T&: e2, const T&: e3, const T&: e4, const T&: e5, const T&: e6, const T&: e7) {
                     self.e[0] = e0;
                     self.e[1] = e1;
                     self.e[2] = e2;
@@ -5006,7 +5006,7 @@ safe(compile) {
                     self.e[7] = e7;
                 }
 
-                constructor(const Quaternion<T>&: a, const Quaternion<T>&: b) {
+                constexpr constructor(const Quaternion<T>&: a, const Quaternion<T>&: b) {
                     self.e[0] = a.w;
                     self.e[1] = a.x;
                     self.e[2] = a.y;
@@ -5017,21 +5017,21 @@ safe(compile) {
                     self.e[7] = b.z;
                 }
 
-                static function zero() -> Octonion {
+                static constexpr function zero() -> Octonion {
                     return Octonion();
                 } end function zero
 
-                static function one() -> Octonion {
+                static constexpr function one() -> Octonion {
                     return unit(0);
                 } end function one
 
-                static function unit(unsigned long int: index) -> Octonion {
+                static constexpr function unit(unsigned long int: index) -> Octonion {
                     Octonion: out;
                     out[index] = T(1);
                     return out;
                 } end function unit
 
-                static function real_value(const T&: value) -> Octonion {
+                static constexpr function real_value(const T&: value) -> Octonion {
                     Octonion: out;
                     out.e[0] = value;
                     return out;
@@ -5051,7 +5051,7 @@ safe(compile) {
                     return self.e[index];
                 }
 
-                function real(const self&) -> T {
+                constexpr function real(const self&) -> T {
                     return self.e[0];
                 } end function real
 
@@ -5063,15 +5063,15 @@ safe(compile) {
                     return out;
                 } end function imaginary
 
-                function first_half(const self&) -> Quaternion<T> {
+                constexpr function first_half(const self&) -> Quaternion<T> {
                     return Quaternion<T>(self.e[0], self.e[1], self.e[2], self.e[3]);
                 } end function first_half
 
-                function second_half(const self&) -> Quaternion<T> {
+                constexpr function second_half(const self&) -> Quaternion<T> {
                     return Quaternion<T>(self.e[4], self.e[5], self.e[6], self.e[7]);
                 } end function second_half
 
-                operator(+) function(const self&, const Octonion&: o) -> Octonion {
+                constexpr operator(+) function(const self&, const Octonion&: o) -> Octonion {
                     Octonion: out;
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] + o.e[i];
@@ -5079,7 +5079,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(-) function(const self&, const Octonion&: o) -> Octonion {
+                constexpr operator(-) function(const self&, const Octonion&: o) -> Octonion {
                     Octonion: out;
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] - o.e[i];
@@ -5087,7 +5087,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(-) function(const self&) -> Octonion {
+                constexpr operator(-) function(const self&) -> Octonion {
                     Octonion: out;
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = -self.e[i];
@@ -5095,7 +5095,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(*) function(const self&, const T&: k) -> Octonion {
+                constexpr operator(*) function(const self&, const T&: k) -> Octonion {
                     Octonion: out;
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] * k;
@@ -5103,7 +5103,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(/) function(const self&, const T&: k) -> Octonion {
+                constexpr operator(/) function(const self&, const T&: k) -> Octonion {
                     Octonion: out;
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         out.e[i] = self.e[i] / k;
@@ -5111,7 +5111,7 @@ safe(compile) {
                     return out;
                 }
 
-                operator(*) function(const self&, const Octonion&: o) -> Octonion {
+                constexpr operator(*) function(const self&, const Octonion&: o) -> Octonion {
                     const Quaternion<T>: a = self.first_half();
                     const Quaternion<T>: b = self.second_half();
                     const Quaternion<T>: c = o.first_half();
@@ -5119,36 +5119,36 @@ safe(compile) {
                     return Octonion(a * c - d.conjugate() * b, d * a + b * c.conjugate());
                 }
 
-                operator(/) function(const self&, const Octonion&: o) -> Octonion {
+                constexpr operator(/) function(const self&, const Octonion&: o) -> Octonion {
                     return *this * o.inverse();
                 }
 
-                operator(+=) function(self&, const Octonion&: o) -> Octonion& {
+                constexpr operator(+=) function(self&, const Octonion&: o) -> Octonion& {
                     *this = *this + o;
                     return *this;
                 }
 
-                operator(-=) function(self&, const Octonion&: o) -> Octonion& {
+                constexpr operator(-=) function(self&, const Octonion&: o) -> Octonion& {
                     *this = *this - o;
                     return *this;
                 }
 
-                operator(*=) function(self&, const Octonion&: o) -> Octonion& {
+                constexpr operator(*=) function(self&, const Octonion&: o) -> Octonion& {
                     *this = *this * o;
                     return *this;
                 }
 
-                operator(*=) function(self&, const T&: k) -> Octonion& {
+                constexpr operator(*=) function(self&, const T&: k) -> Octonion& {
                     *this = *this * k;
                     return *this;
                 }
 
-                operator(/=) function(self&, const T&: k) -> Octonion& {
+                constexpr operator(/=) function(self&, const T&: k) -> Octonion& {
                     *this = *this / k;
                     return *this;
                 }
 
-                operator(==) function(const self&, const Octonion&: o) -> bool {
+                constexpr operator(==) function(const self&, const Octonion&: o) -> bool {
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         if (self.e[i] != o.e[i]) then {
                             return false;
@@ -5157,17 +5157,17 @@ safe(compile) {
                     return true;
                 }
 
-                operator(!=) function(const self&, const Octonion&: o) -> bool {
+                constexpr operator(!=) function(const self&, const Octonion&: o) -> bool {
                     return !(*this == o);
                 }
 
-                function conjugate(const self&) -> Octonion {
+                constexpr function conjugate(const self&) -> Octonion {
                     Octonion: out = -*this;
                     out.e[0] = self.e[0];
                     return out;
                 } end function conjugate
 
-                function dot(const self&, const Octonion&: o) -> T {
+                constexpr function dot(const self&, const Octonion&: o) -> T {
                     T: total = T(0);
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         total += self.e[i] * o.e[i];
@@ -5175,15 +5175,15 @@ safe(compile) {
                     return total;
                 } end function dot
 
-                function norm_squared(const self&) -> T {
+                constexpr function norm_squared(const self&) -> T {
                     return self.dot(*this);
                 } end function norm_squared
 
-                function norm(const self&) -> T {
+                constexpr function norm(const self&) -> T {
                     return std::math::sqrt(self.norm_squared());
                 } end function norm
 
-                function normalized(const self&) -> Octonion {
+                constexpr function normalized(const self&) -> Octonion {
                     const T: n = self.norm();
                     if (n == T(0)) then {
                         return *this;
@@ -5191,7 +5191,7 @@ safe(compile) {
                     return *this / n;
                 } end function normalized
 
-                function inverse(const self&) -> Octonion {
+                constexpr function inverse(const self&) -> Octonion {
                     const T: n = self.norm_squared();
                     if (n == T(0)) then {
                         detail::fail("inverse() of a zero octonion");
@@ -5199,7 +5199,7 @@ safe(compile) {
                     return self.conjugate() / n;
                 } end function inverse
 
-                function approx_equal(const self&, const Octonion&: o, const T&: tolerance) -> bool {
+                constexpr function approx_equal(const self&, const Octonion&: o, const T&: tolerance) -> bool {
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         if (std::math::abs(self.e[i] - o.e[i]) > tolerance) then {
                             return false;
@@ -5212,7 +5212,7 @@ safe(compile) {
                     return self.approx_equal(o, detail::tolerance<T>() * T(64));
                 } end function approx_equal
 
-                function to_string(const self&) -> string {
+                constexpr function to_string(const self&) -> string {
                     string: out = "(";
                     for (unsigned long int: i = 0; i < 8; ++i) {
                         if (i > 0) then {
@@ -5226,142 +5226,142 @@ safe(compile) {
             } end struct Octonion
 
             template <typename T>
-            operator(*) function(const T&: k, const Octonion<T>&: o) -> Octonion<T> {
+            constexpr operator(*) function(const T&: k, const Octonion<T>&: o) -> Octonion<T> {
                 return o * k;
             }
 
             template <typename T>
-            function dot(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
+            constexpr function dot(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
                 return a.dot(b);
             } end function dot
 
             template <typename T>
-            function length(const Vector2<T>&: v) -> T {
+            constexpr function length(const Vector2<T>&: v) -> T {
                 return v.length();
             } end function length
 
             template <typename T>
-            function length_squared(const Vector2<T>&: v) -> T {
+            constexpr function length_squared(const Vector2<T>&: v) -> T {
                 return v.length_squared();
             } end function length_squared
 
             template <typename T>
-            function distance(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
+            constexpr function distance(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
                 return a.distance(b);
             } end function distance
 
             template <typename T>
-            function normalize(const Vector2<T>&: v) -> Vector2<T> {
+            constexpr function normalize(const Vector2<T>&: v) -> Vector2<T> {
                 return v.normalized();
             } end function normalize
 
             template <typename T>
-            function lerp(const Vector2<T>&: a, const Vector2<T>&: b, const T&: t) -> Vector2<T> {
+            constexpr function lerp(const Vector2<T>&: a, const Vector2<T>&: b, const T&: t) -> Vector2<T> {
                 return a.lerp(b, t);
             } end function lerp
 
             template <typename T>
-            function angle_between(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
+            constexpr function angle_between(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
                 return a.angle_to(b);
             } end function angle_between
 
             template <typename T>
-            function project(const Vector2<T>&: v, const Vector2<T>&: onto) -> Vector2<T> {
+            constexpr function project(const Vector2<T>&: v, const Vector2<T>&: onto) -> Vector2<T> {
                 return v.project_onto(onto);
             } end function project
 
             template <typename T>
-            function reflect(const Vector2<T>&: v, const Vector2<T>&: normal) -> Vector2<T> {
+            constexpr function reflect(const Vector2<T>&: v, const Vector2<T>&: normal) -> Vector2<T> {
                 return v.reflect(normal);
             } end function reflect
 
             template <typename T>
-            function dot(const Vector3<T>&: a, const Vector3<T>&: b) -> T {
+            constexpr function dot(const Vector3<T>&: a, const Vector3<T>&: b) -> T {
                 return a.dot(b);
             } end function dot
 
             template <typename T>
-            function length(const Vector3<T>&: v) -> T {
+            constexpr function length(const Vector3<T>&: v) -> T {
                 return v.length();
             } end function length
 
             template <typename T>
-            function length_squared(const Vector3<T>&: v) -> T {
+            constexpr function length_squared(const Vector3<T>&: v) -> T {
                 return v.length_squared();
             } end function length_squared
 
             template <typename T>
-            function distance(const Vector3<T>&: a, const Vector3<T>&: b) -> T {
+            constexpr function distance(const Vector3<T>&: a, const Vector3<T>&: b) -> T {
                 return a.distance(b);
             } end function distance
 
             template <typename T>
-            function normalize(const Vector3<T>&: v) -> Vector3<T> {
+            constexpr function normalize(const Vector3<T>&: v) -> Vector3<T> {
                 return v.normalized();
             } end function normalize
 
             template <typename T>
-            function lerp(const Vector3<T>&: a, const Vector3<T>&: b, const T&: t) -> Vector3<T> {
+            constexpr function lerp(const Vector3<T>&: a, const Vector3<T>&: b, const T&: t) -> Vector3<T> {
                 return a.lerp(b, t);
             } end function lerp
 
             template <typename T>
-            function angle_between(const Vector3<T>&: a, const Vector3<T>&: b) -> T {
+            constexpr function angle_between(const Vector3<T>&: a, const Vector3<T>&: b) -> T {
                 return a.angle_to(b);
             } end function angle_between
 
             template <typename T>
-            function project(const Vector3<T>&: v, const Vector3<T>&: onto) -> Vector3<T> {
+            constexpr function project(const Vector3<T>&: v, const Vector3<T>&: onto) -> Vector3<T> {
                 return v.project_onto(onto);
             } end function project
 
             template <typename T>
-            function reflect(const Vector3<T>&: v, const Vector3<T>&: normal) -> Vector3<T> {
+            constexpr function reflect(const Vector3<T>&: v, const Vector3<T>&: normal) -> Vector3<T> {
                 return v.reflect(normal);
             } end function reflect
 
             template <typename T>
-            function dot(const Vector4<T>&: a, const Vector4<T>&: b) -> T {
+            constexpr function dot(const Vector4<T>&: a, const Vector4<T>&: b) -> T {
                 return a.dot(b);
             } end function dot
 
             template <typename T>
-            function length(const Vector4<T>&: v) -> T {
+            constexpr function length(const Vector4<T>&: v) -> T {
                 return v.length();
             } end function length
 
             template <typename T>
-            function length_squared(const Vector4<T>&: v) -> T {
+            constexpr function length_squared(const Vector4<T>&: v) -> T {
                 return v.length_squared();
             } end function length_squared
 
             template <typename T>
-            function distance(const Vector4<T>&: a, const Vector4<T>&: b) -> T {
+            constexpr function distance(const Vector4<T>&: a, const Vector4<T>&: b) -> T {
                 return a.distance(b);
             } end function distance
 
             template <typename T>
-            function normalize(const Vector4<T>&: v) -> Vector4<T> {
+            constexpr function normalize(const Vector4<T>&: v) -> Vector4<T> {
                 return v.normalized();
             } end function normalize
 
             template <typename T>
-            function lerp(const Vector4<T>&: a, const Vector4<T>&: b, const T&: t) -> Vector4<T> {
+            constexpr function lerp(const Vector4<T>&: a, const Vector4<T>&: b, const T&: t) -> Vector4<T> {
                 return a.lerp(b, t);
             } end function lerp
 
             template <typename T>
-            function angle_between(const Vector4<T>&: a, const Vector4<T>&: b) -> T {
+            constexpr function angle_between(const Vector4<T>&: a, const Vector4<T>&: b) -> T {
                 return a.angle_to(b);
             } end function angle_between
 
             template <typename T>
-            function project(const Vector4<T>&: v, const Vector4<T>&: onto) -> Vector4<T> {
+            constexpr function project(const Vector4<T>&: v, const Vector4<T>&: onto) -> Vector4<T> {
                 return v.project_onto(onto);
             } end function project
 
             template <typename T>
-            function reflect(const Vector4<T>&: v, const Vector4<T>&: normal) -> Vector4<T> {
+            constexpr function reflect(const Vector4<T>&: v, const Vector4<T>&: normal) -> Vector4<T> {
                 return v.reflect(normal);
             } end function reflect
 
@@ -5456,12 +5456,12 @@ safe(compile) {
             } end function reflect
 
             template <typename T>
-            function cross(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
+            constexpr function cross(const Vector2<T>&: a, const Vector2<T>&: b) -> T {
                 return a.cross(b);
             } end function cross
 
             template <typename T>
-            function cross(const Vector3<T>&: a, const Vector3<T>&: b) -> Vector3<T> {
+            constexpr function cross(const Vector3<T>&: a, const Vector3<T>&: b) -> Vector3<T> {
                 return a.cross(b);
             } end function cross
 
@@ -5476,7 +5476,7 @@ safe(compile) {
             } end function cross
 
             template <typename T>
-            function triple_product(const Vector3<T>&: a, const Vector3<T>&: b, const Vector3<T>&: c) -> T {
+            constexpr function triple_product(const Vector3<T>&: a, const Vector3<T>&: b, const Vector3<T>&: c) -> T {
                 return a.triple(b, c);
             } end function triple_product
 
@@ -5561,17 +5561,17 @@ safe(compile) {
             } end function eigenvectors
 
             template <typename T>
-            function dot(const Quaternion<T>&: a, const Quaternion<T>&: b) -> T {
+            constexpr function dot(const Quaternion<T>&: a, const Quaternion<T>&: b) -> T {
                 return a.dot(b);
             } end function dot
 
             template <typename T>
-            function slerp(const Quaternion<T>&: a, const Quaternion<T>&: b, const T&: t) -> Quaternion<T> {
+            constexpr function slerp(const Quaternion<T>&: a, const Quaternion<T>&: b, const T&: t) -> Quaternion<T> {
                 return a.slerp(b, t);
             } end function slerp
 
             template <typename T>
-            function nlerp(const Quaternion<T>&: a, const Quaternion<T>&: b, const T&: t) -> Quaternion<T> {
+            constexpr function nlerp(const Quaternion<T>&: a, const Quaternion<T>&: b, const T&: t) -> Quaternion<T> {
                 return a.nlerp(b, t);
             } end function nlerp
         } end namespace linalg

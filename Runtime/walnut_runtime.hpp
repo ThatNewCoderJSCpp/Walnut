@@ -1824,11 +1824,24 @@ struct dynamic_function {
     std::function<dynamic(std::vector<dynamic>&)> body;
 };
 
+template <typename F, typename = void>
+struct display_digits { static constexpr std::int64_t value = 0; };
+
+template <typename F>
+struct display_digits<F, std::void_t<decltype(::fizmo::fizmo_float_traits<F>::digits10)>> {
+    static constexpr std::int64_t value = static_cast<std::int64_t>(::fizmo::fizmo_float_traits<F>::digits10);
+};
+
 template <typename F>
 inline std::string float_display(const F& f, std::int64_t precision = 0) {
     if (!f.is_finite()) return f.to_string();
     if (f.is_zero()) return f.is_negative() ? "-0" : "0";
-    const std::string sci = f.to_scientific_string(precision > 0 ? precision : 0);
+    std::string sci = f.to_scientific_string(precision > 0 ? precision : 0);
+    if (precision <= 0 && display_digits<F>::value > 0) {
+        std::size_t significant = 0;
+        for (std::size_t i = 0; i < sci.size() && sci[i] != 'e'; ++i) if (sci[i] >= '0' && sci[i] <= '9') ++significant;
+        if (static_cast<std::int64_t>(significant) > display_digits<F>::value) sci = f.to_scientific_string(display_digits<F>::value);
+    }
     const std::size_t ep = sci.find('e');
     if (ep == std::string::npos) return f.to_string(precision);
     const std::int64_t e10 = std::stoll(sci.substr(ep + 1));
@@ -1863,7 +1876,7 @@ inline std::string hardware_display(F v) {
     if (std::isinf(v)) return v < 0 ? "-\u221e" : "\u221e";
     if (v == F(0)) return std::signbit(v) ? "-0" : "0";
     char buf[64];
-    for (int digits = 1; digits <= std::numeric_limits<F>::max_digits10; ++digits) {
+    for (int digits = 1; digits <= std::numeric_limits<F>::digits10; ++digits) {
         std::snprintf(buf, sizeof buf, "%.*g", digits, static_cast<double>(v));
         if (static_cast<F>(std::strtod(buf, nullptr)) == v) break;
     }
@@ -2490,29 +2503,35 @@ inline T variant_as(std::variant<A...>&& v, const std::string& name) {
 }
 
 template <typename T, typename U>
-inline bool object_is(const U& u) { return dynamic_cast<const T*>(&u) != nullptr; }
+inline bool object_is(const U& u) {
+    if constexpr (is_closed_v<U>) return closed_is<T>(&u);
+    else return dynamic_cast<const T*>(&u) != nullptr;
+}
 
 template <typename T, typename U>
 inline T& object_as(U& u, const std::string& name) {
-    T* p = dynamic_cast<T*>(&u);
+    T* p = poly_cast_ptr<T*>(&u);
     if (!p) fail("this object's real type is not '" + name + "'");
     return *p;
 }
 
 template <typename T, typename U>
 inline const T& object_as(const U& u, const std::string& name) {
-    const T* p = dynamic_cast<const T*>(&u);
+    const T* p = poly_cast_ptr<const T*>(&u);
     if (!p) fail("this object's real type is not '" + name + "'");
     return *p;
 }
 
 template <typename T, typename U>
-inline bool pointer_is(U* u) { return u && dynamic_cast<const T*>(u) != nullptr; }
+inline bool pointer_is(U* u) {
+    if constexpr (is_closed_v<U>) return u && closed_is<T>(u);
+    else return u && dynamic_cast<const T*>(u) != nullptr;
+}
 
 template <typename T, typename U>
 inline auto pointer_as(U* u, const std::string& name) -> std::conditional_t<std::is_const_v<U>, const T*, T*> {
     if (!u) return nullptr;
-    auto* p = dynamic_cast<std::conditional_t<std::is_const_v<U>, const T*, T*>>(u);
+    auto* p = poly_cast_ptr<std::conditional_t<std::is_const_v<U>, const T*, T*>>(u);
     if (!p) fail("this object's real type is not '" + name + "'");
     return p;
 }

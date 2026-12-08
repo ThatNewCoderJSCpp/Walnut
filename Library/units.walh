@@ -68,7 +68,7 @@ safe(compile) {
                 template <typename Q, int P>
                 using pow_kind = pow_kind_of<Q, P>::type;
 
-                function tidy(float: x) -> float {
+                constexpr function tidy(float: x) -> float {
                     if (x == 0.0 || x != x) then {
                         return x;
                     }
@@ -84,6 +84,65 @@ safe(compile) {
                     const float: p = std::math::pow(10.0, -k);
                     return std::math::round(x / p) * p;
                 } end function tidy
+
+                template <typename T>
+                constexpr function precision_digits() -> long int {
+                    if constexpr (std::traits::is_builtin_float<T> && !std::traits::is_hardware<T>) then {
+                        return static_cast<long int>(std::traits::float_digits10<T>);
+                    } else then {
+                        return 1000000;
+                    }
+                } end function precision_digits
+
+                template <typename X>
+                constexpr function tidy_to(X: x, long int: keep) -> X {
+                    if (x == static_cast<X>(0) || x != x) then {
+                        return x;
+                    }
+                    const X: m = std::math::abs(x);
+                    const long int: limit = static_cast<long int>(std::traits::float_max_exponent10<X>);
+                    const long int: e = static_cast<long int>(std::math::floor(std::math::log10(m)));
+                    const long int: k = keep - e;
+                    if (keep <= 0 || k >= limit || 0 - k >= limit) then {
+                        return x;
+                    }
+                    if (k >= 0) then {
+                        const X: p = std::math::pow(static_cast<X>(10), k);
+                        return std::math::round(x * p) / p;
+                    }
+                    const X: p = std::math::pow(static_cast<X>(10), 0 - k);
+                    return std::math::round(x / p) * p;
+                } end function tidy_to
+
+                template <typename X>
+                constexpr function whole(X: v) -> bool {
+                    if constexpr (std::traits::is_builtin_float<X> || std::traits::is_hardware_float<X>) then {
+                        return v == std::math::floor(v);
+                    } else then {
+                        return true;
+                    }
+                } end function whole
+
+                template <typename X, typename P1, typename P2>
+                constexpr function tidy_for(X: x, bool: exact_factors) -> X {
+                    if constexpr (std::traits::is_same<X, float> && std::traits::is_same<P1, float> && std::traits::is_same<P2, float>) then {
+                        return tidy(x);
+                    } else if constexpr (std::traits::is_builtin_float<X> && !std::traits::is_hardware<X>) then {
+                        long int: d = precision_digits<X>();
+                        if (exact_factors) then {
+                            return tidy_to(x, d - 2);
+                        }
+                        if (precision_digits<P1>() < d) then {
+                            d = precision_digits<P1>();
+                        }
+                        if (precision_digits<P2>() < d) then {
+                            d = precision_digits<P2>();
+                        }
+                        return tidy_to(x, d - 2);
+                    } else then {
+                        return x;
+                    }
+                } end function tidy_for
 
                 function power_text(const string&: symbol, int: p) -> string {
                     if (p == 1) then {
@@ -146,35 +205,37 @@ safe(compile) {
                 } end function dimension_text
             } end namespace detail
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q = kind::generic>
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q = kind::generic, typename V = float>
             struct Unit {
                 static_assert(detail::kind_matches<Q, L, M, T, I, K, N, J, A>, "std::units::Unit: the kind's dimension doesn't match the unit's dimension");
+                static_assert(std::traits::is_arithmetic<V>, "std::units::Unit: the value type has to be a number type");
 
                 using kind_type = Q;
+                using value_type = V;
                 using dims = Dims<L, M, T, I, K, N, J, A>;
-                float: scale = 1.0;
-                float: offset = 0.0;
+                V: scale = static_cast<V>(1);
+                V: offset = static_cast<V>(0);
 
-                function to_base(const self&, float: x) noexcept -> float {
+                constexpr function to_base(const self&, V: x) noexcept -> V {
                     return x * self.scale + self.offset;
                 } end function to_base
 
-                function from_base(const self&, float: b) noexcept -> float {
+                constexpr function from_base(const self&, V: b) noexcept -> V {
                     return (b - self.offset) / self.scale;
                 } end function from_base
 
-                function has_offset(const self&) noexcept -> bool {
-                    return self.offset != 0.0;
+                constexpr function has_offset(const self&) noexcept -> bool {
+                    return self.offset != static_cast<V>(0);
                 } end function has_offset
 
-                function as_generic(const self&) -> Unit<L, M, T, I, K, N, J, A> {
-                    return Unit<L, M, T, I, K, N, J, A>{self.scale, self.offset};
+                constexpr function as_generic(const self&) -> Unit<L, M, T, I, K, N, J, A, kind::generic, V> {
+                    return Unit<L, M, T, I, K, N, J, A, kind::generic, V>{self.scale, self.offset};
                 } end function as_generic
 
                 template <int P>
-                function pow(const self&) -> Unit<L * P, M * P, T * P, I * P, K * P, N * P, J * P, A * P, detail::pow_kind<Q, P>> {
+                constexpr function pow(const self&) -> Unit<L * P, M * P, T * P, I * P, K * P, N * P, J * P, A * P, detail::pow_kind<Q, P>, V> {
                     static_assert(!Q::is_affine || P == 1, "std::units: a temperature point (celsius, fahrenheit...) can't be raised to a power; use a temperature interval unit or kelvin");
-                    float: s = 1.0;
+                    V: s = static_cast<V>(1);
                     if (P >= 0) then {
                         for (int: i = 0; i < P; ++i) {
                             s = s * self.scale;
@@ -184,170 +245,208 @@ safe(compile) {
                             s = s / self.scale;
                         }
                     }
-                    return Unit<L * P, M * P, T * P, I * P, K * P, N * P, J * P, A * P, detail::pow_kind<Q, P>>{s, 0.0};
+                    return Unit<L * P, M * P, T * P, I * P, K * P, N * P, J * P, A * P, detail::pow_kind<Q, P>, V>{s, static_cast<V>(0)};
                 } end function pow
 
-                static function dimension_text() -> string {
+                static constexpr function dimension_text() -> string {
                     return detail::dimension_text(L, M, T, I, K, N, J, A);
                 } end function dimension_text
 
                 template <typename Q2>
                 requires (!std::traits::is_same<Q, Q2> && detail::implicit_kind<Q, Q2>)
-                operator(Unit<L, M, T, I, K, N, J, A, Q2>) function(const self&) {
-                    return Unit<L, M, T, I, K, N, J, A, Q2>{self.scale, self.offset};
+                constexpr operator(Unit<L, M, T, I, K, N, J, A, Q2, V>) function(const self&) {
+                    return Unit<L, M, T, I, K, N, J, A, Q2, V>{self.scale, self.offset};
                 }
             } end struct Unit
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q = kind::generic>
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q = kind::generic, typename V = float>
             struct ReciprocalUnit {
                 static_assert(detail::kind_matches<Q, L, M, T, I, K, N, J, A>, "std::units::ReciprocalUnit: the kind's dimension doesn't match the unit's dimension");
+                static_assert(std::traits::is_arithmetic<V>, "std::units::ReciprocalUnit: the value type has to be a number type");
 
                 using kind_type = Q;
+                using value_type = V;
                 using dims = Dims<L, M, T, I, K, N, J, A>;
-                float: scale = 1.0;
+                V: scale = static_cast<V>(1);
 
-                function to_base(const self&, float: x) noexcept -> float {
-                    return 1.0 / (x * self.scale);
+                constexpr function to_base(const self&, V: x) noexcept -> V {
+                    return static_cast<V>(1) / (x * self.scale);
                 } end function to_base
 
-                function from_base(const self&, float: b) noexcept -> float {
-                    return 1.0 / (b * self.scale);
+                constexpr function from_base(const self&, V: b) noexcept -> V {
+                    return static_cast<V>(1) / (b * self.scale);
                 } end function from_base
 
-                function has_offset(const self&) noexcept -> bool {
+                constexpr function has_offset(const self&) noexcept -> bool {
                     return false;
                 } end function has_offset
 
-                static function dimension_text() -> string {
+                static constexpr function dimension_text() -> string {
                     return detail::dimension_text(L, M, T, I, K, N, J, A);
                 } end function dimension_text
 
                 template <typename Q2>
                 requires (!std::traits::is_same<Q, Q2> && detail::implicit_kind<Q, Q2>)
-                operator(ReciprocalUnit<L, M, T, I, K, N, J, A, Q2>) function(const self&) {
-                    return ReciprocalUnit<L, M, T, I, K, N, J, A, Q2>{self.scale};
+                constexpr operator(ReciprocalUnit<L, M, T, I, K, N, J, A, Q2, V>) function(const self&) {
+                    return ReciprocalUnit<L, M, T, I, K, N, J, A, Q2, V>{self.scale};
                 }
             } end struct ReciprocalUnit
 
-            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2>
-            operator(*) function(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b) -> Unit<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2> {
+            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2, typename V>
+            constexpr operator(*) function(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1, V>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2, V>&: b) -> Unit<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2, kind::generic, V> {
                 static_assert(!Q1::is_affine && !Q2::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be multiplied; use a temperature interval unit or kelvin");
-                return Unit<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2>{a.scale * b.scale, 0.0};
+                return Unit<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2, kind::generic, V>{a.scale * b.scale, static_cast<V>(0)};
             }
 
-            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2>
-            operator(/) function(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b) -> Unit<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2> {
+            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2, typename V>
+            constexpr operator(/) function(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1, V>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2, V>&: b) -> Unit<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2, kind::generic, V> {
                 static_assert(!Q1::is_affine && !Q2::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be divided; use a temperature interval unit or kelvin");
-                return Unit<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2>{a.scale / b.scale, 0.0};
+                return Unit<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2, kind::generic, V>{a.scale / b.scale, static_cast<V>(0)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(*) function(float: k, const Unit<L, M, T, I, K, N, J, A, Q>&: u) -> Unit<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(*) function(S: k, const Unit<L, M, T, I, K, N, J, A, Q, V>&: u) -> Unit<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be scaled; use a temperature interval unit or kelvin");
-                return Unit<L, M, T, I, K, N, J, A, Q>{u.scale * k, 0.0};
+                return Unit<L, M, T, I, K, N, J, A, Q, V>{u.scale * static_cast<V>(k), static_cast<V>(0)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(*) function(const Unit<L, M, T, I, K, N, J, A, Q>&: u, float: k) -> Unit<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(*) function(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u, S: k) -> Unit<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be scaled; use a temperature interval unit or kelvin");
-                return Unit<L, M, T, I, K, N, J, A, Q>{u.scale * k, 0.0};
+                return Unit<L, M, T, I, K, N, J, A, Q, V>{u.scale * static_cast<V>(k), static_cast<V>(0)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(/) function(const Unit<L, M, T, I, K, N, J, A, Q>&: u, float: k) -> Unit<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(/) function(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u, S: k) -> Unit<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be scaled; use a temperature interval unit or kelvin");
-                return Unit<L, M, T, I, K, N, J, A, Q>{u.scale / k, 0.0};
+                return Unit<L, M, T, I, K, N, J, A, Q, V>{u.scale / static_cast<V>(k), static_cast<V>(0)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(/) function(float: k, const Unit<L, M, T, I, K, N, J, A, Q>&: u) -> Unit<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(/) function(S: k, const Unit<L, M, T, I, K, N, J, A, Q, V>&: u) -> Unit<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A, kind::generic, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be divided; use a temperature interval unit or kelvin");
-                return Unit<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>{k / u.scale, 0.0};
+                return Unit<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A, kind::generic, V>{static_cast<V>(k) / u.scale, static_cast<V>(0)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            function prefixed(float: factor, const Unit<L, M, T, I, K, N, J, A, Q>&: base) -> Unit<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr function prefixed(S: factor, const Unit<L, M, T, I, K, N, J, A, Q, V>&: base) -> Unit<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be given a prefix; use a temperature interval unit or kelvin");
-                return Unit<L, M, T, I, K, N, J, A, Q>{base.scale * factor, 0.0};
+                return Unit<L, M, T, I, K, N, J, A, Q, V>{base.scale * static_cast<V>(factor), static_cast<V>(0)};
             } end function prefixed
 
-            template <typename Q2, int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            function kind_cast(const Unit<L, M, T, I, K, N, J, A, Q>&: u) -> Unit<L, M, T, I, K, N, J, A, Q2> {
-                return Unit<L, M, T, I, K, N, J, A, Q2>{u.scale, u.offset};
+            template <typename Q2, int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            constexpr function kind_cast(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u) -> Unit<L, M, T, I, K, N, J, A, Q2, V> {
+                return Unit<L, M, T, I, K, N, J, A, Q2, V>{u.scale, u.offset};
             } end function kind_cast
 
-            template <typename Q2, int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            function kind_cast(const ReciprocalUnit<L, M, T, I, K, N, J, A, Q>&: u) -> ReciprocalUnit<L, M, T, I, K, N, J, A, Q2> {
-                return ReciprocalUnit<L, M, T, I, K, N, J, A, Q2>{u.scale};
+            template <typename Q2, int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            constexpr function kind_cast(const ReciprocalUnit<L, M, T, I, K, N, J, A, Q, V>&: u) -> ReciprocalUnit<L, M, T, I, K, N, J, A, Q2, V> {
+                return ReciprocalUnit<L, M, T, I, K, N, J, A, Q2, V>{u.scale};
             } end function kind_cast
+
+            template <typename W, int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            requires std::traits::is_arithmetic<W>
+            constexpr function value_cast(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u) -> Unit<L, M, T, I, K, N, J, A, Q, W> {
+                return Unit<L, M, T, I, K, N, J, A, Q, W>{static_cast<W>(u.scale), static_cast<W>(u.offset)};
+            } end function value_cast
+
+            template <typename W, int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            requires std::traits::is_arithmetic<W>
+            constexpr function value_cast(const ReciprocalUnit<L, M, T, I, K, N, J, A, Q, V>&: u) -> ReciprocalUnit<L, M, T, I, K, N, J, A, Q, W> {
+                return ReciprocalUnit<L, M, T, I, K, N, J, A, Q, W>{static_cast<W>(u.scale)};
+            } end function value_cast
+
+            hidden namespace detail {
+                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+                constexpr function exact_factors(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u) -> bool {
+                    return whole(u.scale) && whole(u.offset);
+                } end function exact_factors
+
+                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+                constexpr function exact_factors(const ReciprocalUnit<L, M, T, I, K, N, J, A, Q, V>&: u) -> bool {
+                    return whole(u.scale);
+                } end function exact_factors
+            } end namespace detail
 
             template <typename U>
             concept Dimensioned = requires { typename U::dims; typename U::kind_type; }
 
             template <typename U>
-            concept UnitLike = Dimensioned<U> && requires (const U&: u, float: v) { u.to_base(v); u.from_base(v); u.scale; }
+            concept UnitLike = Dimensioned<U> && requires (const U&: u) { u.to_base(u.scale); u.from_base(u.scale); u.scale; }
 
             template <typename A, typename B>
             requires Dimensioned<A> && Dimensioned<B>
-            function same_dimension(const A&: a, const B&: b) -> bool {
+            constexpr function same_dimension(const A&: a, const B&: b) -> bool {
                 return std::traits::is_same<A::dims, B::dims>;
             } end function same_dimension
 
             template <typename A, typename B>
             requires Dimensioned<A> && Dimensioned<B>
-            function same_kind(const A&: a, const B&: b) -> bool {
+            constexpr function same_kind(const A&: a, const B&: b) -> bool {
                 return same_dimension(a, b) && detail::kinds_compatible<A::kind_type, B::kind_type>;
             } end function same_kind
 
-            template <typename A, typename B>
-            requires UnitLike<A> && UnitLike<B>
-            function convert(float: value, const A&: source, const B&: target) -> float {
+            hidden namespace detail {
+                template <typename X, typename U>
+                using value_of = std::traits::conditional<std::traits::is_integer<X>, U::value_type, std::traits::common_type<X, U::value_type>>;
+            } end namespace detail
+
+            template <typename X, typename A, typename B>
+            requires UnitLike<A> && UnitLike<B> && std::traits::is_arithmetic<X>
+            constexpr function convert(X: value, const A&: source, const B&: target) -> detail::value_of<X, A> {
                 static_assert(std::traits::is_same<A::dims, B::dims>, "std::units::convert: the units have different dimensions");
                 static_assert(detail::kinds_compatible<A::kind_type, B::kind_type>, "std::units::convert: the units are different kinds of quantity (energy and torque, say); use kind_cast if this is intended");
-                return detail::tidy(target.from_base(source.to_base(value)));
+                return detail::tidy_for<detail::value_of<X, A>, A::value_type, B::value_type>(value_cast<detail::value_of<X, A>>(target).from_base(value_cast<detail::value_of<X, A>>(source).to_base(static_cast<detail::value_of<X, A>>(value))), detail::exact_factors(source) && detail::exact_factors(target));
             } end function convert
 
-            template <typename U>
-            requires UnitLike<U>
-            function to_base(float: value, const U&: source) -> float {
-                return source.to_base(value);
+            template <typename X, typename U>
+            requires UnitLike<U> && std::traits::is_arithmetic<X>
+            constexpr function to_base(X: value, const U&: source) -> detail::value_of<X, U> {
+                return value_cast<detail::value_of<X, U>>(source).to_base(static_cast<detail::value_of<X, U>>(value));
             } end function to_base
 
-            template <typename U>
-            requires UnitLike<U>
-            function from_base(float: base, const U&: target) -> float {
-                return target.from_base(base);
+            template <typename X, typename U>
+            requires UnitLike<U> && std::traits::is_arithmetic<X>
+            constexpr function from_base(X: base, const U&: target) -> detail::value_of<X, U> {
+                return value_cast<detail::value_of<X, U>>(target).from_base(static_cast<detail::value_of<X, U>>(base));
             } end function from_base
 
             template <typename A, typename B>
             requires UnitLike<A> && UnitLike<B>
-            function scale_ratio(const A&: source, const B&: target) -> float {
+            constexpr function scale_ratio(const A&: source, const B&: target) -> std::traits::common_type<A::value_type, B::value_type> {
                 static_assert(std::traits::is_same<A::dims, B::dims>, "std::units::scale_ratio: the units have different dimensions");
                 static_assert(detail::kinds_compatible<A::kind_type, B::kind_type>, "std::units::scale_ratio: the units are different kinds of quantity (energy and torque, say); use kind_cast if this is intended");
-                return detail::tidy(source.scale / target.scale);
+                return detail::tidy_for<std::traits::common_type<A::value_type, B::value_type>, A::value_type, B::value_type>(static_cast<std::traits::common_type<A::value_type, B::value_type>>(source.scale) / static_cast<std::traits::common_type<A::value_type, B::value_type>>(target.scale), detail::whole(source.scale) && detail::whole(target.scale));
             } end function scale_ratio
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q = kind::generic>
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q = kind::generic, typename V = float>
             struct Quantity {
                 static_assert(detail::kind_matches<Q, L, M, T, I, K, N, J, A>, "std::units::Quantity: the kind's dimension doesn't match the quantity's dimension");
+                static_assert(std::traits::is_arithmetic<V>, "std::units::Quantity: the value type has to be a number type");
 
                 using kind_type = Q;
+                using value_type = V;
                 using dims = Dims<L, M, T, I, K, N, J, A>;
 
-                float: base = 0.0;
+                V: base = static_cast<V>(0);
 
                 template <typename U>
-                function value_in(const self&, const U&: u) -> float {
+                constexpr function value_in(const self&, const U&: u) -> V {
                     static_assert(std::traits::is_same<U::dims, Dims<L, M, T, I, K, N, J, A>>, "std::units::Quantity::value_in: the unit has a different dimension");
                     static_assert(detail::kinds_compatible<Q, U::kind_type>, "std::units::Quantity::value_in: the quantity and the unit are different kinds (energy and torque, say); use kind_cast if this is intended");
-                    return detail::tidy(u.from_base(self.base));
+                    return detail::tidy_for<V, V, U::value_type>(value_cast<V>(u).from_base(self.base), detail::exact_factors(u));
                 } end function value_in
 
-                function as_generic(const self&) -> Quantity<L, M, T, I, K, N, J, A> {
-                    return Quantity<L, M, T, I, K, N, J, A>{self.base};
+                constexpr function as_generic(const self&) -> Quantity<L, M, T, I, K, N, J, A, kind::generic, V> {
+                    return Quantity<L, M, T, I, K, N, J, A, kind::generic, V>{self.base};
                 } end function as_generic
 
-                static function dimension_text() -> string {
+                static constexpr function dimension_text() -> string {
                     return detail::dimension_text(L, M, T, I, K, N, J, A);
                 } end function dimension_text
 
@@ -361,138 +460,149 @@ safe(compile) {
 
                 template <typename Q2>
                 requires (!std::traits::is_same<Q, Q2> && detail::implicit_kind<Q, Q2>)
-                operator(Quantity<L, M, T, I, K, N, J, A, Q2>) function(const self&) {
-                    return Quantity<L, M, T, I, K, N, J, A, Q2>{self.base};
+                constexpr operator(Quantity<L, M, T, I, K, N, J, A, Q2, V>) function(const self&) {
+                    return Quantity<L, M, T, I, K, N, J, A, Q2, V>{self.base};
                 }
             } end struct Quantity
 
             hidden namespace detail {
-                template <typename D, typename Q>
+                template <typename D, typename Q, typename V = float>
                 struct unit_from {
                 } end struct unit_from
 
-                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-                struct unit_from<Dims<L, M, T, I, K, N, J, A>, Q> {
-                    using type = Unit<L, M, T, I, K, N, J, A, Q>;
+                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+                struct unit_from<Dims<L, M, T, I, K, N, J, A>, Q, V> {
+                    using type = Unit<L, M, T, I, K, N, J, A, Q, V>;
                 } end struct unit_from
 
-                template <typename D, typename Q>
+                template <typename D, typename Q, typename V = float>
                 struct reciprocal_from {
                 } end struct reciprocal_from
 
-                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-                struct reciprocal_from<Dims<L, M, T, I, K, N, J, A>, Q> {
-                    using type = ReciprocalUnit<L, M, T, I, K, N, J, A, Q>;
+                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+                struct reciprocal_from<Dims<L, M, T, I, K, N, J, A>, Q, V> {
+                    using type = ReciprocalUnit<L, M, T, I, K, N, J, A, Q, V>;
                 } end struct reciprocal_from
 
-                template <typename D, typename Q>
+                template <typename D, typename Q, typename V = float>
                 struct quantity_from {
                 } end struct quantity_from
 
-                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-                struct quantity_from<Dims<L, M, T, I, K, N, J, A>, Q> {
-                    using type = Quantity<L, M, T, I, K, N, J, A, Q>;
+                template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+                struct quantity_from<Dims<L, M, T, I, K, N, J, A>, Q, V> {
+                    using type = Quantity<L, M, T, I, K, N, J, A, Q, V>;
                 } end struct quantity_from
             } end namespace detail
 
-            template <typename U>
-            function quantity(float: value, const U&: u) -> detail::quantity_from<U::dims, U::kind_type>::type {
-                return detail::quantity_from<U::dims, U::kind_type>::type{u.to_base(value)};
+            template <typename X, typename U>
+            requires UnitLike<U> && std::traits::is_arithmetic<X>
+            constexpr function quantity(X: value, const U&: u) -> detail::quantity_from<U::dims, U::kind_type, detail::value_of<X, U>>::type {
+                return detail::quantity_from<U::dims, U::kind_type, detail::value_of<X, U>>::type{value_cast<detail::value_of<X, U>>(u).to_base(static_cast<detail::value_of<X, U>>(value))};
             } end function quantity
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename U>
-            function value_in(const Quantity<L, M, T, I, K, N, J, A, Q>&: q, const U&: u) -> float {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename U>
+            constexpr function value_in(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: q, const U&: u) -> V {
                 return q.value_in(u);
             } end function value_in
 
-            template <typename Q2, int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            function kind_cast(const Quantity<L, M, T, I, K, N, J, A, Q>&: q) -> Quantity<L, M, T, I, K, N, J, A, Q2> {
-                return Quantity<L, M, T, I, K, N, J, A, Q2>{q.base};
+            template <typename Q2, int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            constexpr function kind_cast(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: q) -> Quantity<L, M, T, I, K, N, J, A, Q2, V> {
+                return Quantity<L, M, T, I, K, N, J, A, Q2, V>{q.base};
             } end function kind_cast
 
-            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2>
-            operator(*) function(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b) -> Quantity<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2> {
+            template <typename W, int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            requires std::traits::is_arithmetic<W>
+            constexpr function value_cast(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: q) -> Quantity<L, M, T, I, K, N, J, A, Q, W> {
+                return Quantity<L, M, T, I, K, N, J, A, Q, W>{static_cast<W>(q.base)};
+            } end function value_cast
+
+            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2, typename V>
+            constexpr operator(*) function(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1, V>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2, V>&: b) -> Quantity<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2, kind::generic, V> {
                 static_assert(!Q1::is_affine && !Q2::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be multiplied; use a temperature interval unit or kelvin");
-                return Quantity<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2>{a.base * b.base};
+                return Quantity<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2, kind::generic, V>{a.base * b.base};
             }
 
-            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2>
-            operator(/) function(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b) -> Quantity<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2> {
+            template <int L1, int M1, int T1, int I1, int K1, int N1, int J1, int A1, typename Q1, int L2, int M2, int T2, int I2, int K2, int N2, int J2, int A2, typename Q2, typename V>
+            constexpr operator(/) function(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1, V>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2, V>&: b) -> Quantity<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2, kind::generic, V> {
                 static_assert(!Q1::is_affine && !Q2::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be divided; use a temperature interval unit or kelvin");
-                return Quantity<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2>{a.base / b.base};
+                return Quantity<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2, kind::generic, V>{a.base / b.base};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2>
-            operator(+) function(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b) -> Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::add_kind<Q1, Q2>>> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2, typename V>
+            constexpr operator(+) function(const Quantity<L, M, T, I, K, N, J, A, Q1, V>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2, V>&: b) -> Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::add_kind<Q1, Q2>>, V> {
                 static_assert(!std::traits::is_same<detail::add_kind<Q1, Q2>, kind::none>, "std::units: these quantities can't be added (different kinds such as energy and torque, or two temperature points)");
-                return Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::add_kind<Q1, Q2>>>{a.base + b.base};
+                return Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::add_kind<Q1, Q2>>, V>{a.base + b.base};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2>
-            operator(-) function(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b) -> Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::sub_kind<Q1, Q2>>> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2, typename V>
+            constexpr operator(-) function(const Quantity<L, M, T, I, K, N, J, A, Q1, V>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2, V>&: b) -> Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::sub_kind<Q1, Q2>>, V> {
                 static_assert(!std::traits::is_same<detail::sub_kind<Q1, Q2>, kind::none>, "std::units: these quantities can't be subtracted (different kinds such as energy and torque, or an interval minus a temperature point)");
-                return Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::sub_kind<Q1, Q2>>>{a.base - b.base};
+                return Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::sub_kind<Q1, Q2>>, V>{a.base - b.base};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(-) function(const Quantity<L, M, T, I, K, N, J, A, Q>&: a) -> Quantity<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            constexpr operator(-) function(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a) -> Quantity<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be negated; use a temperature interval unit or kelvin");
-                return Quantity<L, M, T, I, K, N, J, A, Q>{-a.base};
+                return Quantity<L, M, T, I, K, N, J, A, Q, V>{-a.base};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(*) function(const Quantity<L, M, T, I, K, N, J, A, Q>&: a, float: k) -> Quantity<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(*) function(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a, S: k) -> Quantity<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be scaled; use a temperature interval unit or kelvin");
-                return Quantity<L, M, T, I, K, N, J, A, Q>{a.base * k};
+                return Quantity<L, M, T, I, K, N, J, A, Q, V>{a.base * static_cast<V>(k)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(*) function(float: k, const Quantity<L, M, T, I, K, N, J, A, Q>&: a) -> Quantity<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(*) function(S: k, const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a) -> Quantity<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be scaled; use a temperature interval unit or kelvin");
-                return Quantity<L, M, T, I, K, N, J, A, Q>{a.base * k};
+                return Quantity<L, M, T, I, K, N, J, A, Q, V>{a.base * static_cast<V>(k)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(/) function(const Quantity<L, M, T, I, K, N, J, A, Q>&: a, float: k) -> Quantity<L, M, T, I, K, N, J, A, Q> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(/) function(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a, S: k) -> Quantity<L, M, T, I, K, N, J, A, Q, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be scaled; use a temperature interval unit or kelvin");
-                return Quantity<L, M, T, I, K, N, J, A, Q>{a.base / k};
+                return Quantity<L, M, T, I, K, N, J, A, Q, V>{a.base / static_cast<V>(k)};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            operator(/) function(float: k, const Quantity<L, M, T, I, K, N, J, A, Q>&: a) -> Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V, typename S>
+            requires std::traits::is_arithmetic<S>
+            constexpr operator(/) function(S: k, const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a) -> Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A, kind::generic, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be inverted; use a temperature interval unit or kelvin");
-                return Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>{k / a.base};
+                return Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A, kind::generic, V>{static_cast<V>(k) / a.base};
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q>
-            function reciprocal(const Quantity<L, M, T, I, K, N, J, A, Q>&: a) -> Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A> {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q, typename V>
+            constexpr function reciprocal(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a) -> Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A, kind::generic, V> {
                 static_assert(!Q::is_affine, "std::units: a temperature point (celsius, fahrenheit...) can't be inverted; use a temperature interval unit or kelvin");
-                return Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>{1.0 / a.base};
+                return Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A, kind::generic, V>{static_cast<V>(1) / a.base};
             } end function reciprocal
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2>
-            operator(==) function(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b) -> bool {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2, typename V>
+            constexpr operator(==) function(const Quantity<L, M, T, I, K, N, J, A, Q1, V>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2, V>&: b) -> bool {
                 static_assert(detail::kinds_compatible<Q1, Q2>, "std::units: these quantities are different kinds (energy and torque, say) and can't be compared");
                 return a.base == b.base;
             }
 
-            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2>
-            operator(<) function(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b) -> bool {
+            template <int L, int M, int T, int I, int K, int N, int J, int A, typename Q1, typename Q2, typename V>
+            constexpr operator(<) function(const Quantity<L, M, T, I, K, N, J, A, Q1, V>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2, V>&: b) -> bool {
                 static_assert(detail::kinds_compatible<Q1, Q2>, "std::units: these quantities are different kinds (energy and torque, say) and can't be compared");
                 return a.base < b.base;
             }
 
-            template <typename Q>
-            using KindUnit = detail::unit_from<Q::dims, Q>::type;
+            template <typename Q, typename V = float>
+            using KindUnit = detail::unit_from<Q::dims, Q, V>::type;
 
-            template <typename Q>
-            using KindReciprocalUnit = detail::reciprocal_from<Q::dims, Q>::type;
+            template <typename Q, typename V = float>
+            using KindReciprocalUnit = detail::reciprocal_from<Q::dims, Q, V>::type;
 
-            template <typename Q>
-            using KindQuantity = detail::quantity_from<Q::dims, Q>::type;
+            template <typename Q, typename V = float>
+            using KindQuantity = detail::quantity_from<Q::dims, Q, V>::type;
 
-            template <typename U>
-            using QuantityOf = detail::quantity_from<U::dims, U::kind_type>::type;
+            template <typename U, typename V = U::value_type>
+            using QuantityOf = detail::quantity_from<U::dims, U::kind_type, V>::type;
 
             template <typename Self, int L_, int M_, int T_, int I_, int K_, int N_, int J_, int A_>
             struct kind_of {
@@ -1063,7 +1173,7 @@ safe(compile) {
                 const LengthUnit: ronnaparsec{3.08567758149136727891393795779647161e43, 0.0};
                 const LengthUnit: quettaparsec{3.08567758149136727891393795779647161e46, 0.0};
 
-                function light_time(float: seconds) -> LengthUnit {
+                constexpr function light_time(float: seconds) -> LengthUnit {
                     return LengthUnit{299792458.0 * seconds, 0.0};
                 } end function light_time
             } end namespace distance
@@ -1408,7 +1518,7 @@ safe(compile) {
                 const AccelerationUnit: gal{0.01, 0.0};
                 const AccelerationUnit: standard_gravity{9.80665, 0.0};
 
-                function g_force(float: n) -> AccelerationUnit {
+                constexpr function g_force(float: n) -> AccelerationUnit {
                     return AccelerationUnit{9.80665 * n, 0.0};
                 } end function g_force
             } end namespace acceleration

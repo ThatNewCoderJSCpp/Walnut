@@ -1445,6 +1445,43 @@ void TypeWalker::ensure_member_body(Symbol* sym) {
     if (d.inst) m_types.pop_subst();
 }
 
+void TypeWalker::ensure_constant_body(Symbol* sym) {
+    if (!sym || !sym->decl) return;
+    if (sym->kind == SymbolKind::Variable) {
+        nodes::ASTNode* node = sym->decl;
+        if (node->kind != K::VariableDeclaration && node->kind != K::ArrayDeclaration) return;
+        if (!sym->owner || (sym->owner->kind != Scope::Kind::Namespace && sym->owner->kind != Scope::Kind::Module)) return;
+        if (m_walked_bodies.count(node)) return;
+        Scope* saved = m_current;
+        nodes::ASTNode* saved_site = m_site;
+        m_current = sym->owner;
+        build(node);
+        m_site = saved_site;
+        m_current = saved;
+        return;
+    }
+    if (m_deferred.count(sym)) { ensure_member_body(sym); return; }
+    nodes::ASTNode* node = sym->decl;
+    if (node->kind != K::FunctionDeclaration && node->kind != K::OperatorFunctionDeclaration && node->kind != K::ConstructorDeclaration) return;
+    if (m_walked_bodies.count(node) || !sym->owner) return;
+    if (node->kind == K::FunctionDeclaration && !static_cast<nodes::FunctionDeclaration*>(node)->has_body()) return;
+    if (node->kind == K::OperatorFunctionDeclaration && !static_cast<nodes::OperatorFunctionDeclaration*>(node)->has_body()) return;
+    Scope* saved = m_current;
+    const bool saved_const = m_in_const_method;
+    nodes::ASTNode* saved_force = m_force_node;
+    const auto saved_catch = m_catch_depth;
+    nodes::ASTNode* saved_site = m_site;
+    m_current = sym->owner;
+    m_force_node = node;
+    m_catch_depth = 0;
+    build(node);
+    m_site = saved_site;
+    m_catch_depth = saved_catch;
+    m_force_node = saved_force;
+    m_in_const_method = saved_const;
+    m_current = saved;
+}
+
 int TypeWalker::call_object_constness(nodes::CallExpression* c) {
     if (!c || !c->m_callee) return -1;
     if (c->m_callee->kind == K::Identifier) return m_in_const_method ? 1 : 0;

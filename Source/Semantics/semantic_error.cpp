@@ -501,6 +501,12 @@ SemanticError SemanticError::not_a_constant(
     return make_and_report(reporter, file_id, line, ss.str());
 }
 
+SemanticError SemanticError::not_a_constant(
+    ErrorReporter& reporter, FileId file_id, std::size_t line, const std::string& why
+) {
+    return not_a_constant(reporter, file_id, line, why.c_str());
+}
+
 SemanticError SemanticError::fallthrough_at_end(ErrorReporter& reporter, FileId file_id, std::size_t line) {
     std::stringstream ss;
     ss << build_error_header(line, "Switch")

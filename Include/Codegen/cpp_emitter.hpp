@@ -59,6 +59,7 @@ struct LinkOptions {
 
     Output                             output = Output::Program;
     bool                               shared_definitions = false;
+    bool                               virtual_tables = false;
     std::function<bool(FileId)>        prebuilt;
     std::function<bool(FileId)>        pinned;
     std::function<std::string(FileId)> file_key;
@@ -371,6 +372,47 @@ private:
     }
 
     static const char* node_kind_name(const nodes::ASTNode* n);
+
+    bool baked_aggregate(const semantics::ConstValue& v, Type* t, const nodes::ASTNode* at, std::string& out);
+
+    struct ClosedFamily {
+        RecordInfo*              root = nullptr;
+        std::vector<RecordInfo*> members;
+        bool                     ok = true;
+    };
+
+    std::vector<std::unique_ptr<ClosedFamily>>                         m_families;
+    std::unordered_map<const RecordInfo*, ClosedFamily*>               m_family_of;
+    std::unordered_map<const RecordInfo*, RecordInfo*>                 m_poly_parent;
+    std::unordered_map<const RecordInfo*, std::vector<RecordInfo*>>    m_poly_children;
+    std::unordered_map<const RecordInfo*, std::uint64_t>               m_closed_first;
+    std::unordered_map<const RecordInfo*, std::uint64_t>               m_closed_last;
+    std::unordered_set<const RecordInfo*>                              m_polymorphic;
+    std::unordered_set<const RecordInfo*>                              m_derived_from;
+    std::unordered_set<const Sym*>                                     m_virtual_methods;
+    std::unordered_set<const Sym*>                                     m_overridden;
+    std::unordered_map<const Sym*, std::string>                        m_method_key;
+    bool                                                               m_impl_name = false;
+
+    void plan_hierarchies();
+    std::vector<RecordInfo*> record_bases(RecordInfo* r);
+    bool is_polymorphic_record(RecordInfo* r, std::unordered_map<const RecordInfo*, int>& seen);
+    bool derives_from(RecordInfo* d, RecordInfo* b, int depth = 0);
+    std::vector<std::pair<nodes::ASTNode*, Sym*>> record_methods(RecordInfo* r);
+    std::string method_key(RecordInfo* r, Sym* fn);
+    static bool is_virtual_decl(const nodes::ASTNode* n);
+    static bool is_abstract_decl(const nodes::ASTNode* n);
+    bool method_has_body(Sym* fn);
+    void scan_family_casts(nodes::ASTNode* n);
+    bool closed_record(const RecordInfo* r) const;
+    bool fam_root(const RecordInfo* r) const { auto it = m_family_of.find(r); return it != m_family_of.end() && it->second->root == r; }
+    bool closed_method(const Sym* fn) const;
+    bool final_record(RecordInfo* r);
+    bool final_method(RecordInfo* r, Sym* fn);
+    void emit_closed_definitions(CodeBuffer& os);
+    std::string impl_name(RecordInfo* owner, Sym* fn);
+
+    bool random_constant_init(nodes::ASTNode* decl, Sym* sym, Type* t, std::string& out);
 
     std::string fold(nodes::FoldExpression* f);
 

@@ -37,7 +37,7 @@ function main() -> int {
 } end function main
 ```
 
-This prints `3.1415926535897933 -0.03333333333333333333333333333333333`. `q` has every digit a `long double` can hold, and `r` is worked out to the current `BigFloat` [precision](math.md#precision).
+This prints `3.141592653589793 -0.03333333333333333333333333333333333`. `q` has every digit a `long double` can hold, and `r` is worked out to the current `BigFloat` [precision](math.md#precision).
 
 The type can be any float type, from `short short float` to `long long double`, or `std::math::BigFloat`.
 
@@ -75,7 +75,7 @@ function main() -> int {
 } end function main
 ```
 
-This prints `6.2831853071795864769252867665590056` and `0.5772156649015329`. The compiler works each one out with Fizmo to 2048 bits and rounds it to the type you asked for.
+This prints `6.283185307179586476925286766559006` and `0.577215664901533`. The compiler works each one out with Fizmo to 2048 bits and rounds it to the type you asked for.
 
 `std::math::BigFloat` constants and the numbered ones are still worked out while the program runs, since a `BigFloat`'s precision is only chosen then and the numbered ones take an index that can be a variable.
 

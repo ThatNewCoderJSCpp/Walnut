@@ -7,9 +7,9 @@ safe(compile) {
             public:
                 string: message;
 
-                constructor(string: m) : message = m { }
+                constexpr constructor(string: m) : message = m { }
 
-                function what(const self&) -> string {
+                constexpr function what(const self&) -> string {
                     return self.message;
                 } end function what
             } end class statistics_error
@@ -656,7 +656,7 @@ safe(compile) {
                 T: median;
                 T: q3;
 
-                function interquartile_range(const self&) -> T {
+                constexpr function interquartile_range(const self&) -> T {
                     return self.q3 - self.q1;
                 } end function interquartile_range
             } end struct Quartiles
@@ -670,11 +670,11 @@ safe(compile) {
                 T: q3;
                 T: maximum;
 
-                function range(const self&) -> T {
+                constexpr function range(const self&) -> T {
                     return self.maximum - self.minimum;
                 } end function range
 
-                function interquartile_range(const self&) -> T {
+                constexpr function interquartile_range(const self&) -> T {
                     return self.q3 - self.q1;
                 } end function interquartile_range
             } end struct FiveNumberSummary
@@ -691,11 +691,11 @@ safe(compile) {
                 T: intercept_standard_error;
                 unsigned long int: size = 0;
 
-                function predict(const self&, const T&: x) -> T {
+                constexpr function predict(const self&, const T&: x) -> T {
                     return self.intercept + self.slope * x;
                 } end function predict
 
-                function residual(const self&, const T&: x, const T&: y) -> T {
+                constexpr function residual(const self&, const T&: x, const T&: y) -> T {
                     return y - self.predict(x);
                 } end function residual
             } end struct LinearRegression
@@ -776,22 +776,22 @@ safe(compile) {
                 unsigned long int: size = 0;
                 unsigned long int: population = 0;
 
-                constructor() noexcept { }
+                constexpr constructor() noexcept { }
 
-                constructor(unsigned long int: success_count, unsigned long int: sample_size) noexcept : successes = success_count, size = sample_size { }
+                constexpr constructor(unsigned long int: success_count, unsigned long int: sample_size) noexcept : successes = success_count, size = sample_size { }
 
-                constructor(unsigned long int: success_count, unsigned long int: sample_size, unsigned long int: population_size) noexcept : successes = success_count, size = sample_size, population = population_size { }
+                constexpr constructor(unsigned long int: success_count, unsigned long int: sample_size, unsigned long int: population_size) noexcept : successes = success_count, size = sample_size, population = population_size { }
 
-                function with_population(const self&, unsigned long int: population_size) -> Proportion {
+                constexpr function with_population(const self&, unsigned long int: population_size) -> Proportion {
                     return Proportion(self.successes, self.size, population_size);
                 } end function with_population
 
-                function failures(const self&) noexcept -> unsigned long int {
+                constexpr function failures(const self&) noexcept -> unsigned long int {
                     return self.size - self.successes;
                 } end function failures
 
                 template <typename T = float>
-                function value(const self&) -> T {
+                constexpr function value(const self&) -> T {
                     return static_cast<T>(self.successes) / static_cast<T>(self.size);
                 } end function value
             } end struct Proportion
@@ -1133,7 +1133,7 @@ safe(compile) {
 
             template <typename T>
             requires Real<T>
-            function z_score(const T&: x, const T&: mean, const T&: standard_deviation) -> T {
+            constexpr function z_score(const T&: x, const T&: mean, const T&: standard_deviation) -> T {
                 return Native<T>::z_score(x, mean, standard_deviation);
             } end function z_score
 
@@ -1380,49 +1380,49 @@ safe(compile) {
 
             template <typename T>
             requires Real<T>
-            function critical_z(const T&: alpha, Tail: tail = Tail::two) -> T {
+            constexpr function critical_z(const T&: alpha, Tail: tail = Tail::two) -> T {
                 return Native<T>::critical_z(alpha, static_cast<unsigned int>(tail));
             } end function critical_z
 
             template <typename T>
             requires Real<T>
-            function critical_t(const T&: alpha, const T&: degrees_of_freedom, Tail: tail = Tail::two) -> T {
+            constexpr function critical_t(const T&: alpha, const T&: degrees_of_freedom, Tail: tail = Tail::two) -> T {
                 return Native<T>::critical_t(alpha, degrees_of_freedom, static_cast<unsigned int>(tail));
             } end function critical_t
 
             template <typename T>
             requires Real<T>
-            function critical_chi_squared(const T&: alpha, const T&: degrees_of_freedom) -> T {
+            constexpr function critical_chi_squared(const T&: alpha, const T&: degrees_of_freedom) -> T {
                 return Native<T>::critical_chi_squared(alpha, degrees_of_freedom);
             } end function critical_chi_squared
 
             template <typename T>
             requires Real<T>
-            function critical_f(const T&: alpha, const T&: numerator_df, const T&: denominator_df) -> T {
+            constexpr function critical_f(const T&: alpha, const T&: numerator_df, const T&: denominator_df) -> T {
                 return Native<T>::critical_f(alpha, numerator_df, denominator_df);
             } end function critical_f
 
             template <typename T>
             requires Real<T>
-            function z_star(const T&: confidence) -> T {
+            constexpr function z_star(const T&: confidence) -> T {
                 return Native<T>::z_star(confidence);
             } end function z_star
 
             template <typename T>
             requires Real<T>
-            function t_star(const T&: confidence, const T&: degrees_of_freedom) -> T {
+            constexpr function t_star(const T&: confidence, const T&: degrees_of_freedom) -> T {
                 return Native<T>::t_star(confidence, degrees_of_freedom);
             } end function t_star
 
             template <typename T>
             requires Real<T>
-            function z_statistic(const T&: estimate, const T&: null_value, const T&: standard_error) -> T {
+            constexpr function z_statistic(const T&: estimate, const T&: null_value, const T&: standard_error) -> T {
                 return Native<T>::z_statistic(estimate, null_value, standard_error);
             } end function z_statistic
 
             template <typename T>
             requires Real<T>
-            function t_statistic(const Sample<T>&: sample, const T&: null_mean) -> T {
+            constexpr function t_statistic(const Sample<T>&: sample, const T&: null_mean) -> T {
                 return Native<T>::t_statistic(sample, null_mean);
             } end function t_statistic
 
@@ -1520,25 +1520,25 @@ safe(compile) {
 
             template <typename T>
             requires Real<T>
-            function probability_of_union(const T&: a, const T&: b, const T&: both) -> T {
+            constexpr function probability_of_union(const T&: a, const T&: b, const T&: both) -> T {
                 return a + b - both;
             } end function probability_of_union
 
             template <typename T>
             requires Real<T>
-            function conditional_probability(const T&: both, const T&: given) -> T {
+            constexpr function conditional_probability(const T&: both, const T&: given) -> T {
                 return both / given;
             } end function conditional_probability
 
             template <typename T>
             requires Real<T>
-            function bayes(const T&: likelihood, const T&: prior, const T&: evidence) -> T {
+            constexpr function bayes(const T&: likelihood, const T&: prior, const T&: evidence) -> T {
                 return likelihood * prior / evidence;
             } end function bayes
 
             template <typename T>
             requires Real<T>
-            function complement(const T&: p) -> T {
+            constexpr function complement(const T&: p) -> T {
                 return static_cast<T>(1) - p;
             } end function complement
         } end namespace statistics

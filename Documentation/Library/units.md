@@ -6,7 +6,7 @@
 import module.units
 ```
 
-Everything is in the namespace `std::units`. Values are `float`.
+Everything is in the namespace `std::units`. Values are `float` unless you pick another number type; see [Number types](#number-types).
 
 ## A first example
 
@@ -46,6 +46,7 @@ A unit is a `Unit<L, M, T, I, K, N, J, A, Kind>`. The eight numbers are the powe
 | `kind_cast<kind::energy>(u)` | The unit as a different kind with the same dimension, when you mean it |
 | `Unit::dimension_text()` | The dimension in SI symbols, such as `m^2·kg·s^-2` for `EnergyUnit` |
 | `u.scale`, `u.offset` | The unit in SI base units: a value `x` in `u` is `x * scale + offset` |
+| `value_cast<long float>(u)` | The unit holding another number type (see [Number types](#number-types)) |
 
 A new unit can be built and given a name in one line. Made-up units work the same way:
 
@@ -63,7 +64,70 @@ const Unit<0, 3, -1, 0, 0, 0, 0, 1>: odd = mass::kilogram.pow<3>() * angle::degr
 | `scale_ratio(from, to)` | How many `to` make one `from` |
 | `same_dimension(a, b)`, `same_kind(a, b)` | Whether two units could be converted |
 
-The results are rounded to 33 significant digits, so that conversions such as 100 °C to °F come out as `212` instead of showing the last bits of float rounding.
+The results are rounded to 33 significant digits, so that conversions such as 100 °C to °F come out as `212` instead of showing the last bits of float rounding. With other number types they're rounded the same way, to two digits fewer than the type holds (see [Number types](#number-types)).
+
+## Number types
+
+Units and quantities work with any number type: `short float`, `float`, `long float`, `double` and the wider floats, the hardware types such as `std::hardware_double`, and integers. The number type is the last template argument, after the kind, and it is `float` when it's left out, so `LengthUnit`, `EnergyQuantity` and the rest are the `float` ones.
+
+```walnut
+import module.units
+import module.io
+
+using namespace std::units;
+
+function main() -> int {
+    auto: precise = quantity(static_cast<long float>(1) / static_cast<long float>(3), distance::kilometer);
+    std::io::println(precise.value_in(distance::meter));
+
+    const KindUnit<kind::length, std::hardware_double>: km = value_cast<std::hardware_double>(distance::kilometer);
+    KindQuantity<kind::length, std::hardware_double>: fast = quantity(static_cast<std::hardware_double>(1.5), km);
+
+    const KindUnit<kind::length, long float>: exact_mile{1609.344l, 0.0l};
+    std::io::println(convert(static_cast<long float>(1), exact_mile, value_cast<long float>(distance::meter)));
+    return 0;
+} end function main
+```
+
+| Written | Gives |
+|---|---|
+| `Unit<L, M, T, I, K, N, J, A, Kind, V>`, `KindUnit<Kind, V>`, `KindQuantity<Kind, V>`, `QuantityOf<SomeUnit, V>` | A unit or quantity that holds `V` |
+| `quantity(value, u)` | A quantity holding the value's type, so a `long float` value gives a `long float` quantity. An integer value takes the unit's type instead |
+| `convert(value, from, to)`, `to_base`, `from_base` | Work in the value's type, the same way |
+| `value_cast<V>(u)`, `value_cast<V>(q)` | The unit or quantity holding `V` instead |
+| `u.value_type`, `q.value_type` | The number type it holds |
+| `2 * u`, `u / 3`, `q * 0.5` | Any number can scale a unit or quantity, whatever type it holds |
+
+Two units or quantities have to hold the same type to be multiplied, divided, added or compared; `value_cast` one of them first. `convert` and `value_in` don't mind, because they work in the value's type.
+
+The named units such as `distance::mile` are `float` units, with about 34 significant digits. A value of a wider type converted with them is as exact as its type wherever the unit's numbers are whole (meters, kilometers, hours), and is rounded to the unit's precision otherwise, so `convert(1, distance::mile, distance::meter)` in `long float` gives `1609.344` and not `1609.34399999999999999999999999999998517...`. To go past a `float` unit's precision, make the unit in the wider type with a literal of that type, as `exact_mile` is above.
+
+## While compiling
+
+Units, quantities and conversions all work while compiling, so they can be `constexpr`, checked with `static_assert`, and used for array sizes and template arguments. The value worked out while compiling is the same one the program would get.
+
+```walnut
+import module.units
+import module.io
+
+using namespace std::units;
+
+constexpr EnergyUnit: newton_meter = force::newton * distance::meter;
+constexpr float: foot = convert(1.0, distance::foot, distance::meter);
+constexpr VelocityQuantity: speed = quantity(72.0, velocity::kilometers_per_hour);
+constexpr LengthQuantity: trip = speed * quantity(30.0, time::minute);
+
+static_assert(foot > 0.3047 && foot < 0.3049, "a foot in meters");
+static_assert(trip.value_in(distance::kilometer) == 36.0, "72 km/h for half an hour");
+
+function main() -> int {
+    array[static_cast<int>(trip.value_in(distance::kilometer))] float: marks;
+    std::io::println(countof(marks), " ", trip.value_in(distance::mile));
+    return 0;
+} end function main
+```
+
+This prints `36 22.3693629205440229062276306370795`.
 
 ## Quantities
 
@@ -201,29 +265,30 @@ Every public name in `units`, with its parameters and what it gives back. Overlo
 
 | Name | Parameters | Returns | What it does |
 |---|---|---|---|
-| `operator*` | `(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(float: k, const Unit<L, M, T, I, K, N, J, A, Q>&: u)`<br>`(const Unit<L, M, T, I, K, N, J, A, Q>&: u, float: k)`<br>`(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(const Quantity<L, M, T, I, K, N, J, A, Q>&: a, float: k)`<br>`(float: k, const Quantity<L, M, T, I, K, N, J, A, Q>&: a)` | `Unit<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2>`<br>`Unit<L, M, T, I, K, N, J, A, Q>`<br>`Quantity<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2>`<br>`Quantity<L, M, T, I, K, N, J, A, Q>` | A number times a unit or quantity, or two units or quantities multiplied, giving a composite of `kind::generic` |
-| `operator/` | `(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(const Unit<L, M, T, I, K, N, J, A, Q>&: u, float: k)`<br>`(float: k, const Unit<L, M, T, I, K, N, J, A, Q>&: u)`<br>`(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(const Quantity<L, M, T, I, K, N, J, A, Q>&: a, float: k)`<br>`(float: k, const Quantity<L, M, T, I, K, N, J, A, Q>&: a)` | `Unit<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2>`<br>`Unit<L, M, T, I, K, N, J, A, Q>`<br>`Unit<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>`<br>`Quantity<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2>`<br>`Quantity<L, M, T, I, K, N, J, A, Q>`<br>`Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>` | A unit or quantity divided by a number, or one divided by another, giving a composite |
-| `prefixed<L, M, T, I, K, N, J, A, Q>` | `(float: factor, const Unit<L, M, T, I, K, N, J, A, Q>&: base)` | `Unit<L, M, T, I, K, N, J, A, Q>` | A scaled unit, the same as `factor * base` |
+| `operator*` | `(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(S: k, const Unit<L, M, T, I, K, N, J, A, Q, V>&: u)`<br>`(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u, S: k)`<br>`(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a, S: k)`<br>`(S: k, const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a)` | `Unit<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2>`<br>`Unit<L, M, T, I, K, N, J, A, Q>`<br>`Quantity<L1 + L2, M1 + M2, T1 + T2, I1 + I2, K1 + K2, N1 + N2, J1 + J2, A1 + A2>`<br>`Quantity<L, M, T, I, K, N, J, A, Q>` | A number times a unit or quantity, or two units or quantities multiplied, giving a composite of `kind::generic` |
+| `operator/` | `(const Unit<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Unit<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u, S: k)`<br>`(S: k, const Unit<L, M, T, I, K, N, J, A, Q, V>&: u)`<br>`(const Quantity<L1, M1, T1, I1, K1, N1, J1, A1, Q1>&: a, const Quantity<L2, M2, T2, I2, K2, N2, J2, A2, Q2>&: b)`<br>`(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a, S: k)`<br>`(S: k, const Quantity<L, M, T, I, K, N, J, A, Q, V>&: a)` | `Unit<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2>`<br>`Unit<L, M, T, I, K, N, J, A, Q>`<br>`Unit<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>`<br>`Quantity<L1 - L2, M1 - M2, T1 - T2, I1 - I2, K1 - K2, N1 - N2, J1 - J2, A1 - A2>`<br>`Quantity<L, M, T, I, K, N, J, A, Q>`<br>`Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>` | A unit or quantity divided by a number, or one divided by another, giving a composite |
+| `prefixed<L, M, T, I, K, N, J, A, Q, V, S>` | `(S: factor, const Unit<L, M, T, I, K, N, J, A, Q, V>&: base)` | `Unit<L, M, T, I, K, N, J, A, Q, V>` | A scaled unit, the same as `factor * base` |
 | `kind_cast<Q2, L, M, T, I, K, N, J, A, Q>` | `(const Unit<L, M, T, I, K, N, J, A, Q>&: u)`<br>`(const ReciprocalUnit<L, M, T, I, K, N, J, A, Q>&: u)`<br>`(const Quantity<L, M, T, I, K, N, J, A, Q>&: q)` | `Unit<L, M, T, I, K, N, J, A, Q2>`<br>`ReciprocalUnit<L, M, T, I, K, N, J, A, Q2>`<br>`Quantity<L, M, T, I, K, N, J, A, Q2>` | A unit or quantity as another kind with the same dimension |
 | `Dimensioned<U>` (concept) | | `bool` | True for units and quantities |
 | `UnitLike<U>` (concept) | | `bool` | True for unit types |
 | `same_dimension<A, B>` | `(const A&: a, const B&: b)` | `bool` | Whether two units have the same dimension |
 | `same_kind<A, B>` | `(const A&: a, const B&: b)` | `bool` | Whether two units could be converted |
-| `convert<A, B>` | `(float: value, const A&: source, const B&: target)` | `float` | Converts a value between two units of the same dimension and compatible kinds; anything else doesn't compile |
-| `to_base<U>` | `(float: value, const U&: source)` | `float` | A value in `unit` converted to SI base units |
-| `from_base<U>` | `(float: base, const U&: target)` | `float` | A value in SI base units converted to `unit` |
-| `scale_ratio<A, B>` | `(const A&: source, const B&: target)` | `float` | How many `to` make one `from` |
-| `quantity<U>` | `(float: value, const U&: u)` | `detail::quantity_from<U::dims, U::kind_type>::type` | A quantity of `value` in `u`, kept in SI base units |
-| `value_in<L, M, T, I, K, N, J, A, Q, U>` | `(const Quantity<L, M, T, I, K, N, J, A, Q>&: q, const U&: u)` | `float` | A quantity's value in a compatible unit |
+| `convert<X, A, B>` | `(X: value, const A&: source, const B&: target)` | `X`, or the units' type for an integer `X` | Converts a value between two units of the same dimension and compatible kinds; anything else doesn't compile |
+| `to_base<X, U>` | `(X: value, const U&: source)` | `X`, or the unit's type for an integer `X` | A value in `unit` converted to SI base units |
+| `from_base<X, U>` | `(X: base, const U&: target)` | `X`, or the unit's type for an integer `X` | A value in SI base units converted to `unit` |
+| `scale_ratio<A, B>` | `(const A&: source, const B&: target)` | the units' common type | How many `to` make one `from` |
+| `quantity<X, U>` | `(X: value, const U&: u)` | `QuantityOf<U, X>` (the unit's type for an integer `X`) | A quantity of `value` in `u`, kept in SI base units |
+| `value_in<L, M, T, I, K, N, J, A, Q, V, U>` | `(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: q, const U&: u)` | `V` | A quantity's value in a compatible unit |
+| `value_cast<W>` | `(const Unit<L, M, T, I, K, N, J, A, Q, V>&: u)`<br>`(const ReciprocalUnit<L, M, T, I, K, N, J, A, Q, V>&: u)`<br>`(const Quantity<L, M, T, I, K, N, J, A, Q, V>&: q)` | the same with `W` | The unit or quantity holding another number type |
 | `operator+` | `(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b)` | `Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::add_kind<Q1, Q2>>>` | The sum of two quantities of the same dimension and compatible kinds |
 | `operator-` | `(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b)`<br>`(const Quantity<L, M, T, I, K, N, J, A, Q>&: a)` | `Quantity<L, M, T, I, K, N, J, A, detail::or_generic<detail::sub_kind<Q1, Q2>>>`<br>`Quantity<L, M, T, I, K, N, J, A, Q>` | The difference of two quantities; two temperature points give an interval |
 | `reciprocal<L, M, T, I, K, N, J, A, Q>` | `(const Quantity<L, M, T, I, K, N, J, A, Q>&: a)` | `Quantity<0 - L, 0 - M, 0 - T, 0 - I, 0 - K, 0 - N, 0 - J, 0 - A>` | A unit or quantity with the opposite powers |
 | `operator==` | `(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b)` | `bool` | True when the two are equal |
 | `operator<` | `(const Quantity<L, M, T, I, K, N, J, A, Q1>&: a, const Quantity<L, M, T, I, K, N, J, A, Q2>&: b)` | `bool` | True when this one comes before the other |
-| `KindUnit<Q>` (type) | | `detail::unit_from<Q::dims, Q>::type` | The unit type for a kind |
-| `KindReciprocalUnit<Q>` (type) | | `detail::reciprocal_from<Q::dims, Q>::type` | The reciprocal unit type for a kind |
-| `KindQuantity<Q>` (type) | | `detail::quantity_from<Q::dims, Q>::type` | The quantity type for a kind |
-| `QuantityOf<U>` (type) | | `detail::quantity_from<U::dims, U::kind_type>::type` | The quantity type for a unit type |
+| `KindUnit<Q, V = float>` (type) | | `detail::unit_from<Q::dims, Q, V>::type` | The unit type for a kind |
+| `KindReciprocalUnit<Q, V = float>` (type) | | `detail::reciprocal_from<Q::dims, Q, V>::type` | The reciprocal unit type for a kind |
+| `KindQuantity<Q, V = float>` (type) | | `detail::quantity_from<Q::dims, Q, V>::type` | The quantity type for a kind |
+| `QuantityOf<U, V = U::value_type>` (type) | | `detail::quantity_from<U::dims, U::kind_type, V>::type` | The quantity type for a unit type |
 | `DimensionlessUnit` (type) | | `KindUnit<kind::dimensionless>` | A unit of no dimension |
 | `LengthUnit` (type) | | `KindUnit<kind::length>` | A unit of length |
 | `MassUnit` (type) | | `KindUnit<kind::mass>` | A unit of mass |
@@ -380,49 +445,52 @@ Each of them has:
 | `parent` (type) | | `generic` | The kind it's a sub-kind of, or itself |
 | `interval` (type) | | `generic` | The kind of the difference between two of these |
 
-### `std::units::Unit<L, M, T, I, K, N, J, A, Q>` (struct)
+### `std::units::Unit<L, M, T, I, K, N, J, A, Q, V>` (struct)
 
 A unit: a scale and offset to SI base units, with its dimension and kind checked while compiling.
 
 | Member | Parameters | Returns | What it does |
 |---|---|---|---|
 | `kind_type` (type) | | `Q` | The unit's kind |
+| `value_type` (type) | | `V` | The number type it holds (`float` unless given) |
 | `dims` (type) | | `Dims<L, M, T, I, K, N, J, A>` | The unit's dimension |
-| `scale` (field) | | `float` | How many SI base units one of these is |
-| `offset` (field) | | `float` | The zero-point offset, for temperature points |
-| `to_base` | `(float: x)` | `float` | A value in this unit in SI base units |
-| `from_base` | `(float: b)` | `float` | A value in SI base units in this unit |
+| `scale` (field) | | `V` | How many SI base units one of these is |
+| `offset` (field) | | `V` | The zero-point offset, for temperature points |
+| `to_base` | `(V: x)` | `V` | A value in this unit in SI base units |
+| `from_base` | `(V: b)` | `V` | A value in SI base units in this unit |
 | `has_offset` | `()` | `bool` | Whether it has a zero-point offset |
 | `as_generic` | `()` | `Unit<L, M, T, I, K, N, J, A>` | The unit with its kind dropped |
 | `pow<P>` | `()` | `Unit<L * P, M * P, T * P, I * P, K * P, N * P, J * P, A * P, detail::pow_kind<Q, P>>` | The unit to a power; 2 of a length is an area |
 | `dimension_text` (static) | `()` | `string` | The dimension in SI symbols, such as `m^2·kg·s^-2` |
 | `operator Unit<L, M, T, I, K, N, J, A, Q2>` | `()` | `Unit<L, M, T, I, K, N, J, A, Q2>` | Converts a generic unit to a named kind of the same dimension |
 
-### `std::units::ReciprocalUnit<L, M, T, I, K, N, J, A, Q>` (struct)
+### `std::units::ReciprocalUnit<L, M, T, I, K, N, J, A, Q, V>` (struct)
 
 A unit with the opposite powers of another, such as hertz from seconds.
 
 | Member | Parameters | Returns | What it does |
 |---|---|---|---|
 | `kind_type` (type) | | `Q` | The unit's kind |
+| `value_type` (type) | | `V` | The number type it holds (`float` unless given) |
 | `dims` (type) | | `Dims<L, M, T, I, K, N, J, A>` | The unit's dimension |
-| `scale` (field) | | `float` | How many SI base units one of these is |
-| `to_base` | `(float: x)` | `float` | A value in this unit in SI base units |
-| `from_base` | `(float: b)` | `float` | A value in SI base units in this unit |
+| `scale` (field) | | `V` | How many SI base units one of these is |
+| `to_base` | `(V: x)` | `V` | A value in this unit in SI base units |
+| `from_base` | `(V: b)` | `V` | A value in SI base units in this unit |
 | `has_offset` | `()` | `bool` | Always false |
 | `dimension_text` (static) | `()` | `string` | The dimension in SI symbols |
 | `operator ReciprocalUnit<L, M, T, I, K, N, J, A, Q2>` | `()` | `ReciprocalUnit<L, M, T, I, K, N, J, A, Q2>` | Converts a generic reciprocal unit to a named kind |
 
-### `std::units::Quantity<L, M, T, I, K, N, J, A, Q>` (struct)
+### `std::units::Quantity<L, M, T, I, K, N, J, A, Q, V>` (struct)
 
 A value with a unit, stored in SI base units.
 
 | Member | Parameters | Returns | What it does |
 |---|---|---|---|
 | `kind_type` (type) | | `Q` | The quantity's kind |
+| `value_type` (type) | | `V` | The number type it holds (`float` unless given) |
 | `dims` (type) | | `Dims<L, M, T, I, K, N, J, A>` | Its dimension |
-| `base` (field) | | `float` | The value in SI base units |
-| `value_in<U>` | `(const U&: u)` | `float` | The value in a compatible unit |
+| `base` (field) | | `V` | The value in SI base units |
+| `value_in<U>` | `(const U&: u)` | `V` | The value in a compatible unit |
 | `as_generic` | `()` | `Quantity<L, M, T, I, K, N, J, A>` | The quantity with its kind dropped |
 | `dimension_text` (static) | `()` | `string` | The dimension in SI symbols |
 | `to_string` | `()` | `string` | The base value and its dimension, such as `20 m^2·kg·s^-2` |

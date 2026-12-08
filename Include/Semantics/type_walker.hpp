@@ -359,17 +359,20 @@ private:
 
     static inline std::unordered_map<Symbol*, DeferredBody> m_deferred;
     static inline std::unordered_set<Symbol*> m_requested;
+    static inline std::unordered_set<const nodes::ASTNode*> m_walked_bodies;
 
 public:
     static void reset_deferred_bodies() {
         m_deferred.clear();
         m_requested.clear();
+        m_walked_bodies.clear();
     }
 
 private:
     nodes::ASTNode* m_force_node = nullptr;
     bool defer_member_body(nodes::ASTNode* node, Symbol* sym, bool has_body, bool eager);
     void ensure_member_body(Symbol* sym);
+    void ensure_constant_body(Symbol* sym);
     bool in_friend_body() const;
     Scope* qualified_base_scope(Scope* rs, Symbol* q, int depth);
     void check_brace_init(nodes::BraceInitializerList* list, Type* target, nodes::ASTNode* site);
@@ -524,6 +527,7 @@ private:
     void check_arg_bindings(nodes::CallExpression* c, const std::vector<ParamShape>& shapes);
 
     void check_constant_init(nodes::VariableDeclaration* v, Type* target);
+    std::string not_constant_reason(const std::string& base);
 
     enum class OperandClass : std::uint8_t { Unknown, Int, Char, Float, Bool, String, Pointer, Null, Enum, Other, Special };
 

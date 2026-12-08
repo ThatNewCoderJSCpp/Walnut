@@ -50,6 +50,7 @@ void print_usage(std::ostream& os) {
           "  -D <name>[=value]  define a preprocessor macro\n"
           "  -O0 -O1 -O2 -O3    optimization level for the C++ compiler (default -O2, or -O0 with -g)\n"
           "  --lto              optimize across the whole program at link time (-flto); slower to build, faster to run\n"
+          "  --virtual-tables   keep C++ virtual tables for virtual methods instead of Walnut's tag dispatch and automatic final\n"
           "  --native           compile for this computer's CPU (-march=native), using every instruction it has;\n"
           "                     the program may not run on an older CPU\n"
           "  --release          -O2 with --lto, the fastest combination for most programs\n"
@@ -363,6 +364,7 @@ bool parse_args(int argc, char** argv, Options& o, int& exit_code) {
         }
         else if (a == "-O0" || a == "-O1" || a == "-O2" || a == "-O3" || a == "-Os") { o.opt = a; o.opt_set = true; }
         else if (a == "--lto")         o.lto = true;
+        else if (a == "--virtual-tables") o.virtual_tables = true;
         else if (a == "--native")      o.native_cpu = true;
         else if (a == "--release")     { o.opt = "-O2"; o.opt_set = true; o.lto = true; }
         else if (a == "-g")            o.debug = DebugMode::Walnut;
@@ -823,6 +825,7 @@ bool generate(const Options& o, std::string& cpp, walnut::codegen::SplitProgram*
     g_lib.used = index.used();
     g_lib.std_prebuilt = std_is_prebuilt;
     emitter.link.output = emitter_output(o);
+    emitter.link.virtual_tables = o.virtual_tables;
     emitter.link.shared_definitions = o.out_kind != Output::Program || std_is_prebuilt || !g_lib.used.empty() || links_native_binaries(o);
     emitter.link.prebuilt = [prebuilt](walnut::FileId f) { return f < prebuilt.size() && prebuilt[f]; };
     emitter.link.pinned = [library_file, &o](walnut::FileId f) { return library_file(f) || o.out_kind != Output::Program; };

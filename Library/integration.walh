@@ -9,9 +9,9 @@ safe(compile) {
             public:
                 string: message;
 
-                constructor(string: m) : message = m { }
+                constexpr constructor(string: m) : message = m { }
 
-                function what(const self&) -> string {
+                constexpr function what(const self&) -> string {
                     return self.message;
                 } end function what
             } end class integration_error
@@ -26,7 +26,7 @@ safe(compile) {
             hidden namespace detail {
                 template <typename T>
                 requires std::symbolic::Real<T>
-                function finite(const T&: value) -> bool {
+                constexpr function finite(const T&: value) -> bool {
                     if constexpr (std::traits::is_builtin_float<T>) then {
                         return std::core::is_finite(value);
                     } else then {
@@ -34,7 +34,7 @@ safe(compile) {
                     }
                 } end function finite
 
-                function check_steps(const string&: what, unsigned long int: steps) -> void {
+                constexpr function check_steps(const string&: what, unsigned long int: steps) -> void {
                     if (steps <= 0) then {
                         throw std::errors::integration_error(static_cast<string>(`${what}: the number of steps must be positive, not ${steps}`));
                     }
@@ -42,7 +42,7 @@ safe(compile) {
 
                 template <typename T>
                 requires std::symbolic::Real<T>
-                function check_tolerance(const string&: what, const T&: tolerance) -> void {
+                constexpr function check_tolerance(const string&: what, const T&: tolerance) -> void {
                     if (!(tolerance > T(0))) then {
                         throw std::errors::integration_error(static_cast<string>(`${what}: the tolerance must be positive`));
                     }
@@ -96,7 +96,7 @@ safe(compile) {
 
                 template <typename T>
                 requires std::symbolic::Real<T>
-                function legendre_rule(unsigned long int: points) -> Rule<T> {
+                constexpr function legendre_rule(unsigned long int: points) -> Rule<T> {
                     Rule<T>: rule;
                     rule.count = points;
                     const T: one = T(1);
@@ -182,7 +182,7 @@ safe(compile) {
 
                 template <typename T>
                 requires std::symbolic::Real<T>
-                function magnitude(const T&: v) -> T {
+                constexpr function magnitude(const T&: v) -> T {
                     return v < T(0) ? -v : v;
                 } end function magnitude
 

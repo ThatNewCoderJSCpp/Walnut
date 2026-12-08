@@ -20,9 +20,10 @@ Everything in `math` is in the namespace `std::math`.
 8. [BigFloat](#bigfloat)
 9. [BigComplex](#bigcomplex)
 10. [Complex](#complex)
-11. [Special results](#special-results)
-12. [Errors](#errors)
-13. [Differences from C++](#differences-from-c)
+11. [While compiling](#while-compiling)
+12. [Special results](#special-results)
+13. [Errors](#errors)
+14. [Differences from C++](#differences-from-c)
 
 ## A first example
 
@@ -171,7 +172,7 @@ function main() -> int {
 } end function main
 ```
 
-This prints the square root of 2 to 50 digits, then `1.414213562 1`, then `1.3333333333333333333333333333333333`.
+This prints the square root of 2 to 50 digits, then `1.414213562 1`, then `1.333333333333333333333333333333333`.
 
 | | |
 |---|---|
@@ -254,6 +255,29 @@ This prints `3 + 4i 5 6 + 8i 2i`.
 | `to_string()` | The number as `re + imi` |
 | `is_zero()`, `is_real()`, `is_imaginary()`, `is_finite()` | Tests |
 | `+`, `-`, `*`, `/`, `+=`, `-=`, `*=`, `/=`, `==`, `!=` | Arithmetic; `+`, `-`, `*` and `/` also take a `T` on the right |
+
+## While compiling
+
+These functions are `constexpr`, so they work in `constexpr` values, `static_assert`, array sizes and template arguments: `abs`, `floor`, `ceiling` (and `ceil`), `round`, `trunc`, `sqrt`, `cbrt`, `hypot`, `exp`, `ln` (and `log(x)`), `log(x, base)`, `log2`, `log10`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `pow` and `fmod`. They work on every built-in float width and on integers, and give the same result the program gets when it runs. The other functions, and `BigFloat`, `BigComplex` and `Complex`, only run in the program.
+
+```walnut
+import module.math
+import module.io
+
+constexpr float: root = std::math::sqrt(2.0);
+constexpr float: wave = std::math::sin(0.5) + std::math::cos(0.5);
+constexpr int: steps = static_cast<int>(std::math::ceiling(std::math::log10(12345.0)));
+
+static_assert(steps == 5, "worked out while compiling");
+
+function main() -> int {
+    array[steps] float: digits;
+    std::io::println(root, " ", countof(digits));
+    return 0;
+} end function main
+```
+
+This prints `1.414213562373095048801688724209698 5`.
 
 ## Special results
 
