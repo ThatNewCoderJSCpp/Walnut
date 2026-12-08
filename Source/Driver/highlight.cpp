@@ -2677,9 +2677,20 @@ bool signature_callable(const S::Symbol* s) {
     return s->decl->kind == K::ConstructorDeclaration;
 }
 
+const S::Scope* constructed_scope(CompilerPipeline& compiler, const Site& site, const S::Scope* scope, const CompletionRequest& request) {
+    if (request.constructed.empty()) return nullptr;
+    CompletionRequest type_request;
+    type_request.callee = request.constructed;
+    type_request.qualifier = request.constructed_qualifier;
+    type_request.mode = request.constructed_qualifier.empty() ? CompletionRequest::Mode::Name : CompletionRequest::Mode::Scope;
+    const S::Symbol* type = follow(signature_target(compiler, site, scope, type_request));
+    if (!type) return nullptr;
+    if (type->kind == S::SymbolKind::Type) return type->inner_scope;
+    if (type->kind == S::SymbolKind::TypeAlias && type->bound_type) return S::record_scope_of(type->bound_type, compiler.mutable_types());
+    return nullptr;
+}
+
 std::string signature_json(CompilerPipeline& compiler, const Site& site, const S::Scope* scope, const CompletionRequest& request) {
-    const S::Symbol* raw = signature_target(compiler, site, scope, request);
-    const S::Symbol* named = follow(raw);
     std::vector<const S::Symbol*> set;
     const auto add_chain = [&set](const S::Symbol* first) {
         for (const S::Symbol* o = first; o; o = o->next_overload) {
@@ -2688,7 +2699,11 @@ std::string signature_json(CompilerPipeline& compiler, const Site& site, const S
             if (std::find(set.begin(), set.end(), f) == set.end()) set.push_back(f);
         }
     };
-    if (named && named->kind == S::SymbolKind::Type && named->inner_scope) add_chain(named->inner_scope->find_local("constructor"));
+    const S::Scope* constructed = constructed_scope(compiler, site, scope, request);
+    const S::Symbol* raw = constructed ? nullptr : signature_target(compiler, site, scope, request);
+    const S::Symbol* named = follow(raw);
+    if (constructed) add_chain(constructed->find_local("constructor"));
+    else if (named && named->kind == S::SymbolKind::Type && named->inner_scope) add_chain(named->inner_scope->find_local("constructor"));
     else if (named && signature_callable(named)) {
         if (raw && raw->owner) add_chain(raw->owner->find_local(raw->name));
         if (named->owner) add_chain(named->owner->find_local(named->name));

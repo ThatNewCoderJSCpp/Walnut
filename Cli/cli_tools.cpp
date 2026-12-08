@@ -66,6 +66,40 @@ std::string completion_pass(const Options& o, std::string text, std::string_view
     return walnut::driver::complete_json(compiler, placeholder, request);
 }
 
+void declared_type(const std::string& text, std::size_t line_start, std::size_t name_start, std::string& type, std::vector<std::string>& qualifier) {
+    std::size_t i = name_start;
+    while (i > line_start && (text[i - 1] == ' ' || text[i - 1] == '\t')) --i;
+    if (i <= line_start || text[i - 1] != ':') return;
+    if (i >= line_start + 2 && text[i - 2] == ':') return;
+    --i;
+    while (i > line_start && (text[i - 1] == ' ' || text[i - 1] == '\t')) --i;
+    if (i > line_start && text[i - 1] == '>') {
+        int depth = 0;
+        while (i > line_start) {
+            const char c = text[i - 1];
+            if (c == '>') ++depth;
+            else if (c == '<' && --depth == 0) break;
+            --i;
+        }
+        if (depth != 0 || i <= line_start) return;
+        --i;
+        while (i > line_start && (text[i - 1] == ' ' || text[i - 1] == '\t')) --i;
+    }
+    std::vector<std::string> parts;
+    while (i > line_start) {
+        std::size_t w = i;
+        while (w > line_start && completion_ident(text[w - 1])) --w;
+        if (w == i || std::isdigit(static_cast<unsigned char>(text[w]))) break;
+        parts.insert(parts.begin(), text.substr(w, i - w));
+        if (w < line_start + 2 || text.compare(w - 2, 2, "::") != 0) break;
+        i = w - 2;
+    }
+    if (parts.empty()) return;
+    type = parts.back();
+    parts.pop_back();
+    qualifier = std::move(parts);
+}
+
 int complete(const Options& o) {
     std::string text;
     if (o.from_stdin) {
@@ -106,6 +140,7 @@ int complete(const Options& o) {
             std::cout.flush();
             return 0;
         }
+        declared_type(text, line_start, start, request.constructed, request.constructed_qualifier);
     }
     std::size_t before = start;
     auto ends_with = [&](std::string_view s) { return before >= line_start + s.size() && std::string_view(text).substr(before - s.size(), s.size()) == s; };
