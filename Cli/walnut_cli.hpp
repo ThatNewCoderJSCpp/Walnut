@@ -194,6 +194,7 @@ struct LibraryState {
     std::vector<std::string>                           std_files;
     std::vector<std::string>                           loaded_std;
     std::vector<walnut::build::LibrarySource>          own_sources;
+    std::vector<std::pair<std::string, std::string>>   expects;
     std::vector<std::string>                           dropped_inputs;
     bool                                               std_prebuilt = false;
 };

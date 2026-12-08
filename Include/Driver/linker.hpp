@@ -88,6 +88,7 @@ private:
     bool try_bind(const Pending& p);
 
     bool bind_named(const Pending& p, const nodes::ImportExportItem& it, semantics::Symbol* ph, const UnitFrontResult& tgt);
+    void bind_dyn_twin(semantics::Symbol* target, semantics::Scope* into, std::string_view local);
 
     bool bind_file(const Pending& p, semantics::Symbol* ph, const UnitFrontResult& tgt);
 

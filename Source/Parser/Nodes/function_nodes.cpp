@@ -240,6 +240,8 @@ ASTNode* FunctionDeclaration::clone_into(Arena& a) const {
     if (lazy_member_clone_depth() > 0) c->pending_body = m_body ? m_body : pending_body;
     c->m_is_specialization = m_is_specialization;
     c->m_spec_args         = clone_targs(m_spec_args, a);
+    c->expects_probe       = expects_probe;
+    c->is_expects_probe    = is_expects_probe;
     c->m_lowered_operator  = m_lowered_operator;
     c->hoisted_friend      = hoisted_friend;
     c->native_name         = native_name;

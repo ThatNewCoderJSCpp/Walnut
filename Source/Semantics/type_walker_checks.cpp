@@ -104,6 +104,7 @@ void TypeWalker::check_view_source(nodes::ASTNode* expr, Type* from, Type* to, n
 
 void TypeWalker::check_binding(nodes::ASTNode* expr, Type* from, Type* to, nodes::ASTNode* site, bool check_rvalue_refs) {
     if (!from || !to) return;
+    if (site && check_dyn_binding(expr, from, to, site)) return;
     if (constant_fits(expr, from, to)) return;
 
     if (is_dynamic_t(to) && !to->is_reference() && !from->is_error() && !from->is_dependent() && rank_conversion(from, to, m_types) == ConversionRank::None) {

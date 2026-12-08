@@ -28,16 +28,17 @@ This file describes the language itself. Walnut's library is documented separate
 18. [Classes and structs](#classes-and-structs)
 19. [Copying and moving](#copying-and-moving)
 20. [Inheritance](#inheritance)
-21. [Operator overloading](#operator-overloading)
-22. [Compile-time code](#compile-time-code)
-23. [Type operations and traits](#type-operations-and-traits)
-24. [Namespaces](#namespaces)
-25. [Files, imports and modules](#files-imports-and-modules)
-26. [Calling C and C++](#calling-c-and-c)
-27. [The preprocessor](#the-preprocessor)
-28. [Safe code](#safe-code)
-29. [The command line](#the-command-line)
-30. [Left out on purpose](#left-out-on-purpose)
+21. [Interfaces](#interfaces)
+22. [Operator overloading](#operator-overloading)
+23. [Compile-time code](#compile-time-code)
+24. [Type operations and traits](#type-operations-and-traits)
+25. [Namespaces](#namespaces)
+26. [Files, imports and modules](#files-imports-and-modules)
+27. [Calling C and C++](#calling-c-and-c)
+28. [The preprocessor](#the-preprocessor)
+29. [Safe code](#safe-code)
+30. [The command line](#the-command-line)
+31. [Left out on purpose](#left-out-on-purpose)
 
 ## A first program
 
@@ -2329,6 +2330,51 @@ Here `result` is `6` and `safe` is `true`.
 
 **Overloading on `const`.** A method can have a `const` and a non-`const` version with the same parameters, such as `function at(long int: i) const -> const T&` and `function at(long int: i) -> T&`. A `const` object calls the `const` one; any other object calls the non-`const` one.
 
+### Checking arguments with expects
+
+`expects(condition, error)` at the start of a body says what the arguments have to be. When the condition is false, the function throws `error`:
+
+```walnut
+class crypto_error {
+public:
+    string: message;
+    constexpr constructor(string: m) : message = m { }
+} end class crypto_error
+
+enum Algorithm { sha256, sha512, md5 }
+
+function make_password(unsigned long int: length) -> string {
+    expects(length >= 8, "a password needs at least 8 characters");
+    return "password";
+} end function make_password
+
+function hkdf(Algorithm: algorithm, unsigned int: rounds) -> int {
+    expects(algorithm == Algorithm::sha256 || algorithm == Algorithm::sha512, crypto_error("hkdf works with sha256 or sha512"));
+    expects(rounds > 0);
+    return 1;
+} end function hkdf
+
+function main() -> int {
+    int: a = hkdf(Algorithm::sha256, 3);
+    return 0;
+} end function main
+```
+
+**Checked while compiling.** When a call passes values the compiler knows (literals, `constexpr` values, enum constants), the condition is worked out at that call. A call that breaks it is a compile error at the call, not an exception later:
+
+```
+this call to 'make_password' breaks its 'expects(length >= 8)', so it would throw 'precondition_error': "a password needs at least 8 characters"
+```
+
+A call whose values are only known at run time, such as `make_password(n)` with `n` read from input, is checked when it runs, and throws.
+
+- The second argument is what gets thrown: any value, such as `crypto_error("...")`. A string on its own throws a [`std::errors::precondition_error`](Documentation/Library/core.md#errors) with that message, and leaving it out gives one whose message shows the condition, such as `expects failed: rounds > 0`.
+- `expects` goes at the start of a function, method, constructor or operator body, before any other statement, and there can be several. Anywhere else it's an error, because a check further down isn't about the arguments any more.
+- The condition can use the parameters, constants and `constexpr` functions. Parts that need the object (`self.size`) or a variable are only checked at run time.
+- Because a failed check throws, a `noexcept` function can't use `expects`.
+- Inside a `constexpr` function, a failed `expects` while compiling is a compile error with its message; see [Exceptions while compiling](#exceptions-while-compiling).
+- Calls into a [library](#libraries-and-object-files) are checked too. A header that holds the code has its `expects` in it already. For a function the header only declares with `extern` (or a method defined outside its class), `walnut build -c`, `--static` and `--shared` copy its `expects` into the library's `.walnut` file, and a program that uses the library checks its calls against them. An `expects` that uses names from inside a class other than its parameters stays a run-time check there.
+
 ### Memoized functions
 
 `memo` (or `memoize`) after the parameter list makes a function remember its results. The first call with some arguments runs the body and keeps the result; a later call with arguments that are `==` to those gets the kept result without running the body. Recursive calls go through the same memory, so a memo `fib` is fast with no extra code:
@@ -2407,7 +2453,7 @@ Any value can be thrown: a number, a string or an object.
 - `catch (T: name)` catches values of type `T`. `catch (const T&: e)` avoids a copy.
 - `catch (...)` catches anything, and must come last.
 - `throw;` on its own rethrows the exception currently being handled.
-- The library's exceptions are in the namespace `std::errors`: [`collection_error`](Documentation/Library/collections.md#errors) from `collections`, [`format_error`](Documentation/Library/io.md) and [`input_error`](Documentation/Library/io.md#reading-input) from `io`, [`pointer_error`](Documentation/Library/memory.md#errors) and [`arena_error`](Documentation/Library/memory.md#errors) from `memory`, [`optional_error`](Documentation/Library/optional.md#errors) from `optional`, [`linalg_error`](Documentation/Library/linalg.md) from `linalg`, [`statistics_error`](Documentation/Library/statistics.md) from `statistics`, [`graph_error`](Documentation/Library/graphs.md) from `graphs`, [`time_error`](Documentation/Library/time.md) from `time`, [`network_error`](Documentation/Library/networking.md) from `networking`, [`crypto_error`](Documentation/Library/crypto.md) from `crypto`, [`audio_error`](Documentation/Library/audio.md#errors) from `audio` and [`video_error`](Documentation/Library/video.md#errors) from `video`. Each has `what()`, which gives the message.
+- The library's exceptions are in the namespace `std::errors`: [`collection_error`](Documentation/Library/collections.md#errors) from `collections`, [`format_error`](Documentation/Library/io.md) and [`input_error`](Documentation/Library/io.md#reading-input) from `io`, [`pointer_error`](Documentation/Library/memory.md#errors) and [`arena_error`](Documentation/Library/memory.md#errors) from `memory`, [`optional_error`](Documentation/Library/optional.md#errors) from `optional`, [`linalg_error`](Documentation/Library/linalg.md) from `linalg`, [`statistics_error`](Documentation/Library/statistics.md) from `statistics`, [`graph_error`](Documentation/Library/graphs.md) from `graphs`, [`time_error`](Documentation/Library/time.md) from `time`, [`network_error`](Documentation/Library/networking.md) from `networking`, [`crypto_error`](Documentation/Library/crypto.md) from `crypto`, [`precondition_error`](Documentation/Library/core.md#errors) from a failed [`expects`](#checking-arguments-with-expects), [`audio_error`](Documentation/Library/audio.md#errors) from `audio` and [`video_error`](Documentation/Library/video.md#errors) from `video`. Each has `what()`, which gives the message.
 - `noexcept(expression)` is `true` when the expression can't throw.
 
 ```walnut
@@ -3647,6 +3693,117 @@ Here `seven` is `7`, `hi` is `"hi"` and `two` is `2`.
 
 **Member templates.** Methods can be templates.
 
+## Interfaces
+
+An interface lists methods that a class promises to have. Some of them can have a body, which a class gets for free unless it writes its own. A class names its interfaces with `implements`:
+
+```walnut
+import module.io
+
+interface Shape {
+    function area(const self&) -> int;
+    function name(const self&) -> string;
+
+    function describe(const self&) -> string {
+        return self.name() + " with area " + self.area().to_string();
+    } end function describe
+} end interface Shape
+
+class Square implements Shape {
+public:
+    int: side = 3;
+    function area(const self&) -> int { return self.side * self.side; } end function area
+    function name(const self&) -> string { return "square"; } end function name
+} end class Square
+
+class Circle implements Shape {
+public:
+    int: r = 2;
+    function area(const self&) -> int { return 3 * self.r * self.r; } end function area
+    function name(const self&) -> string { return "circle"; } end function name
+    function describe(const self&) -> string { return "a circle"; } end function describe
+} end class Circle
+
+template <Shape T>
+function total(const T&: a, const T&: b) -> int {
+    return a.area() + b.area();
+} end function total
+
+function show(dyn Shape: s) -> void {
+    std::io::println(s.describe());
+} end function show
+
+function main() -> int {
+    Square: sq;
+    Circle: ci;
+    int: both = total(sq, sq);
+    show(sq);
+    show(ci);
+    return 0;
+} end function main
+```
+
+Here `both` is `18`, and the program prints `square with area 9` and `a circle`.
+
+**Declaring an interface**
+- An interface holds only methods. A method that ends with `;` is required. A method with a body is a default.
+- Every method needs a written return type (`-> int`, `-> void`), because `dyn` calls it without seeing the class.
+- The receiver says how the method uses the object, as for [receivers](#receivers): `const self&` only reads it, `self&` can change it.
+- Interface methods are all public. They can't be `static`, `virtual`, templates or operators, can't take variadic parameters, and can't be overloaded, so each name appears once.
+- `interface Solid extends Shape, Named` builds on other interfaces. `Solid` has their methods too, and a class that implements `Solid` also implements `Shape` and `Named`. A method from a base can be listed again with the same parameters and return type, for example to give it a default.
+- An interface is declared at file or namespace level, and closes with `end interface Name`. It can't be a template yet.
+
+**Implementing an interface**
+- `class Name implements A, B` goes after `inherits` when the class has bases: `class Square inherits Base implements Shape`. Structs can implement interfaces too.
+- Each required method has to be there, public, with the same parameters and return type. A method the interface promises only reads the object (`const self&`) has to be `const` in the class too. A method the interface lets change the object can be either. The compiler names what is missing or different:
+
+  ```
+  'Bad' doesn't fit interface 'Shape': its 'area' returns 'long int', but the interface needs 'int'
+  ```
+
+- A default the class doesn't write itself is copied into the class and checked there, so `self.area()` calls the class's own `area`. Write names from the interface's namespace in full inside a default, since the default is checked where the class is.
+- A class that writes its own method with the same name as a default replaces it. So does a method the class inherits from a base class.
+- If two interfaces give a class two different defaults with the same name, the class has to write its own.
+- A class that inherits from a class that implements an interface implements it too.
+- A C++ class in an extern block can't implement an interface yet. Wrap it in a Walnut class that holds it.
+
+**Using an interface in templates.** The interface's name is also a [concept](#concepts) that is `true` for every class that implements it: `template <Shape T>`, `requires Shape<T>` and `static_assert(Shape<Square>, "...")` all work. A template is compiled for each class it's used with, so the calls go straight to that class's methods and can be inlined.
+
+**`dyn`.** `dyn Shape` holds any object whose class implements `Shape`, and calls its methods:
+
+```walnut
+interface Counter {
+    function get(const self&) -> int;
+    function add(self&, int: by) -> void;
+} end interface Counter
+
+struct Tally implements Counter {
+    int: n = 0;
+    function get(const self&) -> int { return self.n; } end function get
+    function add(self&, int: by) -> void { self.n += by; } end function add
+} end struct Tally
+
+function main() -> int {
+    Tally: t;
+    dyn Counter: c = t;
+    c.add(5);
+    array[2] dyn Counter: both = {t, c};
+    both[1].add(1);
+    int: n = t.get();
+    return 0;
+} end function main
+```
+
+Here `n` is `6`: `c` and `both[1]` both point at `t`.
+
+- A `dyn` points at the object; it doesn't copy it. It is the size of a pointer and a small number, and copying it copies the pointer, as a reference would. The object has to outlive it.
+- It is made from a variable or another lvalue. A temporary such as `Tally()` is an error, because it would be gone after the line.
+- A `const` object can only go into a `dyn` whose methods are all `const self&`, so nothing can change it through the `dyn`.
+- A `dyn Solid` converts to a `dyn Shape` when `Solid` extends `Shape`, and `dyn Shape` counts as a `Shape` for templates.
+- A class doesn't change when it implements an interface: it gets no virtual table pointer, and its objects keep their size. Walnut sees every class the program puts into a `dyn`, so a call through `dyn` is a `switch` on that small number that calls the class's method directly, which the C++ compiler can inline, the same as [virtual methods](#inheritance).
+- A `dyn` made with no object (`dyn Shape: s;`) points at nothing, and calling a method on it stops the program.
+- Importing an interface by name (`import Shape from "shapes.wal"`) also brings in `dyn Shape`.
+
 ## Operator overloading
 
 An operator is written `operator(symbol) function(parameters) -> result { ... }`. Write it inside a class to make it a member, or at file or namespace level to make it a free function.
@@ -3991,6 +4148,8 @@ The full list, and how a missing answer behaves, is in [Extending a trait](Docum
 
 **`static_assert(condition, "message")`** stops compilation when the condition is false. The message is required.
 
+**What runs while compiling.** A `constexpr` function can use variables, `if`, every loop (`for`, `for ... in`, `while`, `do ... while`), `switch`, labelled `break` and `continue`, `repeat`, `goto` and `label`, and [exceptions](#exceptions-while-compiling). One evaluation can take at most 1,000,000 steps, which stops a loop that never ends.
+
 **`if constexpr`** keeps only the branch whose condition is true, so the other branches may contain code that wouldn't compile for this type.
 
 **Random values while compiling.** `std::random`'s functions work here too: `constexpr int: roll = std::random::random_int(1, 6);` picks a number with a cryptographically secure generator while compiling and builds it into the program. See [random](Documentation/Library/random.md#while-compiling).
@@ -4106,6 +4265,45 @@ Here `route` is `{2, 2}`, `{4, 4}` and `{9, 12}`, and `cells` has 20 elements.
 - **The standard library.** The parts of `core`, `math`, `linalg`, `colors`, `time`, `units`, `constants`, `combinatorics`, `optional`, `statistics` and `integration` that work on plain values are `constexpr`: vectors, colors, durations, unit conversions, counting functions and so on. Collections, strings, files, threads and anything else that uses native code only run in the program.
 - **Errors say why.** When something isn't a constant, the error names the first part that can't run while compiling and where it is, such as `'load_table' isn't constexpr (main.wal:12)`.
 - **Constants are worked out the way the program would.** Each number literal is rounded to its type, and each `+`, `-`, `*`, `/` and `**` is rounded in its type, so a constant has exactly the same value as the same calculation done while the program runs.
+
+### Exceptions while compiling
+
+`throw`, `try`, `catch`, `finally` and `throw;` work inside `constexpr` and `consteval` functions too. An exception caught while compiling is handled as it would be at run time. One that isn't caught stops the compilation, and the error shows what was thrown:
+
+```walnut
+class bad_value {
+public:
+    string: message;
+    constexpr constructor(string: m) : message = m { }
+} end class bad_value
+
+constexpr function half(int: x) -> int {
+    if (x % 2 != 0) then {
+        throw bad_value("odd number");
+    }
+    return x / 2;
+} end function half
+
+constexpr function half_or(int: x, int: fallback) -> int {
+    try {
+        return half(x);
+    } catch (const bad_value&: e) {
+        return fallback;
+    }
+} end function half_or
+
+function main() -> int {
+    static_assert(half_or(8, -1) == 4, "8 halves");
+    static_assert(half_or(7, -1) == -1, "7 doesn't");
+    return 0;
+} end function main
+```
+
+`constexpr int: h = half(7);` is an error: `constant evaluation threw 'bad_value': "odd number"`.
+
+- The same exception classes work in both places: a class with a `constexpr` constructor, such as those in `std::errors`, can be thrown while compiling. When it has a `string` field named `message`, the error shows it.
+- A `catch` matches the same way as at run time: the exact type, a base class of it, or `...`. A `string` thrown while compiling is caught by `catch (string: s)`.
+- The same function can throw while compiling and at run time; nothing has to be written twice.
 
 ## Type operations and traits
 
@@ -4390,7 +4588,7 @@ walnut build -c util.wal
 - A library can't have `main` or top-level statements. An object file made with `-c` can, and is then the program's entry point when it's linked.
 - The standard library modules aren't put into a static library or an object file; each program links its own (see [The precompiled standard library](#the-precompiled-standard-library)). A shared library holds the modules it uses, since it has to work on its own.
 
-**The `.walnut` file.** Each output gets a small text file next to it with the same name and `.walnut` instead of its extension (`libshapes.walnut`, `util.walnut`). It records which Walnut files were compiled in (by a hash of their contents), which `walnut` built them and with which safety options and `-D` macros, which standard library modules they use, and what else has to be linked. Keep it next to the library.
+**The `.walnut` file.** Each output gets a small text file next to it with the same name and `.walnut` instead of its extension (`libshapes.walnut`, `util.walnut`). It records which Walnut files were compiled in (by a hash of their contents), which `walnut` built them and with which safety options and `-D` macros, which standard library modules they use, what else has to be linked, and the [`expects`](#checking-arguments-with-expects) checks of functions whose code isn't in the headers. Keep it next to the library.
 
 **Using a library.** A program uses the compiled code instead of compiling the library's Walnut code again in two ways:
 - Link it: `walnut run main.wal shapes/libshapes.a`, or `-L shapes -l shapes`.

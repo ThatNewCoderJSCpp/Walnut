@@ -11,7 +11,9 @@ namespace semantics {
 
 void RecordType::write_to(std::ostream& os) const {
     write_cv(os);
-    os << (m_decl ? m_decl->name : std::string_view{"<record>"});
+    const std::string_view shown = m_decl ? m_decl->name : std::string_view{"<record>"};
+    if (shown.rfind("walnut_dyn_", 0) == 0) os << "dyn " << shown.substr(11);
+    else os << shown;
 
     if (!m_args.empty()) {
         os << '<';

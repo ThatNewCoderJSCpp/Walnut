@@ -1062,6 +1062,7 @@ bool build_library(const Options& o, const walnut::codegen::SplitProgram& prog) 
     }
 
     for (const wb::LibrarySource& src : g_lib.own_sources) m.sources.push_back(wb::LibrarySource{ src.hash, relative_to(src.path, base) });
+    m.expects = g_lib.expects;
 
     if (!wb::write_manifest(m, manifest)) {
         std::cerr << "walnut: cannot write '" << manifest.string() << "'\n";

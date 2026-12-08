@@ -106,6 +106,13 @@ struct IfBranch : ASTNode {
 struct IfStatement : ASTNode {
     ArenaVector<IfBranch*> branches;
     ASTNode* else_branch = nullptr;
+    bool     is_expects = false;
+    bool     expects_leading = false;
+    std::string_view expects_text;
+    std::string_view expects_source;
+
+    ASTNode* expects_condition() const { return is_expects && !branches.empty() ? branches[0]->condition : nullptr; }
+    ASTNode* expects_error() const;
 
     IfStatement() : ASTNode(Kind::IfStatement) {}
 

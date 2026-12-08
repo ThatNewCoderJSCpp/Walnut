@@ -186,10 +186,19 @@ nodes::ASTNode* Parser::parse_extern_block(const modifiers::RawModifiers& mods) 
     return items[0];
 }
 
+bool Parser::dyn_type_ahead(std::size_t i) {
+    using K = tokenizing::Token::Kind;
+    const tokenizing::Token& t = token_at(i);
+    if (t.kind() != K::Identifier || t.lexeme() != "dyn") return false;
+    const K next = token_at(i + 1).kind();
+    return next == K::Identifier || (next == K::DoubleColon && token_at(i + 2).kind() == K::Identifier);
+}
+
 bool Parser::looks_like_user_type_declaration() {
     using K = tokenizing::Token::Kind;
     auto at = [&](std::size_t k) -> const tokenizing::Token& { return k == 0 ? current_token() : lookahead(k); };
     std::size_t i = 0;
+    if (dyn_type_ahead(0)) { ++i; }
     if (at(i).kind() == K::DoubleColon) { ++i; }
     if (at(i).kind() != K::Identifier) { return false; }
     ++i;
@@ -312,7 +321,17 @@ nodes::ASTNode* Parser::parse_statement() {
         case tokenizing::Token::Kind::CoReturnKeyword:     return parse_co_return_statement();
         case tokenizing::Token::Kind::ModuleKeyword:       return parse_module_declaration();
         case tokenizing::Token::Kind::ConceptKeyword:      return parse_concept_declaration();
+        case tokenizing::Token::Kind::InterfaceKeyword:
+            if (!declaration_level) {
+                throw ParserError::invalid_declaration(reporter, current_token(), "An interface can only be declared at file or namespace level");
+            }
+            return parse_interface_declaration({}, current_token().line());
         case tokenizing::Token::Kind::StaticAssertKeyword: return parse_static_assert();
+        case tokenizing::Token::Kind::ExpectsKeyword:
+            if (declaration_level) {
+                throw ParserError::invalid_declaration(reporter, current_token(), "'expects' checks a function's arguments, so it goes at the start of a function body");
+            }
+            return parse_expects();
 
         case tokenizing::Token::Kind::FunctionKeyword: {
             std::size_t line = current_token().line();
@@ -451,6 +470,10 @@ nodes::ASTNode* Parser::parse_statement() {
 
             if (current_token().kind() == tokenizing::Token::Kind::OperatorKeyword) {
                 return parse_operator_function(mods, line);
+            }
+
+            if (current_token().kind() == tokenizing::Token::Kind::InterfaceKeyword) {
+                return parse_interface_declaration(mods, line);
             }
 
             if (current_token().kind() == tokenizing::Token::Kind::EnumKeyword) {
@@ -622,6 +645,9 @@ parser_types::TypeInfo Parser::parse_type_only() {
     } else if (current_token().kind() == tokenizing::Token::Kind::Identifier || current_token().kind() == tokenizing::Token::Kind::DoubleColon) {
         using K = tokenizing::Token::Kind;
         bool is_global = false;
+        const bool is_dyn = dyn_type_ahead(0);
+        const tokenizing::Token dyn_at = current_token();
+        if (is_dyn) advance();
 
         if (current_token().kind() == K::DoubleColon) {
             is_global = true;
@@ -666,6 +692,13 @@ parser_types::TypeInfo Parser::parse_type_only() {
             }
 
             read_component();
+        }
+
+        if (is_dyn) {
+            if (dependent_member || comps.back().angled) {
+                throw ParserError::invalid_expression(reporter, dyn_at, "'dyn' is followed by the name of an interface, which has no template arguments, as in 'dyn Shape' or 'dyn geo::Shape'");
+            }
+            comps.back().name = intern("walnut_dyn_" + std::string(comps.back().name));
         }
 
         if (dependent_member) {

@@ -410,6 +410,10 @@ private:
     bool final_record(RecordInfo* r);
     bool final_method(RecordInfo* r, Sym* fn);
     void emit_closed_definitions(CodeBuffer& os);
+    struct DynCase { RecordInfo* record = nullptr; std::vector<Sym*> impls; };
+    std::vector<DynCase> dyn_cases(RecordInfo* r);
+    void emit_dyn_members(CodeBuffer& os, RecordInfo* r);
+    void emit_dyn_definitions(CodeBuffer& os);
     std::string impl_name(RecordInfo* owner, Sym* fn);
 
     bool random_constant_init(nodes::ASTNode* decl, Sym* sym, Type* t, std::string& out);

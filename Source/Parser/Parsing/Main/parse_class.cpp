@@ -483,6 +483,10 @@ nodes::ASTNode* Parser::parse_record_declaration(const modifiers::RawModifiers& 
             throw ParserError::invalid_declaration(reporter, current_token(), "A C++ class in an extern block can't inherit from another class");
         }
 
+        if (current_token().kind() == tokenizing::Token::Kind::ImplementsKeyword) {
+            throw ParserError::invalid_declaration(reporter, current_token(), "A C++ class in an extern block can't implement an interface yet; wrap it in a Walnut class that holds it and implements the interface");
+        }
+
         if (current_token().kind() != tokenizing::Token::Kind::LeftCurly) {
             throw ParserError::missing_token(reporter, current_token(), tokenizing::Token::Kind::LeftCurly, "Expected '{' and the methods of the C++ class that Walnut may call");
         }
@@ -503,7 +507,28 @@ nodes::ASTNode* Parser::parse_record_declaration(const modifiers::RawModifiers& 
         while (match(tokenizing::Token::Kind::Comma)) extra_bases.push_back(parse_type_info());
     }
 
+    std::vector<parser_types::TypeInfo> implements;
+    const tokenizing::Token implements_at = current_token();
+
+    if (match(tokenizing::Token::Kind::ImplementsKeyword)) {
+        if (form == Form::Union) {
+            throw ParserError::invalid_declaration(reporter, implements_at, "A union can't implement an interface; use a class or a struct");
+        }
+
+        do {
+            implements.push_back(parse_type_info());
+        } while (match(tokenizing::Token::Kind::Comma));
+
+        if (current_token().is_one_of(tokenizing::Token::Kind::InheritsKeyword, tokenizing::Token::Kind::FromKeyword, tokenizing::Token::Kind::ExtendsKeyword)) {
+            throw ParserError::invalid_declaration(reporter, current_token(), "Base classes come before the interfaces: write 'class Name inherits Base implements Interface'");
+        }
+    }
+
     if (concrete_match(tokenizing::Token::Kind::Semicolon) || concrete_match(tokenizing::Token::Kind::DoubleSemicolon)) {
+        if (!implements.empty()) {
+            throw ParserError::invalid_declaration(reporter, implements_at, "A forward declaration can't name interfaces; put 'implements' on the class's definition");
+        }
+
         consume_semicolons();
         auto* fwd = make<nodes::RecordDeclaration>(form, std::move(name_parts), mods, inherits, true, line_number);
         fwd->set_alignment(alignment);
@@ -522,6 +547,7 @@ nodes::ASTNode* Parser::parse_record_declaration(const modifiers::RawModifiers& 
 
     auto* decl = make<nodes::RecordDeclaration>(form, std::move(name_parts), native ? m_native_record_mods : mods, inherits, false, line_number);
     decl->m_extra_bases = std::move(extra_bases);
+    for (parser_types::TypeInfo& t : implements) decl->m_implements.push_back(std::move(t));
     decl->m_native = native;
     decl->m_native_name = native_name;
 
@@ -749,6 +775,158 @@ nodes::ASTNode* Parser::parse_record_declaration(const modifiers::RawModifiers& 
     }
 
     return decl;
+}
+
+} // namespace parsing
+} // namespace walnut
+
+namespace walnut {
+namespace parsing {
+
+nodes::ASTNode* Parser::parse_interface_declaration(const modifiers::RawModifiers& mods, std::size_t line_number) {
+    using K  = tokenizing::Token::Kind;
+    using FQ = modifiers::FunctionQualifiers;
+    using RM = modifiers::RawModifiers;
+    const tokenizing::Token start = current_token();
+    expect(K::InterfaceKeyword, "Expected 'interface'");
+
+    if (mods.is_modified()) {
+        throw ParserError::invalid_declaration(reporter, start, "An interface can't have modifiers such as 'static' or 'hidden' in front of it");
+    }
+
+    if (current_token().kind() != K::Identifier || is_keyword(current_token().lexeme())) {
+        throw ParserError::unexpected_token(reporter, current_token(), {K::Identifier}, "Expected the interface's name after 'interface'");
+    }
+
+    const std::string_view name = current_token().lexeme();
+    advance();
+
+    if (current_token().kind() == K::LessThan) {
+        throw ParserError::invalid_declaration(reporter, current_token(), "An interface can't be a template yet; write the types it works with into its methods");
+    }
+
+    auto* info = make<nodes::InterfaceInfo>();
+    info->name = name;
+    info->line = static_cast<std::uint32_t>(line_number);
+    info->file = current_token().file_id();
+
+    if (current_token().is_one_of(K::ExtendsKeyword, K::InheritsKeyword, K::FromKeyword)) {
+        advance();
+        do {
+            info->bases.push_back(parse_type_info());
+        } while (match(K::Comma));
+    }
+
+    if (current_token().kind() == K::ImplementsKeyword) {
+        throw ParserError::invalid_declaration(reporter, current_token(), "An interface builds on other interfaces with 'extends', as in 'interface Solid extends Shape'");
+    }
+
+    if (!match(K::LeftCurly)) {
+        throw ParserError::missing_token(reporter, current_token(), K::LeftCurly, "Expected '{' to start the interface's methods");
+    }
+
+    while (current_token().kind() != K::RightCurly && current_token().kind() != K::End) {
+        const tokenizing::Token member_start = current_token();
+        const std::size_t member_line = current_token().line();
+
+        if (current_token().is_one_of(K::PublicKeyword, K::PrivateKeyword, K::ProtectedKeyword)) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface's methods are all public, so it has no 'public:', 'private:' or 'protected:' sections");
+        }
+
+        if (current_token().kind() == K::TemplateKeyword) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface method can't be a template, because 'dyn' has to know every method's exact parameters");
+        }
+
+        if (current_token().kind() == K::OperatorKeyword) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface can only list methods; write the operator as a named method, such as 'function equals(const self&, const Point&: other) -> bool;'");
+        }
+
+        const modifiers::RawModifiers member_mods = parse_raw_modifiers();
+
+        if (current_token().kind() != K::FunctionKeyword) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface can only list methods, written 'function name(const self&) -> T;', or with a body as a default; it has no fields, constructors or destructors");
+        }
+
+        if (member_mods.has(RM::Static)) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface method can't be 'static', because it is called on an object");
+        }
+
+        if (member_mods.has(RM::Friend) || member_mods.has(RM::Hoisted)) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface method can't be 'friend' or 'hoist'");
+        }
+
+        nodes::ASTNode* made = parse_function_declaration(member_mods, member_line);
+        auto* fn = nodes::node_cast<nodes::FunctionDeclaration>(made);
+
+        if (!fn) {
+            throw ParserError::invalid_declaration(reporter, member_start, "Expected a method");
+        }
+
+        if (fn->is_qualified() || fn->is_specialization()) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface method is named on its own, without '::' or '<...>'");
+        }
+
+        if (fn->qualifiers().has(FQ::Virtual) || fn->qualifiers().has(FQ::Override) || fn->qualifiers().has(FQ::Abstract)) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface method doesn't use 'virtual', 'override' or 'abstract': a method without a body is already required, and one with a body is a default");
+        }
+
+        if (fn->qualifiers().has(FQ::Async) || fn->qualifiers().has(FQ::Memo)) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface method can't be 'async' or 'memo'; the class that implements it can make its own method that way");
+        }
+
+        const parser_types::TypeInfo& ret = fn->get_return_type();
+        if (!ret.has_type() || (ret.type->is_primitive() && (static_cast<parser_types::PrimitiveType*>(ret.type)->is_auto() || static_cast<parser_types::PrimitiveType*>(ret.type)->is_dynamic()) && !ret.has_indirection())) {
+            throw ParserError::invalid_declaration(reporter, member_start, "An interface method needs its return type written out, as in '-> int' or '-> void', because 'dyn " + std::string(name) + "' calls it without seeing the class");
+        }
+
+        if (const nodes::FunctionParameters* ps = fn->get_parameters()) {
+            for (const nodes::FunctionParameter* p : ps->m_params) {
+                if (p->is_variadic()) throw ParserError::invalid_declaration(reporter, member_start, "An interface method can't take variadic parameters; take an array or a collection instead");
+            }
+        }
+
+        for (nodes::FunctionDeclaration* other : info->methods) {
+            if (other->get_name() == fn->get_name()) {
+                throw ParserError::invalid_declaration(reporter, member_start, "'" + std::string(name) + "' already has a method named '" + std::string(fn->get_name()) + "'; an interface's methods can't be overloaded, so give this one another name");
+            }
+        }
+
+        info->methods.push_back(fn);
+    }
+
+    if (!match(K::RightCurly)) {
+        throw ParserError::missing_token(reporter, current_token(), K::RightCurly, "Expected '}' to close the interface");
+    }
+
+    if (!match(K::EndKeyword)) {
+        throw ParserError::missing_token(reporter, current_token(), K::EndKeyword, "An interface is closed with '} end interface " + std::string(name) + "'");
+    }
+
+    if (!match(K::InterfaceKeyword)) {
+        throw ParserError::missing_token(reporter, current_token(), K::InterfaceKeyword, "Expected 'interface' after 'end'");
+    }
+
+    if (current_token().kind() != K::Identifier || current_token().lexeme() != name) {
+        throw ParserError::record_mismatch(reporter, current_token(), "interface", std::string(name), std::string(current_token().lexeme()));
+    }
+
+    advance();
+
+    std::vector<std::string_view> dyn_name{ intern("walnut_dyn_" + std::string(name)) };
+    auto* dyn = make<nodes::RecordDeclaration>(nodes::RecordDeclaration::Form::Class, std::move(dyn_name), modifiers::RawModifiers{}, parser_types::TypeInfo{}, false, static_cast<std::uint32_t>(line_number));
+    dyn->m_interface = info;
+    info->dyn_record = dyn;
+
+    for (nodes::FunctionDeclaration* fn : info->methods) {
+        auto* decl = static_cast<nodes::FunctionDeclaration*>(fn->clone_into(arena));
+        decl->m_body = nullptr;
+        decl->symbol = nullptr;
+        dyn->add_member(nodes::AccessLevel::Public, decl);
+    }
+
+    register_concept_name(name);
+    register_template_name(name);
+    return dyn;
 }
 
 } // namespace parsing

@@ -1,5 +1,6 @@
 #include "Driver/libraries.hpp"
 #include "Driver/build_cache.hpp"
+#include "Driver/expects_export.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -85,6 +86,11 @@ std::optional<LibraryManifest> read_manifest(const fs::path& path, std::string& 
         else if (key == "runtime") m.runtime_files.push_back(value);
         else if (key == "link") m.link.push_back(value);
         else if (key == "std") m.std_modules.push_back(value);
+        else if (key == "expects") {
+            const std::size_t tab = value.find('\t');
+            if (tab == std::string::npos) continue;
+            m.expects.emplace_back(driver::unescape_expects_text(value.substr(0, tab)), driver::unescape_expects_text(value.substr(tab + 1)));
+        }
         else if (key == "source") {
             const std::size_t gap = value.find(' ');
             if (gap == std::string::npos) continue;
@@ -111,6 +117,7 @@ bool write_manifest(const LibraryManifest& m, const fs::path& path) {
     for (const std::string& l : m.link) os << "link " << l << "\n";
     for (const std::string& s : m.std_modules) os << "std " << s << "\n";
     for (const LibrarySource& s : m.sources) os << "source " << s.hash << " " << s.path << "\n";
+    for (const auto& [key, probe] : m.expects) os << "expects " << driver::escape_expects_text(key) << "\t" << driver::escape_expects_text(probe) << "\n";
     const fs::path tmp = fs::path(path.string() + ".part");
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);

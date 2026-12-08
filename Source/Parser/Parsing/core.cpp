@@ -45,11 +45,31 @@ nodes::ASTNode* Parser::parse_import_at(std::size_t pos) {
     return parse_import_export(nodes::ImportExportDeclaration::Direction::Import);
 }
 
+nodes::BlockStatement* Parser::parse_snippet(const std::string& text, std::uint32_t file, std::uint32_t line, ErrorReporter& rep, Arena& arena) {
+    char* kept = static_cast<char*>(arena.alloc_raw(text.size() + 1, 1));
+    std::memcpy(kept, text.data(), text.size());
+    kept[text.size()] = '\0';
+    tokenizing::TokenStream lexed(kept, rep);
+    std::vector<tokenizing::Token> toks(lexed.begin(), lexed.end());
+    for (tokenizing::Token& t : toks) {
+        t.file_id(file);
+        t.line(line);
+    }
+    tokenizing::TokenStream stream(toks);
+    Parser parser(stream, rep, arena);
+    return parser.parse_program();
+}
+
 void Parser::prescan_names(const tokenizing::Token* toks, std::size_t n, ParseNames& out) {
     using K = tokenizing::Token::Kind;
     auto kind = [&](std::size_t i) { return i < n ? toks[i].kind() : K::End; };
 
     for (std::size_t i = 0; i < n; ++i) {
+        if (kind(i) == K::InterfaceKeyword && kind(i + 1) == K::Identifier) {
+            out.templates.insert(toks[i + 1].lexeme());
+            out.concepts.insert(toks[i + 1].lexeme());
+            continue;
+        }
         if (kind(i) != K::TemplateKeyword || kind(i + 1) != K::LessThan) continue;
         std::size_t j = i + 2;
         int depth = 1;

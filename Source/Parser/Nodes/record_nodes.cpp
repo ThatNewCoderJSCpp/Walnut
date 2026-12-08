@@ -1,3 +1,4 @@
+#include <sstream>
 #include "Parser/Nodes/record_nodes.hpp"
 
 namespace walnut {
@@ -214,6 +215,35 @@ void RecordDeclaration::print(std::ostream& os, std::size_t indent) const {
     }
 }
 
+std::string interface_method_text(const FunctionDeclaration* f, bool with_names) {
+    std::ostringstream os;
+    os << "function " << f->get_name() << "(";
+    bool first = true;
+    if (const FunctionParameters* ps = f->get_parameters()) {
+        if (ps->has_receiver()) {
+            switch (ps->receiver) {
+                case Receiver::ConstRef:   os << "const self&"; break;
+                case Receiver::Ref:        os << (ps->receiver_final ? "final self&" : "self&"); break;
+                case Receiver::RValue:     os << "self&&"; break;
+                case Receiver::ConstValue: os << "const self"; break;
+                default:                   os << "self"; break;
+            }
+            first = false;
+        }
+        for (const FunctionParameter* p : ps->m_params) {
+            if (!first) os << ", ";
+            first = false;
+            os << p->get_type();
+            if (with_names && !p->get_name().empty()) os << ": " << p->get_name();
+        }
+    }
+    os << ")";
+    const bool receiver = f->get_parameters() && f->get_parameters()->has_receiver();
+    if (!receiver && f->qualifiers().has(modifiers::FunctionQualifiers::Const)) os << " const";
+    os << " -> " << f->get_return_type();
+    return os.str();
+}
+
 ASTNode* RecordDeclaration::clone_into(Arena& a) const {
     auto* c = make_in<RecordDeclaration>(a, m_form, m_name_parts, m_mods, m_inherits.clone_into(a), m_is_declaration, line);
     copy_base_to(c);
@@ -223,6 +253,9 @@ ASTNode* RecordDeclaration::clone_into(Arena& a) const {
     c->m_native            = m_native;
     c->m_native_name       = m_native_name;
     for (const parser_types::TypeInfo& b : m_extra_bases) c->m_extra_bases.push_back(b.clone_into(a));
+    for (const parser_types::TypeInfo& b : m_implements) c->m_implements.push_back(b.clone_into(a));
+    c->m_implemented = m_implemented;
+    c->m_interface   = m_interface;
     c->m_members.reserve(m_members.size());
     for (const auto& m : m_members) c->m_members.push_back({ m.access, clone_child(m.node, a) });
     return c;

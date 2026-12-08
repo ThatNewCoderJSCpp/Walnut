@@ -53,6 +53,7 @@ public:
         m_types.range_element_hook = m_saved_range_element_hook;
         m_types.lifecycle_trait_hook = m_saved_lifecycle_hook;
         m_types.template_conversion_hook = nullptr;
+        m_types.dyn_hook = nullptr;
         if (m_saved_member_value_hook) {
             m_types.member_value_hook = m_saved_member_value_hook;
         } else {
@@ -559,6 +560,14 @@ private:
     void report_not_dynamic(Type* from, nodes::ASTNode* site);
     std::string plain_value_failure(Type* t, int depth = 0);
     void check_union(nodes::RecordDeclaration* r);
+    nodes::InterfaceInfo* dyn_interface_of(Type* t);
+    std::vector<Symbol*> dyn_method_symbols(nodes::InterfaceInfo* info);
+    Symbol* interface_impl(Scope* sc, Symbol* want, std::string* problem);
+    void check_interfaces(nodes::RecordDeclaration* r);
+    static std::vector<nodes::IfStatement*> leading_expects(nodes::ASTNode* body);
+    void check_call_expects(nodes::CallExpression* c);
+    bool dyn_convertible(Type* src, Type* dst);
+    bool check_dyn_binding(nodes::ASTNode* expr, Type* from, Type* to, nodes::ASTNode* site);
     void type_type_test(nodes::CastExpression* c);
     void type_strict_test(nodes::CastExpression* c);
     void type_loose_test(nodes::CastExpression* c);

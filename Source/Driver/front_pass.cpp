@@ -12,6 +12,7 @@ void FrontPass::run(const std::unordered_map<FileId, ParsedUnit>& units) {
     order.reserve(units.size());
     for (const auto& kv : units) order.push_back(kv.first);
     std::sort(order.begin(), order.end());
+    lower_interfaces(units);
 
     for (FileId id : order) {
         const ParsedUnit& unit = units.at(id);
@@ -376,6 +377,7 @@ void FrontPass::attach_member_definitions(nodes::BlockStatement* ast) {
 void FrontPass::process(const ParsedUnit& unit) {
     ScopedFile _f(m_reporter, unit.file);
     hoist_module_functions(unit.ast);
+    if (expects_for) attach_expects(unit.ast, expects_for, m_reporter, m_arena);
     attach_member_definitions(unit.ast);
     lower_template_operators(unit.ast->statements);
     semantics::AnalysisContext ctx(m_arena, m_reporter);

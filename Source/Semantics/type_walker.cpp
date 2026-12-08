@@ -57,6 +57,7 @@ TypeWalker::TypeWalker(
         if (!m_reported_type_errors.insert({ m_site->file_id, m_site->line, msg }).second) return;
         SemanticError::emit(m_reporter, file_of(m_site), m_site->line, "Type", msg);
     };
+    m_types.dyn_hook = [this](Type* src, Type* dst) -> bool { return dyn_convertible(src, dst); };
     m_types.closure_hook = [this](Type* closure, Type* fn) -> bool {
         auto* gl = static_cast<nodes::LambdaExpression*>(static_cast<ClosureType*>(closure)->lambda());
         auto* ft = static_cast<FunctionType*>(fn);
@@ -395,6 +396,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
             const SelfRules saved_self = enter_self_rules(fn, fn->symbol, fn->get_parameters(), false);
             walk_param_defaults(fn->get_parameters());
             push_return(fn->get_return_type(), fn);
+            leading_expects(fn->get_body());
             if (fn->has_body()) build(mn(fn->get_body()));
             if (fn->has_body()) check_self_recursion(fn->symbol, mn(fn->get_body()), fn);
             Type* fn_ret = pop_return(fn->get_return_type());
@@ -425,6 +427,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
             const SelfRules saved_self = enter_self_rules(op, op->symbol, op->get_parameters(), op->is_conversion());
             walk_param_defaults(op->get_parameters());
             push_return(op->get_return_type(), op);
+            leading_expects(op->get_body());
             if (op->has_body()) build(mn(op->get_body()));
             check_falls_off(pop_return(op->get_return_type()), op->has_body() ? mn(op->get_body()) : nullptr, "operator", op);
             restore_self_rules(saved_self);
@@ -446,6 +449,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
             const bool saved_const_ct = m_in_const_method;
             m_in_const_method = false;
             const SelfRules saved_self_ct = enter_self_rules(ct, ct->symbol, ct->get_parameters(), true);
+            leading_expects(ct->get_body());
             walk_param_defaults(ct->get_parameters());
             check_signature_defaults(ct->symbol, ct->get_parameters(), ct);
             std::vector<const Symbol*> initialized;
@@ -508,6 +512,7 @@ void TypeWalker::build(nodes::ASTNode* node) {
             m_current = saved;
             if (r->is_union()) check_union(r);
             check_template_receivers(r);
+            check_interfaces(r);
 
             for (const nodes::RecordDeclaration::Member& m : r->get_members()) {
                 if (!m.node || m.node->kind != K::FunctionDeclaration) continue;
@@ -705,6 +710,9 @@ void TypeWalker::build(nodes::ASTNode* node) {
 
         case K::IfStatement: {
             auto* s = static_cast<nodes::IfStatement*>(node);
+            if (s->is_expects && !s->expects_leading) {
+                SemanticError::emit(m_reporter, file_of(s), s->line, "Expects", "'expects' checks a function's arguments, so it has to come at the start of a function, constructor or operator body, before any other statement");
+            }
             const bool instantiating = m_types.active_subst() != nullptr;
             bool rest_discarded = false;
 
@@ -1246,6 +1254,7 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
             Type* t = type_call(c, args, vc);            
             assign_typed(e, t, vc);
             check_chosen_overload_visibility(c);
+            check_call_expects(c);
             break;
         }
 

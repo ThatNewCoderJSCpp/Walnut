@@ -84,6 +84,10 @@ SemanticError SemanticError::unresolved_name(
 ) {
     std::stringstream ss;
     ss << build_error_header(line, "Name");
+    if (name.rfind("walnut_dyn_", 0) == 0) {
+        ss << "'dyn " << name.substr(11) << "' needs an interface, but no interface named '" << name.substr(11) << "' is declared before this line";
+        return make_and_report(reporter, file_id, line, ss.str());
+    }
     ss << "use of undeclared identifier '" << name << "'" << suggestion;
     if (name == "move" || name == "forward") ss << "; '" << name << "' is part of the core library, so write 'std::" << name << "'";
     if (parser_types::find_type_op(name)) ss << "; type operations are alias templates in std::traits, so write 'std::traits::" << name << "<T>'";

@@ -94,6 +94,7 @@ bool Parser::looks_like_type_argument(bool include_paren) {
     }
 
     if (k == K::DoubleColon || k == K::Identifier) {
+        if (dyn_type_ahead(i)) ++i;
         if (token_at(i).kind() == K::DoubleColon) ++i;
         if (token_at(i).kind() != K::Identifier) return false;
         std::string_view leaf = token_at(i).lexeme();

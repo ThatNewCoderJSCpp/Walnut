@@ -15,6 +15,8 @@
 #include "../Semantics/scope.hpp"            
 #include "../Semantics/scope_builder.hpp"   
 #include "../Semantics/import_resolver.hpp" 
+#include "expects_export.hpp"
+#include <functional>
 
 namespace walnut {
 namespace driver {
@@ -31,6 +33,8 @@ public:
     FrontPass(ErrorReporter& reporter, Arena& arena) noexcept : m_reporter(reporter), m_arena(arena) {}
 
     void run(const std::unordered_map<FileId, ParsedUnit>& units);
+
+    std::function<std::vector<ExpectsRecord>(FileId)> expects_for;
 
     const std::unordered_map<FileId, UnitFrontResult>& results() const noexcept { return m_results; }
     const std::vector<FileId>& order() const noexcept { return m_order; }
@@ -49,6 +53,7 @@ private:
 
 private:
     void process(const ParsedUnit& unit);
+    void lower_interfaces(const std::unordered_map<FileId, ParsedUnit>& units);
 
     static void hoist_module_functions(nodes::BlockStatement* ast);
     void attach_member_definitions(nodes::BlockStatement* ast);

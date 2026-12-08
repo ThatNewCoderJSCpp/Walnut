@@ -84,9 +84,22 @@ void IfStatement::print(std::ostream& os, std::size_t indent) const {
     }
 }
 
+ASTNode* IfStatement::expects_error() const {
+    if (!is_expects || !else_branch || else_branch->kind != Kind::BlockStatement) return nullptr;
+    const auto* block = static_cast<const BlockStatement*>(else_branch);
+    if (block->statements.empty() || !block->statements[0] || block->statements[0]->kind != Kind::ExpressionStatement) return nullptr;
+    ASTNode* e = static_cast<const ExpressionStatement*>(block->statements[0])->expr;
+    if (!e || e->kind != Kind::ThrowExpression) return nullptr;
+    return static_cast<ThrowExpression*>(e)->operand;
+}
+
 ASTNode* IfStatement::clone_into(Arena& a) const {
     auto* c = make_in<IfStatement>(a);
     copy_base_to(c);
+    c->is_expects = is_expects;
+    c->expects_leading = expects_leading;
+    c->expects_text = expects_text;
+    c->expects_source = expects_source;
     c->branches    = clone_typed_list(branches, a);
     c->else_branch = clone_child(else_branch, a);
     return c;

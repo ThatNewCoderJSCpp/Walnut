@@ -33,6 +33,7 @@ struct LibraryManifest {
     std::vector<std::string>   link;
     std::vector<std::string>   std_modules;
     std::vector<LibrarySource> sources;
+    std::vector<std::pair<std::string, std::string>> expects;
 
     std::filesystem::path dir() const { return location.parent_path(); }
     bool has_source(const std::string& hash) const;

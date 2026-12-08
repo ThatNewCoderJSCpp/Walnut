@@ -580,6 +580,9 @@ constexpr KeywordDoc k_keyword_docs[] = {
     { TK::SpecialKeyword, "keyword", "special(string): name = lookup(-1);", "`special(T)` holds either a `T` or one of the special values (`inf`, `nan`, `undefined`, `indeterminate`), for types that can't hold them themselves. `T` can't be a number type, `var`, a reference, `void` or another `special`." },
     { TK::ImplicitKeyword, "keyword", "", "Reserved keyword; not described in the documentation. It can still be used as a function or method name." },
     { TK::InheritsKeyword, "keyword", "class Square inherits Shape { ... } end class Square", "Names the base classes in a class heading, separated by commas. All bases are public." },
+    { TK::ExpectsKeyword, "keyword", "expects(length >= 8, \"a password needs at least 8 characters\");", "Checks a function's arguments at the start of its body, and throws when the check fails. When a call passes values known while compiling, the check runs then, and a failing call is a compile error at that call." },
+    { TK::InterfaceKeyword, "keyword", "interface Shape { function area(const self&) -> int; } end interface Shape", "Declares an interface: methods a class promises to have, some with default bodies. Its name works as a concept (`template <Shape T>`), and `dyn Shape` holds any object that implements it, without a virtual table." },
+    { TK::ImplementsKeyword, "keyword", "class Circle implements Shape { ... } end class Circle", "Names the interfaces a class implements, separated by commas, after `inherits` if the class has bases. The compiler checks every method and adds the interface's default methods the class doesn't write itself." },
     { TK::IsKeyword, "operator", "v is int", "Tests at run time whether a variant, `var` or polymorphic object currently holds or is exactly a `T`; `can` is the looser check for whether it converts. It also checks special values: `x is nan`, `is undefined`, `is indeterminate`, `is inf`." },
     { TK::LocalKeyword, "keyword", "local int: count = 0;", "Visibility for a top-level or namespace-level declaration: usable in its own file and reachable with `extern` from other files, but not imported." },
     { TK::MutableKeyword, "keyword", "mutable int: reads;", "Lets a class field change inside `const` methods. On a lambda, it lets the lambda change its own captured copies." },
@@ -2553,6 +2556,7 @@ struct Candidates {
         if (!usable(raw) || !usable(s)) return;
         const std::string name(raw->name);
         if (name[0] == '~' || name.rfind("operator", 0) == 0 || name.rfind("__", 0) == 0) return;
+        if (name.rfind("walnut_dyn_", 0) == 0 || name.rfind("walnut_implements_", 0) == 0 || name.rfind("walnut_expects_probe_", 0) == 0) return;
         if (s->decl && (s->decl->kind == K::ConstructorDeclaration || s->decl->kind == K::DestructorDeclaration || s->decl->kind == K::OperatorFunctionDeclaration)) return;
         if (kind_of(s).empty() || kind_of(s) == "operator") return;
         auto it = by_name.find(name);
@@ -2580,8 +2584,10 @@ struct Candidates {
             case S::SymbolKind::Type:
             case S::SymbolKind::Enum:
             case S::SymbolKind::Namespace:
-            case S::SymbolKind::Module:
-            case S::SymbolKind::Concept: return std::string(kind_of(s));
+            case S::SymbolKind::Module: return std::string(kind_of(s));
+            case S::SymbolKind::Concept:
+                if (s->owner && s->owner->find_local("walnut_dyn_" + std::string(s->name))) return "interface";
+                return std::string(kind_of(s));
             default: return std::string();
         }
     }

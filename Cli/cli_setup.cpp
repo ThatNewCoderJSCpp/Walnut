@@ -760,6 +760,11 @@ bool generate(const Options& o, std::string& cpp, walnut::codegen::SplitProgram*
     compiler.allow_unresolved_externs([&compiler, &index, any_unresolved](walnut::FileId f) {
         return any_unresolved || index.owner_of(compiler.get_sources(), f) != nullptr;
     });
+    compiler.set_expects_provider([&compiler, &index](walnut::FileId f) {
+        std::vector<walnut::driver::ExpectsRecord> out;
+        if (const walnut::build::LibraryManifest* m = index.owner_of(compiler.get_sources(), f)) out = m->expects;
+        return out;
+    });
     if (!o.tokens_path.empty()) compiler.output_tokens(o.tokens_path);
     if (!o.ast_path.empty()) compiler.output_ast(o.ast_path);
     if (o.report_timing) compiler.report_timing();
@@ -821,6 +826,14 @@ bool generate(const Options& o, std::string& cpp, walnut::codegen::SplitProgram*
     }
 
     if (!o.no_warnings) for (const std::string& w : index.warnings()) std::cerr << "walnut: warning: " << w << "\n";
+
+    g_lib.expects.clear();
+    if (o.out_kind != Output::Program) {
+        for (const auto& u : compiler.analyzed_units()) {
+            if (!u.ast || u.file >= prebuilt.size() || prebuilt[u.file] || library_file(u.file)) continue;
+            walnut::driver::collect_expects(u.ast, g_lib.expects);
+        }
+    }
 
     g_lib.used = index.used();
     g_lib.std_prebuilt = std_is_prebuilt;

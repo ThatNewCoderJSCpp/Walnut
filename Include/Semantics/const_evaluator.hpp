@@ -83,6 +83,8 @@ bool const_values_equal(const ConstValue& l, const ConstValue& r);
 
 const char* fail_message(ConstValue::Fail f);
 
+void set_thrown_description(std::string text);
+
 const char* special_spelling(SpecialKind k);
 
 WideFloat special_to_float(SpecialKind k);
@@ -111,6 +113,10 @@ public:
         blame.what = std::move(what);
     }
 
+    ConstValue eval_precondition(Symbol* fn, Span<nodes::ASTNode* const> args, nodes::ASTNode* cond, nodes::ASTNode* error, std::string& message);
+
+    std::string describe_thrown(const ConstValue& v, Type* t);
+
     ConstValue eval_named(Symbol* s) { return scalar(eval_symbol(s)); }
     ConstValue eval_value_function(Symbol* fn);
 
@@ -118,6 +124,7 @@ public:
 
     ConstValue eval_any(nodes::ASTNode* e) {
         if (!e || m_depth > kMaxDepth) return {};
+        if (m_depth == 0 && m_frames.empty()) m_steps = 0;
         ++m_depth;
         ConstValue v = eval_impl(e);
         --m_depth;
@@ -303,9 +310,19 @@ private:
         std::vector<Type*>                   field_types;
     };
 
-    enum class Flow : std::uint8_t { Normal, Return, Break, Continue, Fail };
+    enum class Flow : std::uint8_t { Normal, Return, Break, Continue, Fail, Repeat, Goto };
+
+    static std::size_t label_index(Span<nodes::ASTNode* const> stmts, std::string_view name);
 
     std::deque<Frame> m_frames;
+    ConstValue        m_thrown;
+    Type*             m_thrown_type = nullptr;
+    bool              m_throwing = false;
+    std::vector<std::pair<ConstValue, Type*>> m_handling;
+
+    Flow exec_try(nodes::TryCatchStatement* t);
+    ConstValue eval_throw(nodes::ThrowExpression* t);
+    bool catches(nodes::TryCatchStatement* h, Type* thrown);
     std::unordered_map<std::string_view, ConstValue> m_literal_cache[5];
     std::unordered_map<const Symbol*, ConstValue> m_symbol_cache;
     ConstValue         m_failure;

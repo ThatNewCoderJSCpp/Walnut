@@ -1848,6 +1848,17 @@ safe(compile) {
                 } end function what
             } end class empty_sequence
 
+            class precondition_error {
+            public:
+                string: message;
+
+                constexpr constructor(string: m) : message = m { }
+
+                constexpr function what(const self&) -> string {
+                    return self.message;
+                } end function what
+            } end class precondition_error
+
             class match_error {
             public:
                 string: message;

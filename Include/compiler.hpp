@@ -68,6 +68,7 @@ private:
     std::vector<std::string> m_extra_inputs;
     std::function<std::vector<std::string>(bool)> m_native_args;
     std::function<bool(FileId)> m_allow_unresolved;
+    std::function<std::vector<driver::ExpectsRecord>(FileId)> m_expects_provider;
     bool m_verify_library = false;
     semantics::SafetyPolicy m_safety_policy;
 
@@ -203,6 +204,7 @@ public:
     CompilerPipeline& add_input(std::string path) { m_extra_inputs.push_back(std::move(path)); return *this; }
     CompilerPipeline& set_native_header_args(std::function<std::vector<std::string>(bool)> provider) { m_native_args = std::move(provider); return *this; }
     CompilerPipeline& allow_unresolved_externs(std::function<bool(FileId)> allowed) { m_allow_unresolved = std::move(allowed); return *this; }
+    CompilerPipeline& set_expects_provider(std::function<std::vector<driver::ExpectsRecord>(FileId)> provider) { m_expects_provider = std::move(provider); return *this; }
     CompilerPipeline& verify_library(bool on = true) { m_verify_library = on; return *this; }
 
     struct PreprocessedFile {
@@ -412,6 +414,7 @@ public:
 
             if (const driver::ParsedUnit* root = loader.unit(*main_id)) { ast = root->ast; }
             driver::FrontPass front(reporter, ast_arena);
+            front.expects_for = m_expects_provider;
             front.run(loader.units());
 
             std::vector<FileId> library_units;

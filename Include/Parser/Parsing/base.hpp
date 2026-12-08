@@ -141,6 +141,7 @@ public:
     }
 
     nodes::ASTNode* parse_import_at(std::size_t pos);
+    static nodes::BlockStatement* parse_snippet(const std::string& text, std::uint32_t file, std::uint32_t line, ErrorReporter& rep, Arena& arena);
     static void prescan_names(const tokenizing::Token* toks, std::size_t n, ParseNames& out);
 
     void share_names(ParseNames* names) {
@@ -197,6 +198,7 @@ private:
 
 private:
     bool               looks_like_user_type_declaration();
+    bool               dyn_type_ahead(std::size_t i);
     bool               looks_like_special_member();        
     bool               looks_like_operator_function();    
     bool               looks_like_for_each();
@@ -250,6 +252,7 @@ private:
     nodes::ASTNode* parse_using_declaration();
     nodes::ASTNode* parse_typedef_declaration();
     nodes::ASTNode* parse_static_assert();
+    nodes::ASTNode* parse_expects();
 
 private:
     nodes::ASTNode* parse_expression();
@@ -338,6 +341,7 @@ private:
 
 private:
     nodes::ASTNode* parse_record_declaration(const modifiers::RawModifiers& mods, std::size_t line_number);
+    nodes::ASTNode* parse_interface_declaration(const modifiers::RawModifiers& mods, std::size_t line_number);
     nodes::ASTNode* hoist_friend_definition(nodes::ASTNode* member, nodes::TemplateDeclaration* owner, nodes::RecordDeclaration* record);
     nodes::TemplateDeclaration* template_for_friend(nodes::TemplateDeclaration* owner, nodes::TemplateDeclaration* own, nodes::ASTNode* fn);
     std::vector<parser_types::TemplateArgument*> injected_arguments();

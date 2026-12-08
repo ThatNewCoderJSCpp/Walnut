@@ -113,6 +113,30 @@ struct DestructorDeclaration : ASTNode {
     ASTNode* clone_into(Arena& a) const override;
 };
 
+struct InterfaceInfo {
+    std::string_view                    name;
+    ArenaVector<parser_types::TypeInfo> bases;
+    ArenaVector<FunctionDeclaration*>   methods;
+    std::uint32_t                       line = 0;
+    std::uint32_t                       file = static_cast<std::uint32_t>(-1);
+    std::string_view                    marker;
+    std::vector<std::string_view>       path;
+    std::vector<InterfaceInfo*>         resolved_bases;
+    std::vector<InterfaceInfo*>         ancestors;
+    std::vector<FunctionDeclaration*>   all_methods;
+    std::vector<std::pair<semantics::Type*, std::vector<semantics::Symbol*>>> dyn_impls;
+    RecordDeclaration*                  dyn_record = nullptr;
+    std::uint8_t                        state = 0;
+
+    std::string qualified_name() const {
+        std::string out;
+        for (std::string_view p : path) { out += std::string(p); out += "::"; }
+        return out + std::string(name);
+    }
+};
+
+std::string interface_method_text(const FunctionDeclaration* f, bool with_names = true);
+
 struct RecordDeclaration : ASTNode {
     enum class Form : std::uint8_t { Class = 0, Struct, Union };
 
@@ -131,6 +155,9 @@ struct RecordDeclaration : ASTNode {
     ArenaVector<Member>                          m_members;
     parser_types::TemplateArgument*              m_alignment = nullptr;
     modifiers::RawModifiers                      m_mods;
+    ArenaVector<parser_types::TypeInfo>          m_implements;
+    std::vector<InterfaceInfo*>                  m_implemented;
+    InterfaceInfo*                               m_interface = nullptr;
     bool                                         m_native = false;
     std::string_view                             m_native_name;
     semantics::Symbol* symbol = nullptr; 
@@ -162,6 +189,8 @@ struct RecordDeclaration : ASTNode {
     bool is_union()  const { return m_form == Form::Union; }
 
     bool has_inherits() const { return m_inherits.has_type(); }
+    bool is_dyn_interface() const { return m_interface != nullptr; }
+    bool has_implements() const { return !m_implements.empty(); }
     const parser_types::TypeInfo& get_inherits() const { return m_inherits; }
 
     std::vector<parser_types::TypeInfo*> all_bases() {

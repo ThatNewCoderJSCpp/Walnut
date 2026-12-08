@@ -504,6 +504,7 @@ void CppEmitter::collect_decl(nodes::ASTNode* n, bool top_level) {
     switch (n->kind) {
         case K::FunctionDeclaration: {
             auto* f = static_cast<nodes::FunctionDeclaration*>(n);
+            if (f->is_expects_probe) break;
             if (f->has_body() && f->symbol) {
                 m_functions.push_back(FuncInfo{ n, f->symbol, nullptr, nullptr });
                 if (f->get_name() == "main" && top_level && !m_main_fn && !is_prebuilt_file(n->file_id)) m_main_fn = f->symbol;
@@ -1838,7 +1839,70 @@ std::string CppEmitter::impl_name(RecordInfo* owner, Sym* fn) {
     return function_name(fn) + "_wimpl";
 }
 
+std::vector<CppEmitter::DynCase> CppEmitter::dyn_cases(RecordInfo* r) {
+    std::vector<DynCase> out;
+    nodes::InterfaceInfo* info = r && r->decl ? r->decl->m_interface : nullptr;
+    if (!info) return out;
+    for (const auto& [t, impls] : info->dyn_impls) {
+        RecordInfo* target = record_info_of(t);
+        if (!target || target == r) continue;
+        bool seen = false;
+        for (const DynCase& c : out) seen = seen || c.record == target;
+        if (seen) continue;
+        out.push_back(DynCase{ target, impls });
+    }
+    return out;
+}
+
+void CppEmitter::emit_dyn_members(CodeBuffer& os, RecordInfo* r) {
+    os << pad() << "void* walnut_dyn_object = nullptr;\n";
+    os << pad() << "std::uint32_t walnut_dyn_tag = 0;\n";
+    os << pad() << r->cname << "() noexcept = default;\n";
+    std::uint32_t tag = 0;
+    for (const DynCase& c : dyn_cases(r)) {
+        ++tag;
+        os << pad() << r->cname << "(" << c.record->cname << "& walnut_o) noexcept : walnut_dyn_object(static_cast<void*>(std::addressof(walnut_o))), walnut_dyn_tag(" << tag << "u) {}\n";
+        os << pad() << r->cname << "(const " << c.record->cname << "& walnut_o) noexcept : walnut_dyn_object(const_cast<void*>(static_cast<const void*>(std::addressof(walnut_o)))), walnut_dyn_tag(" << tag << "u) {}\n";
+    }
+}
+
+void CppEmitter::emit_dyn_definitions(CodeBuffer& os) {
+    for (RecordInfo* r : m_record_order) {
+        if (!r->decl || !r->decl->m_interface) continue;
+        EnvScope env(m_types, r->env ? &r->env->env : nullptr);
+        const std::vector<DynCase> cases = dyn_cases(r);
+        std::size_t index = 0;
+
+        for (const auto& member : r->decl->get_members()) {
+            nodes::ASTNode* n = member.node;
+            if (!n || n->kind != K::FunctionDeclaration) continue;
+            auto* fd = static_cast<nodes::FunctionDeclaration*>(n);
+            const std::size_t slot = index++;
+            if (!fd->symbol || fd->has_body()) continue;
+            std::string args;
+            if (const nodes::FunctionParameters* ps = fd->get_parameters()) {
+                for (const nodes::FunctionParameter* p : ps->m_params) {
+                    const std::string nm = local_name(p->get_name());
+                    args += (args.empty() ? "" : ", ") + std::string("std::forward<decltype(") + nm + ")>(" + nm + ")";
+                }
+            }
+            FuncInfo f{ n, fd->symbol, r->env, r };
+            os << "inline " << function_header(f, true, false) << " {\n";
+            os << "    switch (this->walnut_dyn_tag) {\n";
+            std::uint32_t tag = 0;
+            for (const DynCase& c : cases) {
+                ++tag;
+                Sym* impl = slot < c.impls.size() ? c.impls[slot] : nullptr;
+                if (!impl) continue;
+                os << "        case " << tag << "u: return static_cast<" << c.record->cname << "*>(this->walnut_dyn_object)->" << function_name(impl) << "(" << args << ");\n";
+            }
+            os << "        default: walnut_rt::closed_unreachable();\n    }\n}\n\n";
+        }
+    }
+}
+
 void CppEmitter::emit_closed_definitions(CodeBuffer& os) {
+    emit_dyn_definitions(os);
     for (auto& fam : m_families) {
         if (!fam->ok) continue;
         RecordInfo* root = fam->root;
@@ -5419,6 +5483,7 @@ void CppEmitter::emit_record(CodeBuffer& os, RecordInfo* r) {
 
     os << " {\n";
     m_indent = 1;
+    if (r->decl->m_interface) emit_dyn_members(os, r);
     if (closed) {
         os << pad() << "static constexpr std::uint64_t walnut_closed_first = " << m_closed_first[r] << "u;\n";
         os << pad() << "static constexpr std::uint64_t walnut_closed_last = " << m_closed_last[r] << "u;\n";

@@ -109,7 +109,7 @@ bool ParserError::keyword_names_function(tokenizing::Token::Kind k) {
     using K = tokenizing::Token::Kind;
     switch (k) {
         case K::EndKeyword: case K::InKeyword: case K::IsKeyword: case K::AsKeyword: case K::FromKeyword:
-        case K::ThenKeyword: case K::DownKeyword: case K::InheritsKeyword: case K::ExtendsKeyword:
+        case K::ThenKeyword: case K::DownKeyword: case K::InheritsKeyword: case K::ExtendsKeyword: case K::ImplementsKeyword:
         case K::ImplicitKeyword: case K::ExplicitKeyword: case K::OverrideKeyword: case K::AbstractKeyword:
         case K::FallthroughKeyword: case K::RepeatKeyword: case K::HoistKeyword: case K::HiddenKeyword:
         case K::LocalKeyword: case K::GlobalKeyword: case K::ExportKeyword: case K::IncludeKeyword:

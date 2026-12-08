@@ -899,12 +899,13 @@ Here `p` holds only `Write`, `writes` and `safe` are `true`, the loop prints `Re
 
 ## Errors
 
-Both of these have a `message` field and a `what()` method that gives it.
+Each of these has a `message` field and a `what()` method that gives it.
 
 | Class | Thrown by |
 |---|---|
 | `std::errors::empty_sequence` | `std::core::element_of` on something empty |
 | `std::errors::match_error` | A [`match`](../../documentation.md#match) used as an expression when no case fits and there is no `default`, or a type pattern whose value isn't of that type |
+| `std::errors::precondition_error` | An [`expects`](../../documentation.md#checking-arguments-with-expects) whose condition is false and that gives a message string (or no message) instead of an error of its own |
 
 ## Reference
 
@@ -1408,6 +1409,16 @@ Thrown when a `match` has no case for the value.
 |---|---|---|---|
 | `message` (field) | | `string` | What went wrong |
 | `match_error(...)` | `(string: m)` | — | Makes the error with its message |
+| `what` | `()` | `string` | The message |
+
+### `std::errors::precondition_error` (class)
+
+Thrown when an `expects` check fails and the `expects` gives only a message.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `message` (field) | | `string` | What went wrong |
+| `precondition_error(...)` | `(string: m)` | — | Makes the error with its message |
 | `what` | `()` | `string` | The message |
 
 ### `std::core`

@@ -1,5 +1,7 @@
 #include "Semantics/const_evaluator.hpp"
 #include <cmath>
+#include <sstream>
+#include "Semantics/conversion.hpp"
 #include <cstdlib>
 #include "Semantics/type_ops.hpp"
 #include "Parser/Nodes/requires_expression_node.hpp"
@@ -17,7 +19,16 @@ static bool round_float_to(const WideFloat& v, const BuiltinType* b, WideFloat& 
     return true;
 }
 
+namespace {
+thread_local std::string g_thrown_message = "constant evaluation threw an exception";
+}
+
+void set_thrown_description(std::string text) {
+    g_thrown_message = "constant evaluation threw " + text;
+}
+
 const char* fail_message(ConstValue::Fail f) {
+    if (f == ConstValue::Fail::Threw) return g_thrown_message.c_str();
     switch (f) {
         case ConstValue::Fail::Overflow:      return "value does not fit in its type";
         case ConstValue::Fail::Underflow:     return "value underflows to zero in its type";
@@ -688,7 +699,7 @@ ConstValue ConstEvaluator::eval_impl(nodes::ASTNode* e) {
             return convert_to(v, static_cast<BuiltinType*>(dst), true);
         }
 
-        case K::ThrowExpression: return ConstValue::error(ConstValue::Fail::Threw);
+        case K::ThrowExpression: return eval_throw(static_cast<nodes::ThrowExpression*>(e));
 
         case K::DiscardExpression: {
             return eval_any(static_cast<nodes::DiscardExpression*>(e)->operand);
@@ -1061,10 +1072,25 @@ bool ConstEvaluator::test(nodes::ASTNode* cond, bool& taken) {
     return true;
 }
 
+std::size_t ConstEvaluator::label_index(Span<nodes::ASTNode* const> stmts, std::string_view name) {
+    for (std::size_t i = 0; i < stmts.size(); ++i) {
+        nodes::ASTNode* st = stmts[i];
+        if (st && st->kind == K::SingleStatement && static_cast<nodes::SingleStatement*>(st)->variant == nodes::SingleStatement::Variant::Label && static_cast<nodes::SingleStatement*>(st)->label == name) return i;
+    }
+    return stmts.size();
+}
+
 auto ConstEvaluator::exec_loop_body(nodes::ASTNode* body, bool& stop, std::string_view label) -> Flow {
     stop = false;
-    const Flow f = exec(body);
-    if (f == Flow::Return || f == Flow::Fail) { stop = true; return f; }
+    Flow f = exec(body);
+
+    while (f == Flow::Repeat && (m_jump_label.empty() || m_jump_label == label)) {
+        m_jump_label = {};
+        if (++m_steps > kMaxSteps) { stop = true; return fail(ConstValue::error(ConstValue::Fail::StepLimit)); }
+        f = exec(body);
+    }
+
+    if (f == Flow::Return || f == Flow::Fail || f == Flow::Goto || f == Flow::Repeat) { stop = true; return f; }
 
     if ((f == Flow::Break || f == Flow::Continue) && !m_jump_label.empty()) {
         if (m_jump_label != label) { stop = true; return f; }
@@ -1080,12 +1106,24 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
     if (++m_steps > kMaxSteps) return fail(ConstValue::error(ConstValue::Fail::StepLimit));
 
     switch (s->kind) {
-        case K::BlockStatement:
-            for (nodes::ASTNode* st : static_cast<nodes::BlockStatement*>(s)->statements) {
-                const Flow f = exec(st);
-                if (f != Flow::Normal) return f;
+        case K::BlockStatement: {
+            const auto& stmts = static_cast<nodes::BlockStatement*>(s)->statements;
+            for (std::size_t i = 0; i < stmts.size(); ++i) {
+                const Flow f = exec(stmts[i]);
+                if (f == Flow::Normal) continue;
+                if (f == Flow::Goto) {
+                    const std::size_t at = label_index(Span<nodes::ASTNode* const>(stmts), m_jump_label);
+                    if (at < stmts.size()) {
+                        m_jump_label = {};
+                        if (++m_steps > kMaxSteps) return fail(ConstValue::error(ConstValue::Fail::StepLimit));
+                        i = at;
+                        continue;
+                    }
+                }
+                return f;
             }
             return Flow::Normal;
+        }
 
         case K::ExpressionStatement: {
             ConstValue v = eval_any(static_cast<nodes::ExpressionStatement*>(s)->expr);
@@ -1224,6 +1262,9 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
                 case V::Fallthrough: return Flow::Normal;
                 case V::Break:    m_jump_label = static_cast<nodes::SingleStatement*>(s)->label; return Flow::Break;
                 case V::Continue: m_jump_label = static_cast<nodes::SingleStatement*>(s)->label; return Flow::Continue;
+                case V::Repeat:   m_jump_label = static_cast<nodes::SingleStatement*>(s)->label; return Flow::Repeat;
+                case V::Goto:     m_jump_label = static_cast<nodes::SingleStatement*>(s)->label; return Flow::Goto;
+                case V::Label:    return Flow::Normal;
                 default:          return fail({});
             }
         }
@@ -1244,10 +1285,25 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
             }
             if (start == sw->cases.size()) start = fallback;
             for (std::size_t i = start; i < sw->cases.size(); ++i) {
-                for (nodes::ASTNode* st : sw->cases[i]->body) {
-                    const Flow f = exec(st);
+                for (std::size_t k = 0; k < sw->cases[i]->body.size(); ++k) {
+                    const Flow f = exec(sw->cases[i]->body[k]);
                     if (f == Flow::Normal) continue;
                     if (f == Flow::Break && m_jump_label.empty()) return Flow::Normal;
+                    if (f == Flow::Goto) {
+                        bool found = false;
+                        for (std::size_t ci = 0; ci < sw->cases.size() && !found; ++ci) {
+                            const std::size_t at = label_index(Span<nodes::ASTNode* const>(sw->cases[ci]->body), m_jump_label);
+                            if (at >= sw->cases[ci]->body.size()) continue;
+                            found = true;
+                            i = ci;
+                            k = at;
+                        }
+                        if (found) {
+                            m_jump_label = {};
+                            if (++m_steps > kMaxSteps) return fail(ConstValue::error(ConstValue::Fail::StepLimit));
+                            continue;
+                        }
+                    }
                     return f;
                 }
             }
@@ -1255,10 +1311,168 @@ auto ConstEvaluator::exec(nodes::ASTNode* s) -> Flow {
         }
 
         case K::StaticAssertDeclaration: return Flow::Normal;
+        case K::TryCatchStatement: return exec_try(static_cast<nodes::TryCatchStatement*>(s));
         default:
             note(s, "this kind of statement can't run while compiling");
             return fail({});
     }
+}
+
+ConstValue ConstEvaluator::eval_throw(nodes::ThrowExpression* t) {
+    if (t->is_rethrow()) {
+        if (m_handling.empty()) {
+            note(t, "'throw;' rethrows the exception being handled, but none is");
+            return {};
+        }
+        m_thrown = m_handling.back().first;
+        m_thrown_type = m_handling.back().second;
+    } else {
+        ConstValue v = eval_any(t->operand);
+        if (!v.ok()) return v;
+        m_thrown = v;
+        m_thrown_type = t->operand ? t->operand->expr_type.type : nullptr;
+    }
+    m_throwing = true;
+    set_thrown_description(describe_thrown(m_thrown, m_thrown_type));
+    return ConstValue::error(ConstValue::Fail::Threw);
+}
+
+std::string ConstEvaluator::describe_thrown(const ConstValue& v, Type* t) {
+    if (t && t->is_reference()) t = static_cast<ReferenceType*>(t)->referent();
+    if (t) t = m_types.strip_cv(t);
+    std::string type_name;
+    if (t) {
+        std::ostringstream os;
+        t->write_to(os);
+        type_name = os.str();
+    }
+    if (v.is_string()) return (type_name.empty() ? std::string("a string") : "'" + type_name + "'") + ": \"" + *v.s + "\"";
+    if (v.is_aggregate() && v.a) {
+        for (std::size_t i = 0; i < v.a->fields.size() && i < v.a->elems.size(); ++i) {
+            const Symbol* f = v.a->fields[i];
+            if (!f || (f->name != "message" && f->name != "what")) continue;
+            if (v.a->elems[i].is_string()) return "'" + type_name + "': \"" + *v.a->elems[i].s + "\"";
+        }
+        return "'" + type_name + "'";
+    }
+    if (v.is_int()) return (type_name.empty() ? std::string("an integer") : "'" + type_name + "'") + ": " + v.i->to_string();
+    if (v.is_bool()) return std::string("'bool': ") + (v.b ? "true" : "false");
+    return type_name.empty() ? std::string("an exception") : "'" + type_name + "'";
+}
+
+bool ConstEvaluator::catches(nodes::TryCatchStatement* h, Type* thrown) {
+    if (!h->is_typed_catch()) return true;
+    Type* want = m_types.canonicalize(h->get_catch_type());
+    if (!want) return false;
+    if (want->is_reference()) want = static_cast<ReferenceType*>(want)->referent();
+    want = m_types.strip_cv(want);
+    if (!thrown) return false;
+    if (thrown->is_reference()) thrown = static_cast<ReferenceType*>(thrown)->referent();
+    thrown = m_types.strip_cv(thrown);
+    if (thrown == want) return true;
+    if (is_derived_record(thrown, want, m_types)) return true;
+    auto stringish = [](Type* x) {
+        if (!x || !x->is_builtin()) return false;
+        const auto b = static_cast<BuiltinType*>(x)->base();
+        return b == parser_types::PrimitiveType::BaseKind::String || b == parser_types::PrimitiveType::BaseKind::StringView;
+    };
+    return stringish(thrown) && stringish(want);
+}
+
+auto ConstEvaluator::exec_try(nodes::TryCatchStatement* t) -> Flow {
+    Flow f = exec(t->get_try_body());
+
+    if (f == Flow::Fail && m_throwing && m_failure.is_error() && m_failure.fail == ConstValue::Fail::Threw) {
+        for (nodes::TryCatchStatement* h = t; h; h = h->next_handler) {
+            if (!h->is_handler() || !catches(h, m_thrown_type)) continue;
+            m_throwing = false;
+            m_failure = ConstValue{};
+            m_handling.emplace_back(m_thrown, m_thrown_type);
+            if (h->is_typed_catch() && !h->get_catch_name().empty() && h->get_catch_body() && h->get_catch_body()->scope && !m_frames.empty()) {
+                if (Symbol* cs = h->get_catch_body()->scope->find_local(h->get_catch_name())) {
+                    Local slot;
+                    slot.type = m_handling.back().second;
+                    if (slot.type && slot.type->is_reference()) slot.type = static_cast<ReferenceType*>(slot.type)->referent();
+                    slot.value = m_handling.back().first;
+                    m_frames.back().locals[cs] = slot;
+                }
+            }
+            f = exec(h->get_catch_body());
+            m_handling.pop_back();
+            break;
+        }
+    }
+
+    if (t->finally_body) {
+        const ConstValue saved_failure = m_failure;
+        const ConstValue saved_thrown = m_thrown;
+        Type* saved_type = m_thrown_type;
+        const bool saved_throwing = m_throwing;
+        m_throwing = false;
+        const Flow ff = exec(t->finally_body);
+        if (ff != Flow::Normal) return ff;
+        m_failure = saved_failure;
+        m_thrown = saved_thrown;
+        m_thrown_type = saved_type;
+        m_throwing = saved_throwing;
+        if (saved_throwing) set_thrown_description(describe_thrown(m_thrown, m_thrown_type));
+    }
+
+    return f;
+}
+
+ConstValue ConstEvaluator::eval_precondition(Symbol* fn, Span<nodes::ASTNode* const> args, nodes::ASTNode* cond, nodes::ASTNode* error, std::string& message) {
+    if (!fn || !fn->decl || !cond) return {};
+    const nodes::FunctionParameters* params = nullptr;
+    if (fn->decl->kind == K::FunctionDeclaration) params = static_cast<nodes::FunctionDeclaration*>(fn->decl)->get_parameters();
+    else if (fn->decl->kind == K::ConstructorDeclaration) params = static_cast<nodes::ConstructorDeclaration*>(fn->decl)->get_parameters();
+    else if (fn->decl->kind == K::OperatorFunctionDeclaration) params = static_cast<nodes::OperatorFunctionDeclaration*>(fn->decl)->get_parameters();
+    const std::size_t nparams = params ? params->m_params.size() : 0;
+    if (args.size() > nparams) return {};
+    const SubstEnv* env = env_of ? env_of(fn) : nullptr;
+    Frame frame;
+
+    for (std::size_t i = 0; i < nparams; ++i) {
+        nodes::FunctionParameter* p = params->m_params[i];
+        if (p->is_variadic() || !p->symbol) return {};
+        nodes::ASTNode* src = i < args.size() ? args[i] : const_cast<nodes::ASTNode*>(p->get_initializer());
+        if (!src) continue;
+        if (env) m_types.push_subst(env);
+        Type* pt = m_types.canonicalize(p->get_type());
+        if (env) m_types.pop_subst();
+        Type* bare = pt && pt->is_reference() ? static_cast<ReferenceType*>(pt)->referent() : pt;
+        if (i >= args.size() && env) m_types.push_subst(env);
+        const std::size_t saved_steps = m_steps;
+        ConstValue v = init_value(bare, src, false);
+        m_steps = saved_steps;
+        if (i >= args.size() && env) m_types.pop_subst();
+        if (!v.ok()) continue;
+        Local slot;
+        slot.type = bare;
+        slot.value = v.is_aggregate() ? v : coerce(v, bare);
+        if (!slot.value.ok()) continue;
+        frame.locals[p->symbol] = slot;
+    }
+
+    if (frame.locals.empty()) return {};
+    if (env) m_types.push_subst(env);
+    m_frames.push_back(std::move(frame));
+    const Blame saved_blame = blame;
+    const bool saved_throwing = m_throwing;
+    ConstValue result = eval_any(cond);
+    if (result.ok() && error) {
+        bool ok = false;
+        const bool holds = truthy(result, ok);
+        if (ok && !holds) {
+            ConstValue err = eval_any(error);
+            if (err.ok()) message = describe_thrown(err, error->expr_type.type);
+        }
+    }
+    m_throwing = saved_throwing;
+    blame = saved_blame;
+    m_frames.pop_back();
+    if (env) m_types.pop_subst();
+    return result;
 }
 
 ConstValue ConstEvaluator::eval_enum_constant(Symbol* s) {
@@ -2316,6 +2530,7 @@ ConstValue ConstEvaluator::invoke(Symbol* fn, nodes::ASTNode* receiver, ConstVal
     if (env) m_types.pop_subst();
 
     if (flow == Flow::Fail) return m_failure.is_error() ? m_failure : (cal.ctor && result.is_error() ? result : ConstValue{});
+    if (flow == Flow::Goto || flow == Flow::Repeat) return {};
     const bool returns_void = ret && ret->is_builtin() && static_cast<BuiltinType*>(ret)->is_void();
     if (flow != Flow::Return && !returns_void && !cal.ctor) return ConstValue::error(ConstValue::Fail::NoReturn);
 

@@ -159,6 +159,8 @@ struct FunctionDeclaration : ASTNode {
     bool                                         owned_array = false;
     ArenaVector<ASTNode*>                        memo_equal;
     semantics::Type*                             memo_object = nullptr;
+    FunctionDeclaration*                         expects_probe = nullptr;
+    bool                                         is_expects_probe = false;
     semantics::Symbol* symbol = nullptr; 
 
     FunctionDeclaration(

@@ -102,6 +102,9 @@ namespace tokenizing {
     X(SpecialKeyword, true, "special") \
     X(ImplicitKeyword, true, "implicit") \
     X(InheritsKeyword, true, "inherits", "inherit") \
+    X(InterfaceKeyword, true, "interface") \
+    X(ImplementsKeyword, true, "implements") \
+    X(ExpectsKeyword, true, "expects") \
     X(IsKeyword, true, "is") \
     X(LocalKeyword, true, "local") \
     X(MutableKeyword, true, "mutable") \

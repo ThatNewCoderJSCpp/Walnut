@@ -1,5 +1,6 @@
 #include "Driver/linker.hpp"
 #include "Semantics/prelude.hpp"
+#include <cstring>
 
 namespace walnut {
 namespace driver {
@@ -268,7 +269,29 @@ bool Linker::bind_named(const Pending& p, const nodes::ImportExportItem& it, sem
     ph->import_target = resolved;
     ph->type          = resolved->type;
     if (resolved->inner_scope) ph->inner_scope = resolved->inner_scope;
+    bind_dyn_twin(resolved, ph->owner, ph->name);
     return true;
+}
+
+void Linker::bind_dyn_twin(semantics::Symbol* target, semantics::Scope* into, std::string_view local) {
+    if (!target || !into || target->kind != semantics::SymbolKind::Concept || !target->owner) return;
+    const std::string dyn_name = "walnut_dyn_" + std::string(target->name);
+    semantics::Symbol* dyn = target->owner->find_local(dyn_name);
+    if (!dyn || !dyn->decl || dyn->decl->kind != nodes::ASTNode::Kind::RecordDeclaration) return;
+    const nodes::InterfaceInfo* info = static_cast<nodes::RecordDeclaration*>(dyn->decl)->m_interface;
+    if (!info || info->name != target->name) return;
+    const std::string local_dyn = "walnut_dyn_" + std::string(local);
+    if (into->find_local(local_dyn)) return;
+    char* kept = static_cast<char*>(m_arena.alloc_raw(local_dyn.size() + 1, 1));
+    std::memcpy(kept, local_dyn.data(), local_dyn.size());
+    kept[local_dyn.size()] = '\0';
+    semantics::Symbol* alias = make_in<semantics::Symbol>(m_arena, std::string_view(kept, local_dyn.size()), dyn->kind, dyn->decl);
+    alias->is_imported   = true;
+    alias->import_target = dyn;
+    alias->type          = dyn->type;
+    alias->inner_scope   = dyn->inner_scope;
+    alias->owner         = into;
+    into->declare(alias);
 }
 
 bool Linker::bind_module(const Pending& p, const nodes::ImportExportItem& it, semantics::Symbol* ph, const UnitFrontResult& tgt) {
@@ -379,6 +402,7 @@ bool Linker::bind_file(const Pending& p, semantics::Symbol* ph, const UnitFrontR
                 clash->decl ? clash->decl->line : 0
             );
         }
+        bind_dyn_twin(r, ns, name.back());
     }
 
     if (export_all && tgt.root) {

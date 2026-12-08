@@ -327,6 +327,7 @@ ConversionRank rank_conversion(Type* src, Type* dst, TypeContext& ctx) {
 
     if (dst->is_function() && ctx.strip_cv(src)->is_record() && ctx.callable_hook && ctx.callable_hook(ctx.strip_cv(src), dst)) return ConversionRank::UserDefined;
     if (dst->is_function() && src->kind() == TypeKind::Closure && ctx.closure_hook && ctx.closure_hook(src, dst)) return ConversionRank::UserDefined;
+    if (ctx.dyn_hook && ctx.strip_cv(dst)->is_record() && ctx.dyn_hook(src, ctx.strip_cv(dst))) return ConversionRank::UserDefined;
     ConversionRank r = rank_builtin(src, dst);
     if (r != ConversionRank::None) return r;
     return rank_user_defined(src, dst, ctx);
