@@ -145,6 +145,7 @@ struct Options {
     bool                                             from_stdin = false;
     std::size_t                                      at_line = 0;
     std::size_t                                      at_column = 0;
+    bool                                             signature = false;
     bool                                             no_cache = false;
     std::string                                      random_seed;
     std::size_t                                      bake_bits = 0;
@@ -240,6 +241,7 @@ struct LinkLibs {
     std::string              args;
     std::vector<fs::path>    files;
     std::vector<std::string> left_out;
+    std::vector<std::string> missing_archives;
 };
 
 struct CompileJob {

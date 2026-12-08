@@ -282,7 +282,10 @@ LinkLibs link_libraries(const Options& o) {
     for (const std::string& l : o.native_link) out.args += " " + quote(l);
 
     for (const std::string& lib : split_list(o.optional_archives)) {
-        if (!fs::exists(lib, ec)) continue;
+        if (!fs::exists(lib, ec)) {
+            out.missing_archives.push_back(lib);
+            continue;
+        }
         out.args += " " + quote(lib);
         out.files.emplace_back(lib);
     }
@@ -316,6 +319,11 @@ LinkLibs link_libraries(const Options& o) {
 }
 
 void report_compile_failure(const Options& o, const LinkLibs& libs, const fs::path& kept) {
+    if (!libs.missing_archives.empty()) {
+        std::cerr << "walnut: these fizmo libraries haven't been built, so they were left out:";
+        for (const std::string& lib : libs.missing_archives) std::cerr << " " << fs::path(lib).filename().string();
+        std::cerr << "\nwalnut: if the errors above are 'undefined reference' errors from fizmo (fizmo::crypto, fizmo::net, ...), build all of walnut's targets (cmake --build on walnut's build folder, not just the walnut target) and try again\n";
+    }
     if (!libs.left_out.empty()) {
         std::cerr << "walnut: these libraries that fizmo can use are not installed, so they were left out:";
         for (const std::string& lib : libs.left_out) std::cerr << " " << (lib.rfind("-l", 0) == 0 ? lib.substr(2) : lib);

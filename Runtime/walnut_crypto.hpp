@@ -4,7 +4,10 @@
 #include "walnut_runtime.hpp"
 #include "fizmo/../crypto.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <limits>
 #include <cstdint>
 #include <random>
 #include <string>
@@ -449,6 +452,165 @@ private:
     std::string m_key;
     std::string m_data;
 };
+
+namespace guess {
+
+inline constexpr double gpu_bandwidth = 1.0e12;
+inline constexpr double bcrypt_cost5_per_gpu = 184000.0;
+inline constexpr double cluster_gpus = 1000.0;
+inline constexpr double online_per_second = 10.0;
+inline constexpr double throttled_per_second = 100.0 / 3600.0;
+
+inline double attacker_rate(long long attacker, double per_gpu) {
+    switch (attacker) {
+        case 0: return std::min(throttled_per_second, per_gpu);
+        case 1: return std::min(online_per_second, per_gpu);
+        case 3: return per_gpu * cluster_gpus;
+        default: return per_gpu;
+    }
+}
+
+inline double argon2_per_gpu(double memory_kib, double iterations) {
+    const double bytes = std::max(1.0, memory_kib) * 1024.0 * std::max(1.0, iterations) * 2.0;
+    return gpu_bandwidth / bytes;
+}
+
+inline const std::vector<std::string>& common_passwords() {
+    static const std::vector<std::string> list = {
+        "password", "123456", "12345678", "123456789", "1234567890", "qwerty", "qwertyuiop", "abc123", "111111", "123123",
+        "letmein", "welcome", "monkey", "dragon", "iloveyou", "admin", "administrator", "login", "master", "sunshine",
+        "princess", "football", "baseball", "shadow", "superman", "trustno1", "passw0rd", "p@ssw0rd", "p@ssword", "000000",
+        "654321", "666666", "7777777", "121212", "starwars", "whatever", "freedom", "hello", "charlie", "secret",
+        "asdfgh", "asdfghjkl", "zxcvbnm", "qazwsx", "1q2w3e4r", "1qaz2wsx", "michael", "jennifer", "computer", "internet"
+    };
+    return list;
+}
+
+inline std::vector<std::uint32_t> code_points(const std::string& s) {
+    std::vector<std::uint32_t> out;
+    for (std::size_t i = 0; i < s.size();) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        std::size_t n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+        if (i + n > s.size()) n = 1;
+        std::uint32_t cp = n == 1 ? c : n == 2 ? (c & 0x1Fu) : n == 3 ? (c & 0x0Fu) : (c & 0x07u);
+        for (std::size_t k = 1; k < n; ++k) cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3Fu);
+        out.push_back(cp);
+        i += n;
+    }
+    return out;
+}
+
+inline double entropy_bits(const std::string& password) {
+    const std::vector<std::uint32_t> cps = code_points(password);
+    if (cps.empty()) return 0.0;
+    std::string lowered;
+    for (char c : password) lowered += static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+    std::string core = lowered;
+    while (!core.empty() && !((core.back() >= 'a' && core.back() <= 'z'))) core.pop_back();
+    const std::vector<std::string>& common = common_passwords();
+    double pool = 0.0;
+    bool lower = false, upper = false, digit = false, symbol = false, other = false;
+    for (std::uint32_t cp : cps) {
+        if (cp >= 'a' && cp <= 'z') lower = true;
+        else if (cp >= 'A' && cp <= 'Z') upper = true;
+        else if (cp >= '0' && cp <= '9') digit = true;
+        else if (cp < 0x80) symbol = true;
+        else other = true;
+    }
+    pool = (lower ? 26.0 : 0.0) + (upper ? 26.0 : 0.0) + (digit ? 10.0 : 0.0) + (symbol ? 33.0 : 0.0) + (other ? 100.0 : 0.0);
+    const double per_char = std::log2(std::max(2.0, pool));
+    if (std::find(common.begin(), common.end(), lowered) != common.end()) return std::log2(static_cast<double>(common.size())) + 1.0;
+    double bits = 0.0;
+    std::size_t skip = 0;
+    if (core.size() >= 4 && std::find(common.begin(), common.end(), core) != common.end()) {
+        bits = std::log2(static_cast<double>(common.size())) + 2.0;
+        skip = code_points(core).size();
+    }
+    for (std::size_t i = skip; i < cps.size(); ++i) {
+        if (i > 0 && cps[i] == cps[i - 1]) bits += 1.0;
+        else if (i > 0 && (cps[i] == cps[i - 1] + 1 || cps[i] + 1 == cps[i - 1])) bits += 2.0;
+        else bits += per_char;
+    }
+    return bits;
+}
+
+inline double hash_rate(long long attacker, const std::string& encoded, double fallback_memory_kib, double fallback_iterations) {
+    fc::Argon2Params a;
+    std::vector<std::uint8_t> salt;
+    std::vector<std::uint8_t> hash;
+    if (fc::argon2_decode(encoded, a, salt, hash)) return attacker_rate(attacker, argon2_per_gpu(a.memory_kib, a.iterations));
+    fc::ScryptParams sp;
+    if (fc::scrypt_decode(encoded, sp, salt, hash)) {
+        const double bytes = 256.0 * std::max<double>(1.0, sp.block_size) * std::ldexp(1.0, static_cast<int>(sp.log_n)) * std::max<double>(1.0, sp.parallelism);
+        return attacker_rate(attacker, gpu_bandwidth / bytes);
+    }
+    if (fc::is_bcrypt_hash(encoded) && encoded.size() > 6) {
+        const std::size_t at = encoded.find('$', 1);
+        if (at != std::string::npos && at + 3 <= encoded.size()) {
+            const int cost = (encoded[at + 1] - '0') * 10 + (encoded[at + 2] - '0');
+            return attacker_rate(attacker, bcrypt_cost5_per_gpu / std::ldexp(1.0, std::max(0, cost - 5)));
+        }
+    }
+    return attacker_rate(attacker, argon2_per_gpu(fallback_memory_kib, fallback_iterations));
+}
+
+inline std::string plural(double n, const std::string& one, const std::string& many) {
+    const long long v = std::max(1LL, static_cast<long long>(std::llround(n)));
+    return std::to_string(v) + " " + (v == 1 ? one : many);
+}
+
+inline std::string plural(double n, const std::string& unit) { return plural(n, unit, unit + "s"); }
+
+inline std::string describe(double bits, double rate) {
+    if (bits <= 0.0 || rate <= 0.0) return bits <= 0.0 ? "instantly" : "forever";
+    const double log10_seconds = (bits - 1.0) * std::log10(2.0) - std::log10(rate);
+    if (log10_seconds < 0.0) return "less than a second";
+    const double year = 365.2425 * 86400.0;
+    const double log10_years = log10_seconds - std::log10(year);
+    if (log10_years > std::log10(1.38e10)) {
+        const double times = log10_years - std::log10(1.38e10);
+        if (times < 3.0) return "about " + plural(std::pow(10.0, times), "time") + " the age of the universe";
+        return "about 10^" + std::to_string(static_cast<long long>(std::floor(times))) + " times the age of the universe";
+    }
+    if (log10_years >= 9.0) return "about " + plural(std::pow(10.0, log10_years - 9.0), "billion year");
+    if (log10_years >= 6.0) return "about " + plural(std::pow(10.0, log10_years - 6.0), "million year");
+    if (log10_years >= 3.0) return "about " + plural(std::pow(10.0, log10_years - 3.0), "thousand year");
+    const double seconds = std::pow(10.0, log10_seconds);
+    if (seconds >= 100.0 * year) return "about " + plural(seconds / (100.0 * year), "century", "centuries");
+    if (seconds >= year) return "about " + plural(seconds / year, "year");
+    if (seconds >= 30.44 * 86400.0) return "about " + plural(seconds / (30.44 * 86400.0), "month");
+    if (seconds >= 86400.0) return "about " + plural(seconds / 86400.0, "day");
+    if (seconds >= 3600.0) return "about " + plural(seconds / 3600.0, "hour");
+    if (seconds >= 60.0) return "about " + plural(seconds / 60.0, "minute");
+    return "about " + plural(seconds, "second");
+}
+
+} // namespace guess
+
+inline f128 guess_entropy_bits(const std::string& password) { return from_native<f128>(guess::entropy_bits(password)); }
+
+inline f128 guess_charset_bits(unsigned long long length, unsigned long long set_size) {
+    if (set_size < 2) return from_native<f128>(0.0);
+    return from_native<f128>(static_cast<double>(length) * std::log2(static_cast<double>(set_size)));
+}
+
+inline f128 guess_rate(unsigned long long attacker, unsigned long long memory_kib, unsigned long long iterations) {
+    return from_native<f128>(guess::attacker_rate(static_cast<long long>(attacker), guess::argon2_per_gpu(static_cast<double>(memory_kib), static_cast<double>(iterations))));
+}
+
+inline f128 guess_rate_for_hash(unsigned long long attacker, const std::string& encoded, unsigned long long memory_kib, unsigned long long iterations) {
+    return from_native<f128>(guess::hash_rate(static_cast<long long>(attacker), encoded, static_cast<double>(memory_kib), static_cast<double>(iterations)));
+}
+
+inline f128 guess_seconds(const f128& bits, const f128& rate) {
+    const double b = to_native<double>(bits);
+    const double r = to_native<double>(rate);
+    if (b <= 0.0) return from_native<f128>(0.0);
+    if (r <= 0.0) return from_native<f128>(std::numeric_limits<double>::infinity());
+    return from_native<f128>(std::exp2(b - 1.0) / r);
+}
+
+inline std::string guess_describe(const f128& bits, const f128& rate) { return guess::describe(to_native<double>(bits), to_native<double>(rate)); }
 
 } // namespace crypt
 } // namespace walnut_rt

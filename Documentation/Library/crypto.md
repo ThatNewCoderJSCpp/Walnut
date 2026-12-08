@@ -133,6 +133,30 @@ All of the fields are `unsigned long int`.
 
 More memory is the better way to slow down an attacker; raise `iterations` once the memory is as high as you can afford. Settings outside those ranges are a runtime error that says which one.
 
+### How long a password takes to guess
+
+`time_to_guess` gives a rough idea of how long an attacker would need to find a password by guessing, on average (half of all the guesses):
+
+```walnut
+GeneratedPassword: made = generate_password(16);
+GuessEstimate: e = made.time_to_guess();
+std::io::cout << e.describe() << "\n";
+
+std::io::cout << time_to_guess("password123").describe() << "\n";
+std::io::cout << time_to_guess(typed, Attacker::online).describe() << "\n";
+```
+
+| `Attacker` | Guesses per second |
+|---|---|
+| `online_throttled` | About 100 an hour: a login form that locks out or slows down after a few wrong tries |
+| `online` | About 10: a login form with no limits |
+| `offline_gpu` (default) | One high-end GPU working on a stolen hash |
+| `offline_cluster` | A thousand of those GPUs |
+
+For the offline attackers the speed comes from how slow the hash is: about 1 TB/s of GPU memory bandwidth divided by the memory each guess touches for Argon2id and scrypt, and about 184,000 bcrypt guesses a second at cost 5, halving with each step of cost. `GeneratedPassword::time_to_guess` reads the settings from its own hash, and `time_to_guess_hashed(password, password_hash)` does the same for any stored hash; the others assume the `Strength` you pass (`interactive` if you don't). Pass a number of guesses per second instead to use your own figure, for example 10,000,000,000 for a fast unsalted hash like SHA-256.
+
+For a generated password the guessing space is exact: `length` characters from the set, kept in `entropy_bits`. For any other password, `password_entropy` estimates it from which kinds of characters appear (lowercase, uppercase, digits, symbols, anything beyond ASCII), counting a repeated character or one next to the previous in a run like `abc` or `321` as nearly free, and a password that is or starts with one of the most common passwords (`password`, `123456`, `qwerty`, ...) as only a few bits. It doesn't know dictionary words, names, dates or swaps like `0` for `o`, so a password built from those is weaker than it says: treat the result as an upper bound.
+
 ### bcrypt and scrypt
 
 Use `hash_password` (Argon2id) for new passwords. bcrypt and scrypt are here for hashes made somewhere else, such as a database of users from a PHP, Node, Rails or Django site, and for systems that ask for one of them by name. `verify_password` already checks both, and `password_needs_rehash` always says yes for them, so the usual login code moves users over to Argon2id one login at a time:
@@ -314,6 +338,12 @@ Thrown for bad input: text that isn't valid hex or base64, a salt or key of the 
 | `adler32` | `(const string&: data)` | `unsigned long int` | The Adler-32 checksum. Not for security |
 | `generate_salt` | `(unsigned long int: length = 16)` | `string` | `length` random bytes (8 to 1024) for `argon2id`, `derive_key` and `pbkdf2` |
 | `generate_password` | `(unsigned long int: length = 16, Strength: strength = Strength::interactive)`<br>`(unsigned long int: length, const std::random::CharSet&: set, Strength: strength = Strength::interactive)`<br>`(unsigned long int: length, const std::random::CharSet&: set, const PasswordSettings&: settings)` | `GeneratedPassword` | Makes a random password from the operating system's secure source and hashes it with Argon2id. At least 8 characters |
+| `password_entropy` | `(const string&: password)` | `float` | Estimated bits of guessing work for a password: how many characters, from how many kinds, less for repeats, runs and the most common passwords |
+| `guess_rate` | `(Attacker: attacker, const PasswordSettings&: settings)`<br>`(Attacker: attacker = Attacker::offline_gpu, Strength: strength = Strength::interactive)` | `float` | Guesses per second an attacker can make against Argon2id hashes with those settings |
+| `guess_rate_for_hash` | `(Attacker: attacker, const string&: password_hash)` | `float` | Guesses per second against a stored Argon2id, scrypt or bcrypt hash, from the settings in it |
+| `estimate_guess_time` | `(const float&: entropy_bits, const float&: guesses_per_second)` | `GuessEstimate` | The average time to guess `entropy_bits` bits at that speed |
+| `time_to_guess` | `(const string&: password, const float&: guesses_per_second)`<br>`(const string&: password, Attacker: attacker, const PasswordSettings&: settings)`<br>`(const string&: password, Attacker: attacker = Attacker::offline_gpu, Strength: strength = Strength::interactive)` | `GuessEstimate` | Roughly how long guessing `password` takes |
+| `time_to_guess_hashed` | `(const string&: password, const string&: password_hash, Attacker: attacker = Attacker::offline_gpu)` | `GuessEstimate` | Like `time_to_guess`, with the speed taken from the settings in a stored hash |
 | `default_password_set` | `()` | `std::random::CharSet` | The set `generate_password` uses by default: `CharSet::password()` without lookalikes, requiring lowercase, uppercase, digits and symbols |
 | `hash_password` | `(const string&: password, const PasswordSettings&: settings)`<br>`(const string&: password, Strength: strength = Strength::interactive)` | `string` | Hashes a password with Argon2id and a new random salt, at a `Strength` or with `PasswordSettings`. The result holds everything needed to check it |
 | `hash_password_with_pepper` | `(const string&: password, const string&: pepper, const PasswordSettings&: settings)`<br>`(const string&: password, const string&: pepper, Strength: strength = Strength::interactive)` | `string` | Like `hash_password`, with a secret pepper of at least 16 bytes mixed in |
@@ -345,6 +375,10 @@ Thrown for bad input: text that isn't valid hex or base64, a salt or key of the 
 #### `Algorithm` (enum)
 
 A SHA hash: `sha1`, `sha224`, `sha256`, `sha384` or `sha512` Values: `sha1`, `sha224`, `sha256`, `sha384`, `sha512`.
+
+#### `Attacker` (enum)
+
+Who is guessing: `online_throttled` (about 100 guesses an hour), `online` (about 10 a second), `offline_gpu` (one GPU with a stolen hash, the default) or `offline_cluster` (a thousand GPUs) Values: `online_throttled`, `online`, `offline_gpu`, `offline_cluster`.
 
 #### `Strength` (enum)
 
@@ -400,6 +434,20 @@ What `generate_password` gives back.
 |---|---|---|---|
 | `password` (field) | | `string` | The new password, to give to the person |
 | `hash` (field) | | `string` | Its Argon2id hash, to store |
+| `entropy_bits` (field) | | `float` | Bits of guessing work: `length` times log2 of the set's size |
+| `time_to_guess` | `(Attacker: attacker = Attacker::offline_gpu)`<br>`(const float&: guesses_per_second)` | `GuessEstimate` | Roughly how long guessing the password takes, at the speed the settings in `hash` allow or at a speed you give |
+
+### `std::crypto::GuessEstimate` (struct)
+
+What `time_to_guess` gives back.
+
+| Member | Parameters | Returns | What it does |
+|---|---|---|---|
+| `entropy_bits` (field) | | `float` | Bits of guessing work |
+| `guesses_per_second` (field) | | `float` | The attacker's speed |
+| `seconds` (field) | | `float` | Average seconds to find it (half the guesses); `inf` when it's too big to hold |
+| `years` | `()` | `float` | `seconds` in years |
+| `describe` | `()` | `string` | The time in words: `less than a second`, `about 3 hours`, `about 2 centuries`, `about 10^9 times the age of the universe`, ... |
 
 ### `std::crypto::ScryptSettings` (struct)
 

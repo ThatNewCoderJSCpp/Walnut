@@ -2631,6 +2631,82 @@ const S::Scope* resolve_qualifier(const S::Scope* scope, Span<std::string_view c
     return s ? s->inner_scope : nullptr;
 }
 
+const S::Symbol* signature_target(CompilerPipeline& compiler, const Site& site, const S::Scope* scope, const CompletionRequest& request) {
+    const std::string_view name = request.callee;
+    if (request.mode == CompletionRequest::Mode::Member || request.mode == CompletionRequest::Mode::Arrow) {
+        const S::Scope* members = nullptr;
+        if (site.node && site.node->kind == K::MemberAccessExpression) {
+            const auto* m = static_cast<N::MemberAccessExpression*>(site.node);
+            S::Type* t = m->m_object ? m->m_object->expr_type.type : nullptr;
+            t = receiver_type(t, compiler.mutable_types(), request.mode == CompletionRequest::Mode::Arrow || m->is_arrow());
+            if (t) members = S::record_scope_of(t, compiler.mutable_types());
+        }
+        if (!members && !request.qualifier.empty() && scope) {
+            const S::Symbol* v = follow(scope->resolve(request.qualifier.front()));
+            if (v && (v->kind == S::SymbolKind::Variable || v->kind == S::SymbolKind::Parameter) && v->type) {
+                const S::Symbol* type_sym = follow(scope->resolve(type_text(*v->type, nullptr)));
+                if (type_sym) members = type_sym->inner_scope;
+            }
+        }
+        return members ? members->find_member(name) : nullptr;
+    }
+    if (request.mode == CompletionRequest::Mode::Scope) {
+        std::vector<std::string_view> parts(request.qualifier.begin(), request.qualifier.end());
+        for (const S::Scope* s = scope; s; s = s->parent) {
+            if (const S::Scope* inner = resolve_qualifier(s, parts)) {
+                if (const S::Symbol* found = inner->find_member(name)) return found;
+            }
+        }
+        return nullptr;
+    }
+    for (const S::Scope* s = scope; s; s = s->parent) {
+        if (const S::Symbol* found = s->find_local(name)) return found;
+        for (const N::ASTNode* d : s->using_directives) {
+            if (!d || d->kind != K::UsingDeclaration) continue;
+            const S::Symbol* ns = static_cast<const N::UsingDeclaration*>(d)->symbol;
+            if (!ns || !ns->inner_scope) continue;
+            if (const S::Symbol* found = ns->inner_scope->find_local(name)) return found;
+        }
+    }
+    return scope ? scope->resolve(name) : nullptr;
+}
+
+bool signature_callable(const S::Symbol* s) {
+    if (!s || s->kind != S::SymbolKind::Function || !s->decl) return false;
+    if (s->decl->kind == K::FunctionDeclaration) return !static_cast<const N::FunctionDeclaration*>(s->decl)->variable_template;
+    return s->decl->kind == K::ConstructorDeclaration;
+}
+
+std::string signature_json(CompilerPipeline& compiler, const Site& site, const S::Scope* scope, const CompletionRequest& request) {
+    const S::Symbol* raw = signature_target(compiler, site, scope, request);
+    const S::Symbol* named = follow(raw);
+    std::vector<const S::Symbol*> set;
+    const auto add_chain = [&set](const S::Symbol* first) {
+        for (const S::Symbol* o = first; o; o = o->next_overload) {
+            const S::Symbol* f = follow(o);
+            if (!f || o->merged_into || !signature_callable(f)) continue;
+            if (std::find(set.begin(), set.end(), f) == set.end()) set.push_back(f);
+        }
+    };
+    if (named && named->kind == S::SymbolKind::Type && named->inner_scope) add_chain(named->inner_scope->find_local("constructor"));
+    else if (named && signature_callable(named)) {
+        if (raw && raw->owner) add_chain(raw->owner->find_local(raw->name));
+        if (named->owner) add_chain(named->owner->find_local(named->name));
+        if (set.empty()) set.push_back(named);
+    }
+    std::string out = "{\"start\":" + std::to_string(request.start) + ",\"mode\":\"signature\",\"items\":[";
+    std::vector<std::string> seen;
+    for (const S::Symbol* f : set) {
+        const std::string sig = function_signature(f, &compiler.mutable_types());
+        if (sig.empty() || std::find(seen.begin(), seen.end(), sig) != seen.end()) continue;
+        if (!seen.empty()) out += ",";
+        seen.push_back(sig);
+        out += "{\"label\":" + json_string(sig) + ",\"kind\":\"function\",\"detail\":\"\"}";
+    }
+    out += "]}\n";
+    return out;
+}
+
 } // namespace
 
 std::string complete_json(CompilerPipeline& compiler, std::string_view placeholder, const CompletionRequest& request) {
@@ -2655,6 +2731,8 @@ std::string complete_json(CompilerPipeline& compiler, std::string_view placehold
     std::string_view mode = "name";
     cands.from = scope;
     cands.file = *main;
+
+    if (!request.callee.empty()) return signature_json(compiler, site, scope, request);
 
     if (request.mode == CompletionRequest::Mode::Member || request.mode == CompletionRequest::Mode::Arrow) {
         mode = "member";

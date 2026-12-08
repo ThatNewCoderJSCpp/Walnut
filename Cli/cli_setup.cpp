@@ -36,7 +36,9 @@ void print_usage(std::ostream& os) {
           "          --json <file> for editors\n"
           "  clean   delete walnut's build cache\n"
           "  highlight  print what each name and operator in the file is, as JSON, for editors (with --stdin, the file's text is read from standard input)\n"
-          "  complete   print the names that fit at --at LINE:COLUMN (from 1, in bytes), as JSON, for editors' autocomplete; also takes --stdin\n"
+          "  complete   print the names that fit at --at LINE:COLUMN (from 1, in bytes), as JSON, for editors' autocomplete; also takes --stdin;\n"
+          "             with --signature, the name at --at is the one being called, and it prints that function's overloads\n"
+          "             (or the type's constructors) instead\n"
           "  library    list the library files built into walnut; 'library <file>' prints one, 'library --extract <dir>' writes them all to a folder;\n"
           "             'library --precompile [options]' compiles every standard library module into the build cache ahead of time;\n"
           "             'library --precompile --into <dir>' also writes a copy to ship in a package's std-prebuilt folder;\n"
@@ -370,6 +372,7 @@ bool parse_args(int argc, char** argv, Options& o, int& exit_code) {
         else if (a == "-g")            o.debug = DebugMode::Walnut;
         else if (a == "-u" || a == "--unbuffered") o.unbuffered = true;
         else if (a == "--stdin")       o.from_stdin = true;
+        else if (a == "--signature")   o.signature = true;
         else if (a == "--at") {
             const char* v = need(i, a);
             if (!v) return false;

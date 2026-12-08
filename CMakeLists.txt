@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(walnut VERSION 1.6.8 LANGUAGES CXX)
+project(walnut VERSION 1.6.9 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
@@ -254,6 +254,11 @@ configure_file("${CMAKE_CURRENT_BINARY_DIR}/walnut_library.hpp.gen" "${CMAKE_CUR
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/walnut_library.cpp.gen" "${CMAKE_CURRENT_BINARY_DIR}/generated/library/walnut_library.cpp" COPYONLY)
 
 add_executable(walnut walnut.cpp Cli/cli_setup.cpp Cli/cli_compile.cpp Cli/cli_std.cpp Cli/cli_tools.cpp Cli/cli_profile.cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/library/walnut_library.cpp")
+foreach(lib IN LISTS WALNUT_FIZMO_OPTIONAL)
+    if(TARGET ${lib})
+        add_dependencies(walnut ${lib})
+    endif()
+endforeach()
 target_include_directories(walnut PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>" "${CMAKE_CURRENT_BINARY_DIR}/generated/library")
 target_link_libraries(walnut PRIVATE walnut_core)
 

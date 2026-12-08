@@ -19,6 +19,7 @@ struct CompletionRequest {
     std::size_t start = 0;
     std::uint32_t line = 0;
     std::vector<std::string> qualifier;
+    std::string callee;
 };
 
 std::string complete_json(CompilerPipeline& compiler, std::string_view placeholder, const CompletionRequest& request);

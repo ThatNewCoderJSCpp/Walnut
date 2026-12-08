@@ -20,6 +20,8 @@ safe(compile) {
 
             enum Strength { minimum, interactive, moderate, sensitive }
 
+            enum Attacker { online_throttled, online, offline_gpu, offline_cluster }
+
             extern "C++" from "<walnut_crypto.hpp>" {
                 hidden class Native as "walnut_rt::crypt::api" {
                 public:
@@ -83,6 +85,12 @@ safe(compile) {
                     static function scrypt_hash(const string&: password, unsigned long int: log_n, unsigned long int: block_size, unsigned long int: parallelism, unsigned long int: hash_length, unsigned long int: salt_length) -> string as "walnut_rt::crypt::scrypt_hash";
                     static function scrypt_verify(const string&: password, const string&: encoded) -> bool as "walnut_rt::crypt::scrypt_verify";
                     static function is_scrypt_hash(const string&: encoded) -> bool as "walnut_rt::crypt::is_scrypt_hash";
+                    static function guess_entropy_bits(const string&: password) -> float as "walnut_rt::crypt::guess_entropy_bits";
+                    static function guess_charset_bits(unsigned long int: length, unsigned long int: set_size) -> float as "walnut_rt::crypt::guess_charset_bits";
+                    static function guess_rate(unsigned long int: attacker, unsigned long int: memory_kib, unsigned long int: iterations) -> float as "walnut_rt::crypt::guess_rate";
+                    static function guess_rate_for_hash(unsigned long int: attacker, const string&: encoded, unsigned long int: memory_kib, unsigned long int: iterations) -> float as "walnut_rt::crypt::guess_rate_for_hash";
+                    static function guess_seconds(const float&: bits, const float&: rate) -> float as "walnut_rt::crypt::guess_seconds";
+                    static function guess_describe(const float&: bits, const float&: rate) -> string as "walnut_rt::crypt::guess_describe";
                     static function scrypt_needs_rehash(const string&: encoded, unsigned long int: log_n, unsigned long int: block_size, unsigned long int: parallelism, unsigned long int: hash_length, unsigned long int: salt_length) -> bool as "walnut_rt::crypt::scrypt_needs_rehash";
                 } end class Native
 
@@ -348,9 +356,75 @@ safe(compile) {
                 return Native::verify_password(password, password_hash);
             } end function verify_password
 
+            struct GuessEstimate {
+                float: entropy_bits = 0;
+                float: guesses_per_second = 0;
+                float: seconds = 0;
+
+                function years(const self&) -> float {
+                    return self.seconds / 31556952;
+                } end function years
+
+                function describe(const self&) -> string {
+                    return Native::guess_describe(self.entropy_bits, self.guesses_per_second);
+                } end function describe
+            } end struct GuessEstimate
+
+            function password_entropy(const string&: password) -> float {
+                return Native::guess_entropy_bits(password);
+            } end function password_entropy
+
+            function guess_rate(Attacker: attacker, const PasswordSettings&: settings) -> float {
+                return Native::guess_rate(static_cast<unsigned long int>(attacker), settings.memory_kib, settings.iterations);
+            } end function guess_rate
+
+            function guess_rate(Attacker: attacker = Attacker::offline_gpu, Strength: strength = Strength::interactive) -> float {
+                return guess_rate(attacker, PasswordSettings::of(strength));
+            } end function guess_rate
+
+            function guess_rate_for_hash(Attacker: attacker, const string&: password_hash) -> float {
+                const PasswordSettings: fallback = PasswordSettings::of(Strength::interactive);
+                return Native::guess_rate_for_hash(static_cast<unsigned long int>(attacker), password_hash, fallback.memory_kib, fallback.iterations);
+            } end function guess_rate_for_hash
+
+            function estimate_guess_time(const float&: entropy_bits, const float&: guesses_per_second) -> GuessEstimate {
+                GuessEstimate: estimate;
+                estimate.entropy_bits = entropy_bits;
+                estimate.guesses_per_second = guesses_per_second;
+                estimate.seconds = Native::guess_seconds(entropy_bits, guesses_per_second);
+                return estimate;
+            } end function estimate_guess_time
+
+            function time_to_guess(const string&: password, const float&: guesses_per_second) -> GuessEstimate {
+                return estimate_guess_time(password_entropy(password), guesses_per_second);
+            } end function time_to_guess
+
+            function time_to_guess(const string&: password, Attacker: attacker, const PasswordSettings&: settings) -> GuessEstimate {
+                return time_to_guess(password, guess_rate(attacker, settings));
+            } end function time_to_guess
+
+            function time_to_guess(const string&: password, Attacker: attacker = Attacker::offline_gpu, Strength: strength = Strength::interactive) -> GuessEstimate {
+                return time_to_guess(password, guess_rate(attacker, PasswordSettings::of(strength)));
+            } end function time_to_guess
+
+            function time_to_guess_hashed(const string&: password, const string&: password_hash, Attacker: attacker = Attacker::offline_gpu) -> GuessEstimate {
+                return time_to_guess(password, guess_rate_for_hash(attacker, password_hash));
+            } end function time_to_guess_hashed
+
             struct GeneratedPassword {
                 string: password;
                 string: hash;
+                float: entropy_bits = 0;
+
+                function time_to_guess(const self&, Attacker: attacker = Attacker::offline_gpu) -> GuessEstimate {
+                    const float: bits = self.entropy_bits > 0 ? self.entropy_bits : Native::guess_entropy_bits(self.password);
+                    return estimate_guess_time(bits, guess_rate_for_hash(attacker, self.hash));
+                } end function time_to_guess
+
+                function time_to_guess(const self&, const float&: guesses_per_second) -> GuessEstimate {
+                    const float: bits = self.entropy_bits > 0 ? self.entropy_bits : Native::guess_entropy_bits(self.password);
+                    return estimate_guess_time(bits, guesses_per_second);
+                } end function time_to_guess
             } end struct GeneratedPassword
 
             function default_password_set() -> std::random::CharSet {
@@ -364,6 +438,7 @@ safe(compile) {
                 GeneratedPassword: result;
                 result.password = std::random::random_string(length, set);
                 result.hash = hash_password(result.password, settings);
+                result.entropy_bits = Native::guess_charset_bits(length, set.size());
                 return result;
             } end function generate_password
 

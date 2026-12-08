@@ -99,6 +99,14 @@ int complete(const Options& o) {
     walnut::driver::CompletionRequest request;
     request.start = start - line_start;
     request.line = static_cast<std::uint32_t>(o.at_line);
+    if (o.signature) {
+        request.callee = text.substr(start, end - start);
+        if (request.callee.empty()) {
+            std::cout << "{\"start\":" << request.start << ",\"mode\":\"none\",\"items\":[]}\n";
+            std::cout.flush();
+            return 0;
+        }
+    }
     std::size_t before = start;
     auto ends_with = [&](std::string_view s) { return before >= line_start + s.size() && std::string_view(text).substr(before - s.size(), s.size()) == s; };
     if (ends_with("::")) request.mode = walnut::driver::CompletionRequest::Mode::Scope;
