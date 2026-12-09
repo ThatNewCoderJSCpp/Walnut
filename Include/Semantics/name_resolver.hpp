@@ -79,6 +79,7 @@ private:
     void check_symbols(const std::vector<Symbol*>& chain, const nodes::ASTNode* use);
 
     void resolve_type(parser_types::TypeInfo& info, const nodes::ASTNode* use, bool allow_value = false);
+    bool inside_own_template(const Symbol* s) const;
 
     void resolve_qualified(parser_types::TypeInfo& info, const nodes::ASTNode* use);
 

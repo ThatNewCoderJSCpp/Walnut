@@ -316,6 +316,14 @@ void NameResolver::error_unresolved(const nodes::ASTNode* use, std::string_view 
     SemanticError::unresolved_name(m_reporter, use->file_id, use->line, name, suggestion);
 }
 
+bool NameResolver::inside_own_template(const Symbol* s) const {
+    if (!s || !s->template_decl || !s->inner_scope) return false;
+    for (const Scope* sc = m_current; sc; sc = sc->parent) {
+        if (sc == s->inner_scope) return true;
+    }
+    return false;
+}
+
 void NameResolver::resolve_type(parser_types::TypeInfo& info, const nodes::ASTNode* use, bool allow_value) {
     if (info.type && info.type->is_user_defined()) {
         auto* ud = static_cast<parser_types::UserDefinedType*>(info.type);
@@ -325,6 +333,7 @@ void NameResolver::resolve_type(parser_types::TypeInfo& info, const nodes::ASTNo
         if (s) {
             Symbol* c = chase(s);
             info.resolved = c;
+            info.injected_name = inside_own_template(c);
             if (is_type_symbol(c->kind)) check_type_access(s, use);
             const bool value_ok = allow_value && c && (c->kind == SymbolKind::Variable || c->kind == SymbolKind::Parameter || c->kind == SymbolKind::EnumConstant);
             if (c && !is_type_symbol(c->kind) && !value_ok) {
@@ -396,7 +405,7 @@ void NameResolver::resolve_qualified(parser_types::TypeInfo& info, const nodes::
     if (last_args == comps.size()) {
         Symbol* s = resolve_name(m_current, m_root, names, qt->is_global(), use);
         if (s) check_visibility(names, qt->is_global(), use);
-        if (s && is_type_symbol(chase(s)->kind)) { info.resolved = chase(s); check_type_access(s, use); }
+        if (s && is_type_symbol(chase(s)->kind)) { info.resolved = chase(s); info.injected_name = inside_own_template(info.resolved); check_type_access(s, use); }
         else if (s && chase(s)) error_not_a_type(use, join(names, qt->is_global()), chase(s));
         else error_unresolved(use, join(names, qt->is_global()));
         return;

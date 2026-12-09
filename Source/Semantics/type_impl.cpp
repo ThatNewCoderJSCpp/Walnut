@@ -580,7 +580,7 @@ Type* TypeContext::canonicalize(const parser_types::TypeInfo& info) {
                     if (Type* inst = instance_type_hook(sym)) { base = with_cv(inst, base_cv); break; }
                 }
 
-                if (!bad_value && args.empty() && !info.has_angle_args && sym->template_decl && default_instance_hook && all_template_defaults(sym->template_decl)) {
+                if (!bad_value && args.empty() && !info.has_angle_args && !info.injected_name && sym->template_decl && default_instance_hook && all_template_defaults(sym->template_decl)) {
                     if (Type* inst = default_instance_hook(sym)) { base = with_cv(inst, base_cv); break; }
                 }
 

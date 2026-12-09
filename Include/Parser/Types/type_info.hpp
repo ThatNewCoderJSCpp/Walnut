@@ -26,6 +26,7 @@ public:
     semantics::Type* canonical = nullptr;    
     bool has_angle_args = false;
     bool pack_expansion = false;
+    bool injected_name = false;
 
 public:
     TypeInfo() = default;
