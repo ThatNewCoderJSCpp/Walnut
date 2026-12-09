@@ -1032,7 +1032,7 @@ Here `how_many` is `4` (`12 7 30 18`), `first` is `1`, `largest` is `30`, the ev
 - floats hash their written form;
 - pointers hash their address;
 - a `Pair` combines its two halves;
-- a class or struct uses its own `hash()` method.
+- a class or struct uses its own `hash()` method, or `hash_code()` if it has that instead (through the [`std::core::hash`](core.md) hook).
 
 Hashes use the whole range of `unsigned long int`, so arithmetic on them would overflow to `inf`. `std::collections::hash_combine(a, b)` joins two hashes into one, wrapping around the way hash functions expect, and is what `Pair` uses.
 

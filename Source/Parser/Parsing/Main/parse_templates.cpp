@@ -262,6 +262,7 @@ nodes::TemplateParameter* Parser::parse_template_parameter() {
 
 nodes::ASTNode* Parser::parse_template_declaration() {
     const std::size_t line = current_token().line();
+    const char* template_start = current_token().data();
     const bool member_template = m_member_template;
     m_member_template = false;
     expect(tokenizing::Token::Kind::TemplateKeyword, "Expected 'template'");
@@ -292,6 +293,8 @@ nodes::ASTNode* Parser::parse_template_declaration() {
         decl->set_requires_clause(parse_expression());
         decl->m_requires_text = source_between(requires_start, current_token().data());
     }
+
+    if (!member_template && looks_like_hook()) return lower_hook(template_start, requires_start, static_cast<std::uint32_t>(line), decl);
 
     m_list_level         = m_template_list_level;
     m_injected_candidate = m_template_injected;

@@ -441,7 +441,11 @@ auto Instantiator::instantiate_impl(Symbol* generic, std::vector<Arg> args, node
         return nullptr;
     }
 
-    if (!complete_arguments(tmpl, args, site, quiet)) return nullptr;
+    const std::string_view saved_arity_name = m_arity_name;
+    m_arity_name = generic->name;
+    const bool completed = complete_arguments(tmpl, args, site, quiet);
+    m_arity_name = saved_arity_name;
+    if (!completed) return nullptr;
     Key key{ generic, args };
     if (auto it = m_memo.find(key); it != m_memo.end()) return it->second;
     if (m_frozen) return nullptr;
@@ -588,7 +592,12 @@ auto Instantiator::select_specialization(Symbol* generic, const std::vector<Arg>
         if (!written) continue;
         std::size_t fixed = 0;
         const parser_types::TemplateArgument* tpack = trailing_targ_pack(*written, fixed);
-        if (tpack ? args.size() < fixed : args.size() != written->size()) continue;
+        if (!tpack && written->size() < args.size() && st->params().empty() && generic->template_decl) {
+            std::vector<Arg> filled(args.begin(), args.begin() + static_cast<std::ptrdiff_t>(written->size()));
+            if (!complete_arguments(generic->template_decl, filled, site, true) || filled != args) continue;
+        } else if (tpack ? args.size() < fixed : args.size() != written->size()) {
+            continue;
+        }
         SubstEnv env;
         bool ok = true;
 
@@ -962,6 +971,39 @@ void Instantiator::fill_default_arguments(nodes::TemplateDeclaration* tmpl, Temp
     for (const Arg& a : extra) args.push_back(a);
 }
 
+void Instantiator::report_template_arity(nodes::TemplateDeclaration* tmpl, std::size_t got, nodes::ASTNode* site) {
+    if (!site || line_of(site) == 0) return;
+    const std::string key = std::to_string(file_of(site)) + ":" + std::to_string(line_of(site)) + ":" + std::to_string(reinterpret_cast<std::uintptr_t>(tmpl)) + ":" + std::to_string(got);
+    if (!m_arity_reported.insert(key).second) return;
+    const auto& params = tmpl->params();
+    const std::string name = m_arity_name.empty() ? std::string("the template") : "'" + std::string(m_arity_name) + "'";
+    std::string shape;
+    std::size_t needed = 0;
+    for (std::size_t i = 0; i < params.size(); ++i) {
+        shape += (i ? ", " : "") + std::string(params[i]->get_name()) + (params[i]->is_pack() ? "..." : "");
+        const bool optional = params[i]->is_pack() || (params[i]->is_type_param() ? params[i]->m_has_default_type : params[i]->m_default_value != nullptr);
+        if (!optional) needed = i + 1;
+    }
+    const auto count = [](std::size_t n) { return std::to_string(n) + (n == 1 ? " template argument" : " template arguments"); };
+    const std::string given = std::to_string(got) + (got == 1 ? " was given" : " were given");
+    std::string message;
+    if (got < needed) {
+        std::vector<std::string> missing;
+        for (std::size_t i = got; i < params.size(); ++i) {
+            nodes::TemplateParameter* p = params[i];
+            const bool optional = p->is_pack() || (p->is_type_param() ? p->m_has_default_type : p->m_default_value != nullptr);
+            if (optional) continue;
+            missing.push_back(std::string(p->is_type_param() ? "a type for '" : "a value for '") + std::string(p->get_name()) + "'");
+        }
+        std::string list;
+        for (std::size_t i = 0; i < missing.size(); ++i) list += (i == 0 ? "" : i + 1 == missing.size() ? " and " : ", ") + missing[i];
+        message = name + " is missing " + (missing.size() == 1 ? "a template argument" : std::to_string(missing.size()) + " template arguments") + ": it needs " + list + " (" + name + " is declared as <" + shape + ">, and " + given + ")";
+    } else {
+        message = name + " takes " + (needed == params.size() ? "" : "at most ") + count(params.size()) + " (<" + shape + ">), but " + given;
+    }
+    SemanticError::emit(m_reporter, file_of(site), line_of(site), "Template", message);
+}
+
 bool Instantiator::complete_arguments(nodes::TemplateDeclaration* tmpl, std::vector<Arg>& args, nodes::ASTNode* site, bool quiet) {
     const auto& params = tmpl->params();
     nodes::TemplateParameter* tpack = trailing_pack(params);
@@ -973,7 +1015,7 @@ bool Instantiator::complete_arguments(nodes::TemplateDeclaration* tmpl, std::vec
     }
 
     if (!tpack && args.size() > params.size()) {
-        if (!quiet) SemanticError::template_arity(m_reporter, file_of(site), line_of(site), params.size(), args.size());
+        if (!quiet) report_template_arity(tmpl, args.size(), site);
         return false;
     }
 
@@ -1011,7 +1053,7 @@ bool Instantiator::complete_arguments(nodes::TemplateDeclaration* tmpl, std::vec
                 }
             } else {
                 m_types.pop_subst();
-                if (!quiet) SemanticError::template_arity(m_reporter, file_of(site), line_of(site), params.size(), args.size());
+                if (!quiet) report_template_arity(tmpl, args.size(), site);
                 return false;
             }
 

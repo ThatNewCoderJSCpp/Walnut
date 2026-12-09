@@ -258,7 +258,7 @@ Here `half` is `0.5`, `area` is `6.5`, `exact` is the same value as a `short flo
 
 **Leading zeros.** A leading `0` doesn't make a number octal as it does in C: `017` is seventeen, and the compiler warns that it may have been meant as `0o17`.
 
-**Types.** A plain integer literal gets the narrowest of `int`, `long int`, `long long int` and the wider types that can hold it. A plain float literal is a `float`.
+**Types.** A plain integer literal gets the narrowest of `int`, `long int`, `long long int` and the wider types that can hold it. A plain float literal is a `short float` (64 bits); write `f` for a `float`, as in `2.5f`. When a plain float literal goes into a wider float, such as `float: x = 0.1;`, `take_float(0.1)` or `x * 0.1` with a `float` `x`, it becomes that type and keeps all of its precision, at compile time and at run time alike. Only a literal with nothing wider around it stays a `short float`: `auto: y = 0.1;` is a `short float`, and so is `0.1 + 0.2`, even when it's then stored in a `float`.
 
 **Suffixes** choose a literal's type directly:
 
@@ -276,16 +276,16 @@ A suffix is built from up to three parts, in any order and in upper or lower cas
 - Up to two `s` or up to two `l`, which can't be mixed.
 - At most one family letter: `i`, `f` or `d`.
 
-Without a family letter, an integer literal is in the `int` family and a floating-point literal is in the `float` family. The `s` and `l` steps then count from that family's type:
+Without a family letter, an integer literal is in the `int` family and a floating-point literal is in the `float` family. The `s` and `l` steps then count from that family's type. The one exception is a floating-point literal with no step and no family letter (no suffix, or only `u`), which is a `short float`:
 
 | Literal | Type |
 |---|---|
 | `5`, `5s`, `5ll` | `int`, `short int`, `long long int` |
 | `5i`, `5si`, `5lli` | `integer`, `short integer`, `long long integer` |
-| `2.5`, `2.5s`, `2.5l` | `float`, `short float`, `long float` |
+| `2.5`, `2.5f`, `2.5s`, `2.5l` | `short float`, `float`, `short float`, `long float` |
 | `2.5d`, `2.5sd`, `2.5lld` | `double`, `short double`, `long long double` |
 | `7ULL` | `unsigned long long int` |
-| `1.25u` | `unsigned float` |
+| `1.25u`, `1.25uf` | `unsigned short float`, `unsigned float` |
 
 - `f` and `d` on an integer literal make it a floating-point value: `3f` is the `float` `3.0` and `2ld` is a `long double`.
 - `i` only goes on integer literals; `2.5i` is an error.
@@ -602,6 +602,8 @@ Here `first` is `1` and `second` is `2`: the `static` counter keeps its value be
 `final` stops a name from being assigned again while leaving the value free to change, like `const` in JavaScript or `final` in Java. `const` makes the whole value read-only, so only `const` methods can be called on it; `final` only rules out the assignment operators on the name itself: `=`, every compound assignment (`+=`, `-=`, `*=`, `<<=` and the rest), `++` and `--`.
 
 ```walnut
+import module.collections
+
 function main() -> int {
     final std::collections::Vector<int>: scores;
     scores.push_back(90);
@@ -904,7 +906,7 @@ function main() -> int {
     string_view: v = name;
     string: loud = shout(v);
     string: also = shout("tree");
-    int: n = countof(v);
+    unsigned long int: n = countof(v);
     char: first = v[0];
     bool: same = v == "walnut";
     string: copy = v;
@@ -2707,6 +2709,8 @@ function main() -> int {
 
 Here `got` is `"hi"` and `size` is `4`.
 
+**Template arguments are required.** Naming a class template without `<...>`, as in `Box: b;`, is an error that says which arguments are missing. The exception is a template whose parameters all have defaults (or are packs): its bare name means those defaults, so with `template <typename T = int> class Counter`, `Counter: c;` is `Counter<int>: c;` and no empty `<>` is needed (writing `Counter<>` still works). A [specialization](#specialization) is the one place that still has to write its arguments, as in `template <> class Counter<> { ... }`. Inside a class template's own body, its bare name means the class being defined.
+
 **Methods are checked when they're used.** A method of a class template is only type-checked, and only turned into C++, for a `T` it is actually called with. So a `Box<T>` can have a `sort()` that needs `<`, and `Box<Point>` still works as long as nobody calls `sort()` on it. A call that does need `<` is an error at that call, as usual. Virtual methods, constructors, destructors, `operator(=)` and conversion operators are always checked, because they can be used without being called by name.
 
 ### Variable templates
@@ -2956,6 +2960,46 @@ public:
 ```
 
 `Box<int>().describe()` is `"a box of whole numbers"`; for any other type it's `"a box"`.
+
+### Hooks
+
+A hook is a function template that lists the ways a type can support it, and uses the first way that works. It lets a library ask for "a `to_string()` method, or a `stringify()` method, or ..." without baking in one name, and it writes the check and the call from the same list, so they can't drift apart.
+
+```walnut
+template <typename T>
+hook describe(const T&: value) -> string {
+    value.describe();
+    value.stringify();
+    `${value}`;
+} end hook describe
+
+struct A {
+    function describe(const self&) -> string { return "A"; } end function describe
+} end struct A
+
+struct B {
+    function stringify(const self&) -> text { return `B`; } end function stringify
+} end struct B
+
+function main() -> int {
+    string: a = describe(A());
+    string: b = describe(B());
+    string: c = describe(42);
+    return 0;
+} end function main
+```
+
+Here `a` is `"A"`, `b` is `"B"` and `c` is `"42"`.
+
+- Each line in the body is one way: an expression ending in `;`, written with the hook's parameters. A call uses the first way, from the top, that compiles for its arguments. Ways are expressions, not statements, so there's no `return`.
+- Each way's result is converted to the return type with `static_cast`, so a way that gives a `text` works for `-> string`. A hook needs a written return type; `-> void` makes one that returns nothing and just runs the way.
+- **Your own overload comes first.** A hook is a template, so a plain function with the same name for your type beats it, as with any template. Put it in the hook's namespace, as in `namespace std::core { function to_string(const Point&: p) -> string { ... } end function to_string } end namespace std::core`.
+- A hook is a constrained template, so it only takes arguments some way works for. Calling it with one that has none is an error that lists the ways it tried: `none of the hook's ways work for these arguments (it tries value.describe(), value.stringify())`. To check without calling, use a `requires` block: `requires (const T&: v) { describe(v); }`.
+- A hook can have its own `requires` clause after its template parameters, which must hold as well, and modifiers such as `constexpr` before `hook`. It needs template parameters, since its ways are tried for each type it's used with.
+- Writing operators in a way checks the operator itself: `a + b;` is a way that works when `a + b` compiles. `&&` and `||` inside a way are those operators too, not "and"/"or" between ways; separate ways go on separate lines.
+- The library's own hooks: `std::core::to_string` tries `to_string()` and then `stringify()`; `std::core::hash` (used by unordered maps and sets) tries `hash()` and then `hash_code()`; and `std::core::contains_in` (what `x in items` calls) tries `contains(x)`, then `has(x)`, then a search with `==`.
+
+**Operators in a hook.** A way is an ordinary expression, so an operator is written the way you'd use it: `a + b;` is a way that works when `a + b` compiles for the arguments *and* its result converts to the hook's return type. A binary operator needs both operands as parameters, as in `template <typename A, typename B> hook combine(const A&: a, const B&: b) -> string { a + b; a.join(b); }`. Since each way is one expression, `&&` and `||` inside a way are those operators (`a || b;` needs `||` to work on the arguments); to offer alternatives, put them on separate lines. A way whose result can't become the return type doesn't count: in `combine(1, 2)`, `a + b` is the `int` `3`, which can't become a `string`, so the next way is tried.
 
 ## Lambdas
 
@@ -4395,7 +4439,7 @@ function main() -> int {
     static_assert(std::traits::is_ref<decltype(rx)>, "decltype keeps the reference");
     static_assert(!std::traits::is_ref<typeof(rx)>, "typeof drops it");
     static_assert(std::traits::is_const<typeof(cx)>, "typeof keeps const");
-    static_assert(std::traits::is_same<typeof(x + 2.5), float>, "int + float is float");
+    static_assert(std::traits::is_same<typeof(x + 2.5f), float>, "int + float is float");
     static_assert(std::traits::is_unsigned<typeof(u)>, "make_unsigned made it unsigned");
     static_assert(std::traits::integer_rank<long int> == 3 && std::traits::float_rank<double> == 4, "ranks");
     static_assert(std::traits::is_nothrow_constructible<int, float> && std::traits::is_constexpr_copy_constructible<string>, "numbers and strings");

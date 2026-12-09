@@ -146,6 +146,7 @@ struct Options {
     std::size_t                                      at_line = 0;
     std::size_t                                      at_column = 0;
     bool                                             signature = false;
+    bool                                             template_args = false;
     bool                                             no_cache = false;
     std::string                                      random_seed;
     std::size_t                                      bake_bits = 0;

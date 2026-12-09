@@ -13,6 +13,7 @@
 #include "../Parser/nodes.hpp"
 
 #include <deque>
+#include <set>
 
 #include <functional>
 #include <unordered_map>
@@ -161,6 +162,12 @@ private:
     Type* member_type(Type* rec, std::string_view name);
 
     std::deque<std::string> m_pack_names;
+
+    std::string_view m_arity_name;
+
+    std::set<std::string> m_arity_reported;
+
+    void report_template_arity(nodes::TemplateDeclaration* tmpl, std::size_t got, nodes::ASTNode* site);
 
     static bool is_value_param(Symbol* s);
 

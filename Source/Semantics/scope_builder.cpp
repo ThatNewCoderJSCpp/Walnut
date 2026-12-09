@@ -784,9 +784,15 @@ void ScopeBuilder::build_record_specialization(nodes::TemplateDeclaration* tmpl,
 
     const auto& primary_params = primary->template_decl->params();
     const bool primary_variadic = !primary_params.empty() && primary_params.back()->is_pack();
+    std::size_t primary_required = primary_params.size();
+    while (primary_required > 0) {
+        const nodes::TemplateParameter* p = primary_params[primary_required - 1];
+        if (!p || !(p->is_pack() || (p->is_type_param() ? p->m_has_default_type : p->m_default_value != nullptr))) break;
+        --primary_required;
+    }
     if (
         tmpl->is_empty_template() && 
-        (primary_variadic ? rec->get_spec_args().size() + 1 < primary_params.size() : rec->get_spec_args().size() != primary_params.size())
+        (primary_variadic ? rec->get_spec_args().size() + 1 < primary_params.size() : (rec->get_spec_args().size() > primary_params.size() || rec->get_spec_args().size() < primary_required))
     ) {
 
         SemanticError::specialization_arity(
@@ -893,6 +899,12 @@ void ScopeBuilder::build_template(nodes::TemplateDeclaration* tmpl) {
 
     if (nodes::FunctionDeclaration* fspec = spec_function_of(tmpl)) {
         build_function_specialization(tmpl, fspec);
+        return;
+    }
+
+    if (tmpl->is_empty_template() && tmpl->m_declaration && tmpl->m_declaration->kind == ASTNode::Kind::RecordDeclaration) {
+        auto* rec = static_cast<nodes::RecordDeclaration*>(tmpl->m_declaration);
+        SemanticError::specialization_needs_args(m_reporter, rec->file_id, rec->line, rec->get_name());
         return;
     }
 

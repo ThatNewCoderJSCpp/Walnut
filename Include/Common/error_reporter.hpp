@@ -76,6 +76,7 @@ public:
     explicit ErrorReporter(ErrorOutput mode = ErrorOutput::Silent) : m_mode(mode) {}
 
     void set_sources(const SourceManager* sources) noexcept { m_sources = sources; }
+    bool is_library_file(FileId file_id) const;
 
     void set_current_file(FileId id) noexcept { m_current_file = id; }
     FileId current_file() const noexcept { return m_current_file; }

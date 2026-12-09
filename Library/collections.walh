@@ -937,31 +937,31 @@ import module.iterators
                 function parallel_sort(std::Compare<T>: comp, unsigned int: threads = 0u) -> void as "walnut_rt::par::sort_with"; \
                 function parallel_stable_sort(std::Compare<T>: comp, unsigned int: threads = 0u) -> void as "walnut_rt::par::stable_sort_with"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_sort(unsigned int: threads = 0u) -> void as "walnut_rt::par::sort"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_stable_sort(unsigned int: threads = 0u) -> void as "walnut_rt::par::stable_sort"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_count(const T&: value, unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::count"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_find(const T&: value, unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::find"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_contains(const T&: value, unsigned int: threads = 0u) const -> bool as "walnut_rt::par::contains"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_min_index(unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::min_index"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_max_index(unsigned int: threads = 0u) const -> unsigned long int as "walnut_rt::par::max_index"; \
  \
-                requires std::traits::is_integer<T> || std::traits::is_float<T> || std::traits::is_string<T> \
+                requires std::traits::is_integer<T> || std::traits::is_float<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 function parallel_sum(unsigned int: threads = 0u) const -> T as "walnut_rt::par::sum"; \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 unsafe function parallel_min(unsigned int: threads = 0u) const -> T { \
                     if (empty()) then { \
                         throw detail::empty_error("parallel_min()"); \
@@ -969,7 +969,7 @@ import module.iterators
                     return data()[parallel_min_index(threads)]; \
                 } end function parallel_min \
  \
-                requires std::traits::is_scalar<T> || std::traits::is_string<T> \
+                requires std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>) \
                 unsafe function parallel_max(unsigned int: threads = 0u) const -> T { \
                     if (empty()) then { \
                         throw detail::empty_error("parallel_max()"); \
@@ -1145,7 +1145,7 @@ namespace std {
             } end extern
 
             template <typename T>
-            constexpr bool: native_compare = std::traits::is_scalar<T> || std::traits::is_string<T>;
+            constexpr bool: native_compare = std::traits::is_scalar<T> || (std::traits::is_string<T> || std::traits::is_text<T>);
 
             template <typename T>
             function find_in(const T*: items, unsigned long int: count, const T&: value) -> unsigned long int {
@@ -1208,7 +1208,7 @@ namespace std {
                 if (count == 0) then {
                     return T();
                 }
-                if constexpr (std::traits::is_integer<T> || std::traits::is_float<T> || std::traits::is_string<T>) then {
+                if constexpr (std::traits::is_integer<T> || std::traits::is_float<T> || (std::traits::is_string<T> || std::traits::is_text<T>)) then {
                     return Fast<T>::sum(items, count);
                 }
                 T: total = items[0];
@@ -4378,7 +4378,7 @@ namespace std {
             } end function find_if
 
             function contains_if(const self&, std::Predicate<T>: pred) -> bool {
-                return self.find_if(pred) >= 0;
+                return self.find_if(pred) != std::npos;
             } end function contains_if
 
             function all_of(const self&, std::Predicate<T>: pred) -> bool {
@@ -4386,7 +4386,7 @@ namespace std {
             } end function all_of
 
             function any_of(const self&, std::Predicate<T>: pred) -> bool {
-                return self.find_if(pred) >= 0;
+                return self.find_if(pred) != std::npos;
             } end function any_of
 
             function none_of(const self&, std::Predicate<T>: pred) -> bool {
@@ -4757,7 +4757,7 @@ namespace std {
             } end function find_if
 
             function contains_if(const self&, std::Predicate<T>: pred) -> bool {
-                return self.find_if(pred) >= 0;
+                return self.find_if(pred) != std::npos;
             } end function contains_if
 
             function all_of(const self&, std::Predicate<T>: pred) -> bool {
@@ -4765,7 +4765,7 @@ namespace std {
             } end function all_of
 
             function any_of(const self&, std::Predicate<T>: pred) -> bool {
-                return self.find_if(pred) >= 0;
+                return self.find_if(pred) != std::npos;
             } end function any_of
 
             function none_of(const self&, std::Predicate<T>: pred) -> bool {
@@ -5036,7 +5036,7 @@ namespace std {
             } end function hash_text
 
             template <typename T>
-            requires std::traits::is_bool<T> || std::traits::is_char<T> || std::traits::is_enum<T> || std::traits::is_builtin_integer<T> || std::traits::is_builtin_float<T> || std::traits::is_string<T> || std::traits::is_string_view<T> || std::traits::is_pointer<T> || std::concepts::hashable<T>
+            requires std::traits::is_bool<T> || std::traits::is_char<T> || std::traits::is_enum<T> || std::traits::is_builtin_integer<T> || std::traits::is_builtin_float<T> || (std::traits::is_string<T> || std::traits::is_text<T>) || std::traits::is_string_view<T> || std::traits::is_pointer<T> || std::concepts::hashable<T>
             hoist function hash_of(const T&: value) -> unsigned long int {
                 if constexpr (std::traits::is_bool<T>) then {
                     return value ? 1ul : 0ul;
@@ -5048,12 +5048,12 @@ namespace std {
                     return detail::mix(static_cast<unsigned long int>(value));
                 } else if constexpr (std::traits::is_builtin_float<T>) then {
                     return hash_text(static_cast<string>(`${value}`));
-                } else if constexpr (std::traits::is_string<T> || std::traits::is_string_view<T>) then {
+                } else if constexpr ((std::traits::is_string<T> || std::traits::is_text<T>) || std::traits::is_string_view<T>) then {
                     return hash_text(value);
                 } else if constexpr (std::traits::is_pointer<T>) then {
                     return hash_address(value);
                 } else then {
-                    return value.hash();
+                    return std::core::hash(value);
                 }
             } end function hash_of
 
@@ -5251,7 +5251,7 @@ namespace std {
             } end function backwards
 
             function insert(self&, const K&: key, const V&: value) -> bool {
-                if (self.slot_of(key) >= 0) then {
+                if (self.slot_of(key) != std::npos) then {
                     return false;
                 }
                 self.make_room();
@@ -5297,7 +5297,7 @@ namespace std {
             } end function get
 
             function contains(const self&, const K&: key) -> bool {
-                return self.slot_of(key) >= 0;
+                return self.slot_of(key) != std::npos;
             } end function contains
 
             function remove(self&, const K&: key) -> bool {
@@ -6435,7 +6435,7 @@ namespace std {
             } end function get_or_compute
 
             function contains(const self&, const K&: key) -> bool {
-                return self.slot_of(key) >= 0;
+                return self.slot_of(key) != std::npos;
             } end function contains
 
             function remove(self&, const K&: key) -> bool {
@@ -6512,7 +6512,7 @@ namespace std {
             } end function with
 
             function total(const self&) -> unsigned long int {
-                if constexpr (std::traits::is_string<C>) then {
+                if constexpr ((std::traits::is_string<C> || std::traits::is_text<C>)) then {
                     return self.m_items->length();
                 } else then {
                     return self.m_items->size();
@@ -6520,7 +6520,7 @@ namespace std {
             } end function total
 
             function erase_indices(self&, const Vector<unsigned long int>&: doomed) -> void {
-                if constexpr (std::traits::is_string<C>) then {
+                if constexpr ((std::traits::is_string<C> || std::traits::is_text<C>)) then {
                     string: kept = "";
                     unsigned long int: d = 0;
                     unsigned long int: i = 0;
@@ -6542,7 +6542,7 @@ namespace std {
             } end function erase_indices
 
             function insert_values(self&, const E&: value, unsigned long int: shift) -> void {
-                if constexpr (std::traits::is_string<C>) then {
+                if constexpr ((std::traits::is_string<C> || std::traits::is_text<C>)) then {
                     string: built = "";
                     unsigned long int: d = 0;
                     unsigned long int: i = 0;
@@ -6681,7 +6681,7 @@ namespace std {
             function values(const self&) -> C {
                 C: out;
                 for (unsigned long int: k = 0; k < self.m_indices.size(); ++k) {
-                    if constexpr (std::traits::is_string<C>) then {
+                    if constexpr ((std::traits::is_string<C> || std::traits::is_text<C>)) then {
                         out += self.item(k);
                     } else then {
                         out.push_back(self.item(k));
@@ -6959,7 +6959,7 @@ namespace std {
             } end function max_value
 
             function for_each(self&, std::Action<E>: func) -> WhereQuery& {
-                if constexpr (std::traits::is_string<C>) then {
+                if constexpr ((std::traits::is_string<C> || std::traits::is_text<C>)) then {
                     for (unsigned long int: k = 0; k < self.m_indices.size(); ++k) {
                         E: held = self.item(k);
                         func(held);
@@ -6973,7 +6973,7 @@ namespace std {
             } end function for_each
 
             function for_each_indexed(self&, function(unsigned long int, E&) -> void: func) -> WhereQuery& {
-                if constexpr (std::traits::is_string<C>) then {
+                if constexpr ((std::traits::is_string<C> || std::traits::is_text<C>)) then {
                     for (unsigned long int: k = 0; k < self.m_indices.size(); ++k) {
                         E: held = self.item(k);
                         func(self.m_indices[k], held);
@@ -7141,7 +7141,7 @@ namespace std {
             template <typename Dest>
             function copy_to(const self&, Dest&: dest) -> void {
                 for (unsigned long int: k = 0; k < self.m_indices.size(); ++k) {
-                    if constexpr (std::traits::is_string<Dest>) then {
+                    if constexpr ((std::traits::is_string<Dest> || std::traits::is_text<Dest>)) then {
                         dest += self.item(k);
                     } else then {
                         dest.push_back(self.item(k));

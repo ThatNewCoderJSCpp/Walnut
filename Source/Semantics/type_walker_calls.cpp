@@ -293,7 +293,8 @@ Type* TypeWalker::type_of_literal(nodes::Literal* lit) {
             const tokenizing::NumericLiteral n = tokenizing::parse_numeric_literal(lit->value);
             const WideFloat* raw = n.error.empty() ? m_types.floats().parse(n.body) : nullptr;
             if (raw && raw->is_infinite()) SemanticError::emit(m_reporter, file_of(lit), lit->line, "Literal", "'" + std::string(lit->value) + "' is too large to represent in any float type");
-            if (!n.has_suffix || !n.error.empty()) return m_types.builtin(BK::Float);
+            if (!n.error.empty()) return m_types.builtin(BK::Float);
+            if (!n.has_suffix) return m_reporter.is_library_file(file_of(lit)) ? m_types.builtin(BK::Float) : m_types.builtin_ranked(BK::Float, n.rank, false);
             Type* t = m_types.builtin_ranked(BK::Float, n.rank, n.is_unsigned);
             WideFloat r;
 
@@ -867,7 +868,9 @@ Type* TypeWalker::type_call(nodes::CallExpression* c, const std::vector<Type*>& 
             if (m_inst && m_inst->constraint_failures != constraint_failures_before) {
                 SemanticError::constraints_not_satisfied(m_reporter, file_of(c), c->line, callee_label(c->m_callee), m_last_constraint_failure);
             } else {
-                SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_label(c->m_callee), candidate_notes(callee_sym, args, &c->m_arguments, callee_name(c->m_callee)));
+                const std::string missing = missing_arguments(callee_sym, args);
+                if (!missing.empty()) SemanticError::emit(m_reporter, file_of(c), c->line, "Overload", "call to '" + std::string(callee_name(c->m_callee)) + "' is " + missing + given_notes(candidate_notes(callee_sym, args, &c->m_arguments, callee_name(c->m_callee))));
+                else SemanticError::no_matching_overload(m_reporter, file_of(c), c->line, callee_label(c->m_callee), candidate_notes(callee_sym, args, &c->m_arguments, callee_name(c->m_callee)));
             }
             return nullptr;
         }
@@ -1104,6 +1107,15 @@ std::string TypeWalker::candidate_notes(Symbol* head, const std::vector<Type*>& 
         std::string why;
         if (args.size() < required) {
             why = "needs " + std::string(required == shapes.size() ? "" : "at least ") + plural(required, "argument") + ", but " + std::to_string(args.size()) + (args.size() == 1 ? " was" : " were") + " given";
+            const std::vector<std::string_view> names = param_names_of(o);
+            std::string missing;
+            std::size_t count = 0;
+            for (std::size_t i = args.size(); i < shapes.size(); ++i) {
+                if (shapes[i].is_pack || shapes[i].has_default) continue;
+                const std::string shown_name = i < names.size() && !names[i].empty() ? "'" + std::string(names[i]) + "'" : "argument " + std::to_string(i + 1);
+                missing += (count++ ? ", " : "") + shown_name;
+            }
+            if (count) why += " (missing " + missing + ")";
         } else if (!open_ended && args.size() > shapes.size()) {
             why = "takes " + std::string(required == shapes.size() ? "" : "at most ") + plural(shapes.size(), "argument") + ", but " + std::to_string(args.size()) + (args.size() == 1 ? " was" : " were") + " given";
         } else {
@@ -2210,6 +2222,50 @@ Type* TypeWalker::decay_ref(Type* t, VC& vc) {
         return static_cast<ReferenceType*>(t)->referent();
     }
     return t;
+}
+
+std::vector<std::string_view> TypeWalker::param_names_of(Symbol* fn) {
+    std::vector<std::string_view> out;
+    auto* decl = fn ? fn->decl : nullptr;
+    const nodes::FunctionParameters* ps = nullptr;
+    if (decl && decl->kind == K::FunctionDeclaration) ps = static_cast<nodes::FunctionDeclaration*>(decl)->get_parameters();
+    else if (decl && decl->kind == K::OperatorFunctionDeclaration) ps = static_cast<nodes::OperatorFunctionDeclaration*>(decl)->get_parameters();
+    else if (decl && decl->kind == K::ConstructorDeclaration) ps = static_cast<nodes::ConstructorDeclaration*>(decl)->get_parameters();
+    if (!ps) return out;
+    for (const nodes::FunctionParameter* p : ps->m_params) out.push_back(p ? p->m_name : std::string_view());
+    return out;
+}
+
+std::string TypeWalker::given_notes(const std::string& notes) {
+    static const std::string lead = " with arguments ";
+    if (notes.compare(0, lead.size(), lead) != 0) return notes;
+    const std::size_t end = notes.find('\n');
+    const std::string given = notes.substr(lead.size(), end == std::string::npos ? std::string::npos : end - lead.size());
+    return " (it was given " + given + ")" + (end == std::string::npos ? std::string() : notes.substr(end));
+}
+
+std::string TypeWalker::missing_arguments(Symbol* head, const std::vector<Type*>& args) {
+    Symbol* only = nullptr;
+    for (Symbol* o = head; o; o = o->next_overload) {
+        if (!o->decl) continue;
+        if (o->decl->kind == K::ConstructorDeclaration && static_cast<nodes::ConstructorDeclaration*>(o->decl)->is_deleted()) continue;
+        if (only) return {};
+        only = o;
+    }
+    if (!only || only->template_decl) return {};
+    Instantiator::Instantiation* owner = m_inst ? m_inst->owning(only) : nullptr;
+    EnvGuard g(m_types, owner ? &owner->env : nullptr);
+    const std::vector<ParamShape> shapes = shapes_of(only);
+    const std::vector<std::string_view> names = param_names_of(only);
+    std::vector<std::string> missing;
+    for (std::size_t i = args.size(); i < shapes.size(); ++i) {
+        if (shapes[i].is_pack || shapes[i].has_default) continue;
+        missing.push_back(i < names.size() && !names[i].empty() ? "'" + std::string(names[i]) + "'" : "argument " + std::to_string(i + 1));
+    }
+    if (missing.empty()) return {};
+    std::string list;
+    for (std::size_t i = 0; i < missing.size(); ++i) list += (i == 0 ? "" : i + 1 == missing.size() ? " and " : ", ") + missing[i];
+    return std::string(missing.size() == 1 ? "missing argument " : "missing arguments ") + list;
 }
 
 std::vector<ParamShape> TypeWalker::shapes_of(Symbol* fn) {

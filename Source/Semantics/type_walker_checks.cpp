@@ -102,8 +102,37 @@ void TypeWalker::check_view_source(nodes::ASTNode* expr, Type* from, Type* to, n
     if (local) SemanticError::emit(m_reporter, file_of(site), site->line, "Type", "this returns a string_view of '" + std::string(s->name) + "', which is destroyed when the function returns; return a string instead");
 }
 
+bool TypeWalker::adopt_float_literal(nodes::ASTNode* expr, Type* to) {
+    if (!expr || !to) return false;
+    if (to->is_reference()) to = static_cast<ReferenceType*>(to)->referent();
+    to = m_types.strip_cv(to);
+    if (!to || !to->is_builtin()) return false;
+    auto* target = static_cast<BuiltinType*>(to);
+    if (target->base() != BuiltinType::BaseKind::Float || target->is_hardware()) return false;
+    std::vector<nodes::ASTNode*> signs;
+    nodes::ASTNode* core = expr;
+    while (core && core->kind == K::UnaryExpression) {
+        auto* u = static_cast<nodes::UnaryExpression*>(core);
+        if (u->resolved || (u->op != tokenizing::Token::Kind::Minus && u->op != tokenizing::Token::Kind::Plus)) return false;
+        signs.push_back(core);
+        core = u->operand;
+    }
+    if (!core || core->kind != K::Literal) return false;
+    auto* lit = static_cast<nodes::Literal*>(core);
+    if (lit->get_kind() != tokenizing::Token::Kind::Float) return false;
+    const tokenizing::NumericLiteral n = tokenizing::parse_numeric_literal(lit->value);
+    if (n.has_suffix || !n.error.empty()) return false;
+    Type* own = m_types.strip_cv(lit->expr_type.type);
+    if (!own || !own->is_builtin() || static_cast<BuiltinType*>(own)->base() != BuiltinType::BaseKind::Float) return false;
+    if (static_cast<BuiltinType*>(own)->width() >= target->width()) return false;
+    lit->expr_type.type = target;
+    for (nodes::ASTNode* s : signs) s->expr_type.type = target;
+    return true;
+}
+
 void TypeWalker::check_binding(nodes::ASTNode* expr, Type* from, Type* to, nodes::ASTNode* site, bool check_rvalue_refs) {
     if (!from || !to) return;
+    if (adopt_float_literal(expr, to)) from = type_of(expr);
     if (site && check_dyn_binding(expr, from, to, site)) return;
     if (constant_fits(expr, from, to)) return;
 
@@ -755,6 +784,11 @@ bool TypeWalker::constraints_satisfied(nodes::TemplateDeclaration* tmpl, const S
     if (ok && tmpl->m_requires_clause) ok = constraint_holds(tmpl->m_requires_clause, failed);
     m_current = saved;
     m_types.pop_subst();
+    if (!ok && failed.find("requires") != std::string::npos) {
+        const std::string_view marker = "requires one of: ";
+        const std::size_t at = tmpl->m_requires_text.find(marker);
+        if (at != std::string_view::npos) failed = "none of the hook's ways work for these arguments (it tries " + std::string(tmpl->m_requires_text.substr(at + marker.size())) + ")";
+    }
     return ok;
 }
 
@@ -2198,7 +2232,10 @@ Symbol* TypeWalker::resolve_constructor(Symbol* rec, const std::vector<Type*>& a
             SemanticError::emit(m_reporter, file_of(site), site->line, "Initialization", "'" + type_str(m_types.strip_cv(self)) + "' has no constructor that takes no arguments: declaring a template constructor removes the automatic one, so add 'constructor() { }' or pass arguments");
             return nullptr;
         }
-        if (!args.empty()) SemanticError::emit(m_reporter, file_of(site), site->line, "Overload", "no constructor of '" + std::string(rec->name) + "' takes these arguments" + candidate_notes(bucket, args, arg_nodes, rec->name));
+        if (!args.empty()) {
+            const std::string missing = missing_arguments(bucket, args);
+            SemanticError::emit(m_reporter, file_of(site), site->line, "Overload", (missing.empty() ? "no constructor of '" + std::string(rec->name) + "' takes these arguments" + candidate_notes(bucket, args, arg_nodes, rec->name) : "constructing '" + std::string(rec->name) + "' is " + missing + given_notes(candidate_notes(bucket, args, arg_nodes, rec->name))));
+        }
         else check_default();
         return nullptr;
     }
@@ -2230,7 +2267,11 @@ Symbol* TypeWalker::resolve_constructor(Symbol* rec, const std::vector<Type*>& a
 
     Selection sel = select_overload(matches, from_template, fixed_params);
     if (sel.status == SelectStatus::NoMatch && args.size() == 1 && is_copy_source(rec, args[0])) { implicit_copy(); return nullptr; }
-    if (sel.status == SelectStatus::NoMatch)   { SemanticError::emit(m_reporter, file_of(site), site->line, "Overload", "no constructor of '" + std::string(rec->name) + "' takes these arguments" + candidate_notes(bucket, args, arg_nodes, rec->name)); return nullptr; }
+    if (sel.status == SelectStatus::NoMatch) {
+        const std::string missing = missing_arguments(bucket, args);
+        SemanticError::emit(m_reporter, file_of(site), site->line, "Overload", (missing.empty() ? "no constructor of '" + std::string(rec->name) + "' takes these arguments" + candidate_notes(bucket, args, arg_nodes, rec->name) : "constructing '" + std::string(rec->name) + "' is " + missing + given_notes(candidate_notes(bucket, args, arg_nodes, rec->name))));
+        return nullptr;
+    }
     if (sel.status == SelectStatus::Ambiguous) { SemanticError::ambiguous_call(m_reporter, file_of(site), site->line, "constructor"); return nullptr; }
     remember_overloads(site, matches, ctor_origins, sel.index);
 

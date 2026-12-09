@@ -123,7 +123,7 @@ function to_string(const T&: value) -> string;
 
 `std::core::to_string(x)` turns a value into a `string`:
 
-- a class with a `to_string()` method gives what that method returns (a `string` or a `text`);
+- a class with a `to_string()` method gives what that method returns (a `string` or a `text`), and one with a `stringify()` method instead uses that. It's a [hook](../../documentation.md#hooks), so a `to_string` overload of your own for your type, written inside `namespace std::core { ... }`, is used before either;
 - a number, `bool`, `char`, `string` or `text` gives the same text a template string `${x}` would: `true`, `42`, `2.5`.
 
 ```walnut
@@ -238,8 +238,7 @@ Every `bool` trait comes in two parts: the value `std::traits::is_integer<T>` th
 | `is_signed<T>`, `is_unsigned<T>` | A signed or an unsigned number type |
 | `is_bool<T>` (`is_boolean<T>`) | `bool` |
 | `is_char<T>` (`is_character<T>`) | `char` |
-| `is_string<T>` | `string` or `text` |
-| `is_str<T>`, `is_text<T>` | Only `string`, or only `text` |
+| `is_string<T>`, `is_text<T>` | Only `string`, or only `text`; write `is_string<T> \|\| is_text<T>` for either |
 | `is_text_like<T>` | `string`, `text` or `char` |
 | `is_enum<T>` | An enum |
 | `is_void<T>` | `void` |
@@ -289,9 +288,9 @@ Every `bool` trait comes in two parts: the value `std::traits::is_integer<T>` th
 | `is_totally_ordered<T>` | Has `==`, `!=`, `<`, `>`, `<=` and `>=` |
 | `is_iterable<T>` | Has `begin()` and `end()` |
 | `is_iterator<T>`, `is_random_access_iterator<T>` | Is an iterator, or one that can jump (see [std::concepts](#stdconcepts)) |
-| `has_to_string<T>` | Has a `to_string()` method |
+| `has_to_string<T>` | Has a `to_string()` or `stringify()` method |
 | `is_stringifiable<T>` | Can be turned into a string with [`std::core::to_string`](#stdcoreto_string): a number, `bool`, `char`, `string`, `text`, enum or `var`, or a class with `to_string()` |
-| `is_hashable<T>` | Has a `hash()` method |
+| `is_hashable<T>` | Has a `hash()` or `hash_code()` method |
 | `can_for_each<T>` | Works in a for-each loop, checked the same way the compiler checks the loop itself (see below) |
 | `is_container<T>` | A fixed-size array, or a class that works in a for-each loop and has `size()`, like `Vector`, `Map` or `Set`. `string` and `text` aren't counted, so code that treats containers and text differently can tell them apart |
 | `is_callable<F, Args...>` | A value of type `F` can be called with values of the types `Args`, as in `f(args...)` (see below) |
@@ -604,10 +603,10 @@ Here `h` is `4` and `s` is `"apple"`. `half(2.5)` would be an error saying `inte
 | `enumeration<T>`, `class_type<T>`, `pointer<T>`, `scalar<T>` | `T` is an enum, a class, a pointer, or a [scalar](#stdtraits) |
 | `default_constructible<T>`, `copy_constructible<T>`, `move_constructible<T>` | `T` can be made with no arguments, by copying, or by moving |
 | `copy_assignable<T>`, `move_assignable<T>`, `copyable<T>`, `movable<T>` | `T` can be copied or moved into an existing object, or both constructed and assigned that way |
-| `hashable<T>` | `T` has a `hash()` method |
+| `hashable<T>` | `T` has a `hash()` or `hash_code()` method |
 | `equality_comparable<T>` | `T` has `==` and `!=` |
 | `totally_ordered<T>` | `T` has `==`, `!=`, `<`, `>`, `<=` and `>=` |
-| `has_to_string<T>` | `T` has a `to_string()` method, which is what [`std::core::to_string`](#stdcoreto_string) and printing in `io` look for |
+| `has_to_string<T>` | `T` has a `to_string()` or `stringify()` method, which is what [`std::core::to_string`](#stdcoreto_string) and printing in `io` look for |
 | `stringifiable<T>` | `std::core::to_string` works on a `T` (`is_stringifiable`) |
 | `sized<T>` | `T` has a `size()` method |
 | `container<T>` | `T` is a container (`is_container`) |
@@ -827,7 +826,8 @@ The [`in` and `not in` operators](../../documentation.md#in-and-not-in) and [`ma
 
 | Function | Gives |
 |---|---|
-| `contains_in(items, value)` | Whether `items` holds `value`: `items.contains(value)` when it has that method, otherwise a search with `==`. `x in items` calls this |
+| `contains_in(items, value)` | Whether `items` holds `value`. It's a [hook](../../documentation.md#hooks) that tries `items.contains(value)`, then `items.has(value)`, then a search with `==` over anything `for ... in` can loop over. `x in items` calls this |
+| `hash(value)` | A hash of `value` as an `unsigned long int`. It's a hook that tries `value.hash()` and then `value.hash_code()`; `std::collections::hash_of` uses it for classes and structs, so a type with either method can be a key in an unordered map or set. A `hash` overload of your own in `namespace std::core { ... }` is used before either |
 | `equals_any(value, a, b, ...)` | Whether `value` equals any of the others. `x in {a, b}` calls this |
 | `element_of(items)` | The first element of `items`. Throws a `std::errors::empty_sequence` when there is none |
 
@@ -1053,10 +1053,9 @@ Has a `type` only when `Condition` is true.
 | `is_float` (constant) |  | `constexpr bool` | Whether `T` is a float type |
 | `is_bool` (constant) |  | `constexpr bool` | Whether `T` is `bool` |
 | `is_char` (constant) |  | `constexpr bool` | Whether `T` is a character type |
-| `is_string` (constant) |  | `constexpr bool` | Whether `T` is `string`, `text` or `string_view` |
+| `is_string` (constant) |  | `constexpr bool` | Whether `T` is `string` (not `text` or `string_view`) |
 | `is_text` (constant) |  | `constexpr bool` | Whether `T` is `text` |
 | `is_string_view` (constant) |  | `constexpr bool` | Whether `T` is `string_view` |
-| `is_str` (constant) |  | `constexpr bool` | Whether `T` is `string` |
 | `is_enum` (constant) |  | `constexpr bool` | Whether `T` is an enum |
 | `is_class` (constant) |  | `constexpr bool` | Whether `T` is a class |
 | `is_struct` (constant) |  | `constexpr bool` | Whether `T` is a struct |
@@ -1350,7 +1349,7 @@ Facts about any number type, like C++'s `numeric_limits`
 | `arithmetic<T>` (concept) | | `bool` | True when `T` is a number, `bool` or `char` |
 | `bool_type<T>` (concept) | | `bool` | True when `T` is `bool` |
 | `char_type<T>` (concept) | | `bool` | True when `T` is a character type |
-| `string_like<T>` (concept) | | `bool` | True when `T` is `string`, `text` or `string_view` |
+| `string_like<T>` (concept) | | `bool` | True when `T` is `string` or `text` |
 | `enumeration<T>` (concept) | | `bool` | True when `T` is an enum |
 | `class_type<T>` (concept) | | `bool` | True when `T` is a class or struct |
 | `scalar<T>` (concept) | | `bool` | True when `T` is a scalar |
@@ -1448,7 +1447,8 @@ Thrown when an `expects` check fails and the `expects` gives only a message.
 | `is_between<T>` | `(T: x, T: low, T: high)` | `bool` | Whether it's from `low` to `high` |
 | `is_normal<T>` | `(T: x)` | `bool` | Whether a float is normal |
 | `is_subnormal<T>` | `(T: x)` | `bool` | Whether a float is subnormal |
-| `contains_in<C, T>` | `(const C&: items, const T&: value)` | `bool` | Whether `items` holds `value`, by its `contains` method or by searching; `x in items` calls this |
+| `contains_in<C, T>` | `(const C&: items, const T&: value)` | `bool` | Whether `items` holds `value`, by its `contains` or `has` method or by searching; `x in items` calls this (a hook) |
+| `hash<T>` | `(const T&: value)` | `unsigned long int` | A hash by the type's `hash()` or `hash_code()` method (a hook) |
 | `element_of<T>` | `(iterable<T>: items)` | `T` | The first element; throws `empty_sequence` when there is none |
 | `equals_any<T, Ts>` | `(const T&: value, const Ts&...: options)` | `bool` | Whether `value` equals any of the others; `x in {a, b}` calls this |
 

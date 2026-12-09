@@ -137,7 +137,7 @@ namespace std {
 
             template <typename V>
             hoist function ordered_less(const V&: a, const V&: b) -> bool {
-                if constexpr (std::traits::is_scalar<V> || std::traits::is_string<V>) then {
+                if constexpr (std::traits::is_scalar<V> || (std::traits::is_string<V> || std::traits::is_text<V>)) then {
                     return native_ordered_less<V>(a, b);
                 } else then {
                     return a < b;
@@ -151,7 +151,7 @@ namespace std {
 
             template <typename V>
             hoist function ordered_greater(const V&: a, const V&: b) -> bool {
-                if constexpr (std::traits::is_scalar<V> || std::traits::is_string<V>) then {
+                if constexpr (std::traits::is_scalar<V> || (std::traits::is_string<V> || std::traits::is_text<V>)) then {
                     return native_ordered_greater<V>(a, b);
                 } else then {
                     return b < a;
@@ -165,7 +165,7 @@ namespace std {
                 if (n < 2) then {
                     return;
                 }
-                if constexpr (!std::traits::is_scalar<V> && !std::traits::is_string<V>) then {
+                if constexpr (!std::traits::is_scalar<V> && !(std::traits::is_string<V> || std::traits::is_text<V>)) then {
                     const bool: stable = mode == mode_stable_ascending || mode == mode_stable_descending;
                     const bool: adaptive = mode == mode_auto_ascending || mode == mode_auto_descending;
                     if (mode == mode_descending || mode == mode_stable_descending || mode == mode_counting_descending || mode == mode_auto_descending) then {
@@ -1362,7 +1362,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted_until(It: first, It: last) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || (std::traits::is_string<V> || std::traits::is_text<V>))) then {
                     return first + detail::Native<V>::sorted_until(first, static_cast<unsigned long int>(last - first));
                 } else then {
                     return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_less<V>(a, b); });
@@ -1373,7 +1373,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted_until_descending(It: first, It: last) -> It {
                 using V = std::traits::decay<typeof(*first)>;
-                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || (std::traits::is_string<V> || std::traits::is_text<V>))) then {
                     return first + detail::Native<V>::sorted_until_descending(first, static_cast<unsigned long int>(last - first));
                 } else then {
                     return is_sorted_until(first, last, [](const V&: a, const V&: b) -> bool { return detail::ordered_greater<V>(a, b); });
@@ -1395,7 +1395,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted(It: first, It: last) -> bool {
                 using V = std::traits::decay<typeof(*first)>;
-                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || (std::traits::is_string<V> || std::traits::is_text<V>))) then {
                     return detail::Native<V>::is_sorted(first, detail::count_range(first, last));
                 } else then {
                     return is_sorted_until(first, last) == last;
@@ -1406,7 +1406,7 @@ namespace std {
             requires std::concepts::iterator<It> && (requires (It: a) { *a < *a; })
             function is_sorted_descending(It: first, It: last) -> bool {
                 using V = std::traits::decay<typeof(*first)>;
-                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || std::traits::is_string<V>)) then {
+                if constexpr (std::traits::is_pointer<It> && (std::traits::is_scalar<V> || (std::traits::is_string<V> || std::traits::is_text<V>))) then {
                     return detail::Native<V>::is_sorted_descending(first, detail::count_range(first, last));
                 } else then {
                     return is_sorted_until_descending(first, last) == last;

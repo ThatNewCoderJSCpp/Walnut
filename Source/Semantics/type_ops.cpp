@@ -626,7 +626,7 @@ std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const
         case Trait::IsUnsigned:    return is_numeric(b) && b->is_unsigned() ? 1 : 0;
         case Trait::IsBool:        return b && b->base() == BK::Bool ? 1 : 0;
         case Trait::IsChar:        return b && b->base() == BK::Char ? 1 : 0;
-        case Trait::IsString:      return b && (b->base() == BK::String || b->base() == BK::Text) ? 1 : 0;
+        case Trait::IsString:      return b && b->base() == BK::String ? 1 : 0;
         case Trait::IsEnum:        return v->is_enum() ? 1 : 0;
         case Trait::IsClass:       return v->is_record() ? 1 : 0;
         case Trait::IsVoid:        return b && b->base() == BK::Void ? 1 : 0;
@@ -653,7 +653,6 @@ std::optional<std::int64_t> eval_type_trait(TypeContext& ctx, Trait trait, const
 
         case Trait::IsText:        return b && b->base() == BK::Text ? 1 : 0;
         case Trait::IsStringView:  return b && b->base() == BK::StringView ? 1 : 0;
-        case Trait::IsStr:         return b && b->base() == BK::String ? 1 : 0;
         case Trait::IsNullPointer: return v->is_null() ? 1 : 0;
         case Trait::IsSpecial:     return v->is_special_value() ? 1 : 0;
         case Trait::IsVariant:     return v->kind() == TypeKind::Variant ? 1 : 0;

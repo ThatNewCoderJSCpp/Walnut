@@ -387,6 +387,18 @@ const std::vector<Type*>* TypeContext::find_pack(Symbol* param) const {
     return nullptr;
 }
 
+namespace {
+
+bool all_template_defaults(const nodes::TemplateDeclaration* tmpl) {
+    if (!tmpl || tmpl->params().empty()) return false;
+    for (const nodes::TemplateParameter* p : tmpl->params()) {
+        if (!p || !(p->is_pack() || (p->is_type_param() ? p->m_has_default_type : p->m_default_value != nullptr))) return false;
+    }
+    return true;
+}
+
+} // namespace
+
 Type* TypeContext::alias_template_target(Symbol* alias, const parser_types::TypeInfo& info) {
     nodes::TemplateDeclaration* tmpl = alias->template_decl;
     if (!tmpl) return canonicalize(*alias->type);
@@ -566,6 +578,10 @@ Type* TypeContext::canonicalize(const parser_types::TypeInfo& info) {
 
                 if (!bad_value && args.empty() && instance_type_hook) {
                     if (Type* inst = instance_type_hook(sym)) { base = with_cv(inst, base_cv); break; }
+                }
+
+                if (!bad_value && args.empty() && !info.has_angle_args && sym->template_decl && default_instance_hook && all_template_defaults(sym->template_decl)) {
+                    if (Type* inst = default_instance_hook(sym)) { base = with_cv(inst, base_cv); break; }
                 }
 
                 if (!bad_value && !args.empty() && !sym->template_decl && instance_primary_hook) sym = instance_primary_hook(sym);
@@ -770,6 +786,7 @@ void EnumType::write_to(std::ostream& os) const {
 }
 
 void TypeParamType::write_to(std::ostream& os) const {
+    write_cv(os);
     os << (m_param ? m_param->name : std::string_view{"<typeparam>"});
 }
 

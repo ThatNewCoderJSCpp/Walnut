@@ -22,6 +22,7 @@ struct CompletionRequest {
     std::string callee;
     std::string constructed;
     std::vector<std::string> constructed_qualifier;
+    bool template_args = false;
 };
 
 std::string complete_json(CompilerPipeline& compiler, std::string_view placeholder, const CompletionRequest& request);

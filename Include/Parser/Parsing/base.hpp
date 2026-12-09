@@ -378,6 +378,8 @@ private:
     bool                    is_known_template(const nodes::ASTNode* n) const;
     void                    register_template_name(std::string_view name);
     nodes::ASTNode*         lower_variable_template(nodes::VariableDeclaration* v);
+    bool                    looks_like_hook();
+    nodes::ASTNode*         lower_hook(const char* template_start, const char* params_end, std::uint32_t template_line, nodes::TemplateDeclaration* decl);
     [[noreturn]] void       throw_type_op_moved(const tokenizing::Token& at) {
         const std::string name(at.lexeme());
         throw ParserError::invalid_expression(reporter, at, "type operations are alias templates in std::traits: write 'std::traits::" + name + "<...>' instead of '" + name + "(...)'");

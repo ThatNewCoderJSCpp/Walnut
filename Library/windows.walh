@@ -618,7 +618,7 @@ safe(compile) {
                     } end function gamepads
 
                     function has_gamepad(const self&) -> bool {
-                        return self.native_primary_gamepad() >= 0;
+                        return self.native_primary_gamepad() != std::npos;
                     } end function has_gamepad
 
                     function primary_gamepad(const self&) -> Gamepad {

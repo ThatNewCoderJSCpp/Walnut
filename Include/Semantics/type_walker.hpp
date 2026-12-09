@@ -210,6 +210,10 @@ private:
     void check_condition(nodes::ASTNode* expr);
 
     void check_signature_defaults(Symbol* fn, const nodes::FunctionParameters* ps, nodes::ASTNode* site);
+    bool check_template_written(const parser_types::TypeInfo& ti, nodes::ASTNode* site);
+    bool check_template_written(parser_types::TypeInfo& ti, nodes::ASTNode* site);
+    std::string missing_arguments(Symbol* head, const std::vector<Type*>& args);
+    static std::string given_notes(const std::string& notes);
 
     void build(nodes::ASTNode* node);
 
@@ -440,6 +444,7 @@ private:
     Type* decay_ref(Type* t, VC& vc);
 
     std::vector<ParamShape> shapes_of(Symbol* fn);
+    std::vector<std::string_view> param_names_of(Symbol* fn);
 
     Symbol* overload_origin(Symbol* s);
 
@@ -462,6 +467,7 @@ private:
     bool constant_fits(nodes::ASTNode* expr, Type* from, Type* to);
 
     void check_binding(nodes::ASTNode* expr, Type* from, Type* to, nodes::ASTNode* site, bool check_rvalue_refs = true);
+    bool adopt_float_literal(nodes::ASTNode* expr, Type* to);
     void check_view_source(nodes::ASTNode* expr, Type* from, Type* to, nodes::ASTNode* site, bool returning);
     bool is_string_view_t(Type* t);
     Type* owning_string(Type* t);

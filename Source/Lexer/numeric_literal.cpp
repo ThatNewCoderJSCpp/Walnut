@@ -70,7 +70,11 @@ NumericLiteral parse_numeric_literal(std::string_view lexeme) {
 
     out.body = body;
     out.suffix = std::string(lexeme.substr(i));
-    if (out.suffix.empty()) return out;
+    if (out.suffix.empty()) {
+        out.type_is_float = out.is_float;
+        out.rank = out.is_float ? 1 : 0;
+        return out;
+    }
     out.has_suffix = true;
     int u = 0, l = 0, sh = 0;
     char family = 0;
@@ -103,7 +107,8 @@ NumericLiteral parse_numeric_literal(std::string_view lexeme) {
     out.steps         = l - sh;
     out.family        = family;
     out.type_is_float = family == 'f' || family == 'd' || (family == 0 && out.is_float);
-    const int base_rank = family == 'i' ? 4 : family == 'd' ? 4 : out.type_is_float ? 2 : 0;
+    const bool plain_float = family == 0 && out.is_float && l == 0 && sh == 0;
+    const int base_rank = family == 'i' ? 4 : family == 'd' ? 4 : plain_float ? 1 : out.type_is_float ? 2 : 0;
     out.rank = base_rank + out.steps;
     return out;
 }

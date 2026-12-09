@@ -260,7 +260,8 @@ SemanticError SemanticError::constraints_not_satisfied(
     std::stringstream ss;
     ss << build_error_header(line, "Constraint")
        << "constraints not satisfied for " << quoted_callee(name);
-    if (!what.empty()) ss << ": " << what << " is not satisfied";
+    if (what.rfind("none of the hook's ways", 0) == 0) ss << ": " << what;
+    else if (!what.empty()) ss << ": " << what << " is not satisfied";
     return make_and_report(reporter, file_id, line, ss.str());
 }
 
@@ -589,8 +590,8 @@ SemanticError SemanticError::specialization_needs_args(
 ) {
     std::stringstream ss;
     ss << build_error_header(line, "Template")
-       << "explicit specialization of '" << name << "' must write its template arguments"
-       << " (e.g. '" << name << "<int>')";
+       << "explicit specialization of '" << name << "' must write its template arguments, even when they're all defaults"
+       << " (e.g. '" << name << "<int>', or '" << name << "<>' for the defaults)";
     return make_and_report(reporter, file_id, line, ss.str());
 }
 

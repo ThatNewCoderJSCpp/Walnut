@@ -390,6 +390,23 @@ std::string constraint_text(const S::Symbol* s) {
     return out;
 }
 
+std::string template_params_text(const S::Symbol* s, S::TypeContext* types) {
+    std::string out;
+    bool first = true;
+    if (!s || !s->template_decl) return out;
+    for (const N::TemplateParameter* p : s->template_decl->m_params) {
+        if (!p || p->m_name.rfind("iterable<", 0) == 0) continue;
+        if (!first) out += ", ";
+        first = false;
+        if (p->is_type_param()) out += p->m_is_constrained ? type_text(p->m_constraint, types) : std::string("typename");
+        else out += type_text(p->m_type, types);
+        if (p->m_is_pack) out += "...";
+        if (!p->m_name.empty()) out += " " + std::string(p->m_name);
+        out += template_default(p, types);
+    }
+    return out;
+}
+
 std::string template_prefix(const S::Symbol* s, S::TypeContext* types) {
     const std::string constraint = constraint_text(s);
     if (!s || !s->template_decl) return constraint.empty() ? std::string() : constraint + "\n";
@@ -2690,6 +2707,120 @@ const S::Scope* constructed_scope(CompilerPipeline& compiler, const Site& site, 
     return nullptr;
 }
 
+S::Type* value_type_of(const S::Symbol* v, S::TypeContext& types) {
+    if (!v || (v->kind != S::SymbolKind::Variable && v->kind != S::SymbolKind::Parameter) || !v->type) return nullptr;
+    S::Type* t = v->type->canonical ? v->type->canonical : types.canonicalize(*v->type);
+    if (t && t->is_reference()) t = static_cast<S::ReferenceType*>(t)->referent();
+    if (t && t->is_pointer()) {
+        S::Type* pointee = types.strip_cv(static_cast<S::PointerType*>(t)->pointee());
+        if (pointee && pointee->is_function()) t = pointee;
+    }
+    return t ? types.strip_cv(t) : nullptr;
+}
+
+std::string call_params_text(const N::FunctionParameters* ps, S::TypeContext* types) {
+    std::string all = params_text(ps, types);
+    const std::string recv = receiver_text(ps);
+    if (!recv.empty() && all.rfind(recv, 0) == 0) {
+        all.erase(0, recv.size());
+        while (!all.empty() && (all.front() == ',' || all.front() == ' ')) all.erase(all.begin());
+    }
+    return all;
+}
+
+std::string lambda_signature(const std::string& name, const N::LambdaExpression* l, S::TypeContext& types) {
+    std::string sig = name + "(" + call_params_text(l->m_parameters, &types) + ")";
+    const std::string ret = type_text(l->m_return_type, &types);
+    if (!ret.empty()) sig += " -> " + ret;
+    return sig;
+}
+
+std::vector<std::string> callable_object_signatures(const S::Symbol* v, S::TypeContext& types) {
+    std::vector<std::string> out;
+    const std::string name(v->name);
+    if (v->kind == S::SymbolKind::Variable && v->decl && v->decl->kind == K::VariableDeclaration) {
+        const auto* vd = static_cast<const N::VariableDeclaration*>(v->decl);
+        const N::ASTNode* init = vd->m_initializer;
+        const bool deduced = vd->m_type_info.type && vd->m_type_info.type->is_primitive() && static_cast<const parser_types::PrimitiveType*>(vd->m_type_info.type)->base_kind() == parser_types::PrimitiveType::BaseKind::Auto;
+        if (deduced && init && init->kind == K::LambdaExpression) {
+            out.push_back(lambda_signature(name, static_cast<const N::LambdaExpression*>(init), types));
+            return out;
+        }
+    }
+    S::Type* t = value_type_of(v, types);
+    if (!t || t->is_error()) return out;
+    if (t->kind() == S::TypeKind::Closure) {
+        const N::ASTNode* node = static_cast<S::ClosureType*>(t)->lambda();
+        if (!node || node->kind != K::LambdaExpression) return out;
+        out.push_back(lambda_signature(name, static_cast<const N::LambdaExpression*>(node), types));
+        return out;
+    }
+    if (t->is_function()) {
+        const auto* ft = static_cast<S::FunctionType*>(t);
+        std::string sig = name + "(";
+        for (std::size_t i = 0; i < ft->params().size(); ++i) sig += (i ? ", " : "") + type_text(ft->params()[i]);
+        sig += ")";
+        if (ft->ret()) sig += " -> " + type_text(ft->ret());
+        out.push_back(sig);
+        return out;
+    }
+    const S::Scope* members = S::record_scope_of(t, types);
+    if (!members) return out;
+    for (const S::Symbol* o = members->find_member("operator"); o; o = o->next_overload) {
+        if (!o->decl || o->decl->kind != K::OperatorFunctionDeclaration) continue;
+        const auto* od = static_cast<const N::OperatorFunctionDeclaration*>(o->decl);
+        if (od->get_overload() != N::OverloadableOperator::Call || od->is_conversion()) continue;
+        std::string sig = name + "(" + call_params_text(od->m_parameters, &types) + ")";
+        const std::string ret = type_text(od->m_return_type, &types);
+        if (!ret.empty()) sig += " -> " + ret;
+        out.push_back(sig);
+    }
+    return out;
+}
+
+std::string template_signature_json(CompilerPipeline& compiler, const Site& site, const S::Scope* scope, const CompletionRequest& request) {
+    S::TypeContext& types = compiler.mutable_types();
+    const S::Symbol* raw = signature_target(compiler, site, scope, request);
+    std::vector<const S::Symbol*> set;
+    const auto add = [&set](const S::Symbol* o) {
+        const S::Symbol* f = follow(o);
+        if (!f || o->merged_into || !f->template_decl) return;
+        if (std::find(set.begin(), set.end(), f) == set.end()) set.push_back(f);
+    };
+    if (raw) {
+        const S::Symbol* named = follow(raw);
+        if (named && named->kind == S::SymbolKind::Function) {
+            if (raw->owner) for (const S::Symbol* o = raw->owner->find_local(raw->name); o; o = o->next_overload) add(o);
+            if (named->owner) for (const S::Symbol* o = named->owner->find_local(named->name); o; o = o->next_overload) add(o);
+        }
+        add(raw);
+    }
+    std::string out = "{\"start\":" + std::to_string(request.start) + ",\"mode\":\"signature\",\"items\":[";
+    std::vector<std::string> seen;
+    for (const S::Symbol* s : set) {
+        std::string label = std::string(s->name) + "<" + template_params_text(s, &types) + ">";
+        std::string kind = "class";
+        if (s->kind == S::SymbolKind::Function && s->decl && s->decl->kind == K::FunctionDeclaration) {
+            const std::string sig = signature(static_cast<const N::FunctionDeclaration*>(s->decl), &types);
+            const std::size_t open = sig.find('(');
+            if (open != std::string::npos) label += sig.substr(open);
+            kind = "function";
+        } else if (s->kind == S::SymbolKind::Concept) {
+            kind = "concept";
+        } else if (s->kind == S::SymbolKind::TypeAlias) {
+            kind = "alias";
+        } else if (s->kind == S::SymbolKind::Variable) {
+            kind = "variable";
+        }
+        if (std::find(seen.begin(), seen.end(), label) != seen.end()) continue;
+        if (!seen.empty()) out += ",";
+        seen.push_back(label);
+        out += "{\"label\":" + json_string(label) + ",\"kind\":" + json_string(kind) + ",\"detail\":\"\"}";
+    }
+    out += "]}\n";
+    return out;
+}
+
 std::string signature_json(CompilerPipeline& compiler, const Site& site, const S::Scope* scope, const CompletionRequest& request) {
     std::vector<const S::Symbol*> set;
     const auto add_chain = [&set](const S::Symbol* first) {
@@ -2709,8 +2840,15 @@ std::string signature_json(CompilerPipeline& compiler, const Site& site, const S
         if (named->owner) add_chain(named->owner->find_local(named->name));
         if (set.empty()) set.push_back(named);
     }
+    std::vector<std::string> labels = set.empty() && named ? callable_object_signatures(named, compiler.mutable_types()) : std::vector<std::string>{};
     std::string out = "{\"start\":" + std::to_string(request.start) + ",\"mode\":\"signature\",\"items\":[";
     std::vector<std::string> seen;
+    for (const std::string& sig : labels) {
+        if (sig.empty() || std::find(seen.begin(), seen.end(), sig) != seen.end()) continue;
+        if (!seen.empty()) out += ",";
+        seen.push_back(sig);
+        out += "{\"label\":" + json_string(sig) + ",\"kind\":\"function\",\"detail\":\"\"}";
+    }
     for (const S::Symbol* f : set) {
         const std::string sig = function_signature(f, &compiler.mutable_types());
         if (sig.empty() || std::find(seen.begin(), seen.end(), sig) != seen.end()) continue;
@@ -2747,7 +2885,7 @@ std::string complete_json(CompilerPipeline& compiler, std::string_view placehold
     cands.from = scope;
     cands.file = *main;
 
-    if (!request.callee.empty()) return signature_json(compiler, site, scope, request);
+    if (!request.callee.empty()) return request.template_args ? template_signature_json(compiler, site, scope, request) : signature_json(compiler, site, scope, request);
 
     if (request.mode == CompletionRequest::Mode::Member || request.mode == CompletionRequest::Mode::Arrow) {
         mode = "member";

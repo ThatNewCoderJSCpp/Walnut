@@ -192,11 +192,11 @@ safe(compile) {
                     function audio_track(const self&) -> unsigned long int;
 
                     function has_video(const self&) -> bool {
-                        return self.video_track() >= 0;
+                        return self.video_track() != std::npos;
                     } end function has_video
 
                     function has_audio(const self&) -> bool {
-                        return self.audio_track() >= 0;
+                        return self.audio_track() != std::npos;
                     } end function has_audio
 
                     function video_supported(const self&) noexcept -> bool;

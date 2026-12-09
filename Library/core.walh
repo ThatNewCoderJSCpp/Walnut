@@ -270,10 +270,6 @@ safe(compile) {
                 } end struct is_string_view
 
                 template <typename T>
-                struct is_str inherits std::bool_constant<__is_str(T)> {
-                } end struct is_str
-
-                template <typename T>
                 struct is_enum inherits std::bool_constant<__is_enum(T)> {
                 } end struct is_enum
 
@@ -390,7 +386,7 @@ safe(compile) {
                 } end struct is_boolean
 
                 template <typename T>
-                struct is_text_like inherits std::bool_constant<(std::traits::is_string<T> || std::traits::is_char<T>)> {
+                struct is_text_like inherits std::bool_constant<((std::traits::is_string<T> || std::traits::is_text<T>) || std::traits::is_char<T>)> {
                 } end struct is_text_like
 
                 template <typename T>
@@ -398,7 +394,7 @@ safe(compile) {
                 } end struct is_scalar
 
                 template <typename T>
-                struct is_fundamental inherits std::bool_constant<(std::traits::is_scalar<T> || std::traits::is_void<T> || std::traits::is_string<T> || std::traits::is_dynamic<T>)> {
+                struct is_fundamental inherits std::bool_constant<(std::traits::is_scalar<T> || std::traits::is_void<T> || (std::traits::is_string<T> || std::traits::is_text<T>) || std::traits::is_dynamic<T>)> {
                 } end struct is_fundamental
 
                 template <typename T>
@@ -911,13 +907,10 @@ safe(compile) {
             hoist constexpr bool: is_string = std::traits::extend::is_string<T>::value;
 
             template <typename T>
-            constexpr bool: is_text = std::traits::extend::is_text<T>::value;
+            hoist constexpr bool: is_text = std::traits::extend::is_text<T>::value;
 
             template <typename T>
             constexpr bool: is_string_view = std::traits::extend::is_string_view<T>::value;
-
-            template <typename T>
-            constexpr bool: is_str = std::traits::extend::is_str<T>::value;
 
             template <typename T>
             hoist constexpr bool: is_enum = std::traits::extend::is_enum<T>::value;
@@ -1735,7 +1728,7 @@ safe(compile) {
             concept char_type = std::traits::is_char<T>
 
             template <typename T>
-            concept string_like = std::traits::is_string<T>
+            concept string_like = (std::traits::is_string<T> || std::traits::is_text<T>)
 
             template <typename T>
             concept enumeration = std::traits::is_enum<T>
@@ -1771,7 +1764,7 @@ safe(compile) {
             hoist concept movable = move_constructible<T> && move_assignable<T>
 
             template <typename T>
-            hoist concept hashable = requires (const T&: value) { value.hash(); }
+            hoist concept hashable = requires (const T&: value) { value.hash(); } || requires (const T&: value) { value.hash_code(); }
 
             template <typename T>
             hoist concept equality_comparable = requires (T: a, T: b) { a == b; a != b; }
@@ -1780,7 +1773,7 @@ safe(compile) {
             hoist concept totally_ordered = equality_comparable<T> && requires (T: a, T: b) { a < b; a > b; a <= b; a >= b; }
 
             template <typename T>
-            hoist concept has_to_string = requires (T: value) { value.to_string(); }
+            hoist concept has_to_string = requires (T: value) { value.to_string(); } || requires (T: value) { value.stringify(); }
 
             template <typename T>
             hoist concept sized = requires (const T&: value) { value.size(); }
@@ -1915,10 +1908,11 @@ safe(compile) {
             } end function forward
 
             template <typename T>
-            requires std::traits::is_class<T> && std::concepts::has_to_string<T>
-            constexpr function to_string(const T&: value) -> string {
-                return static_cast<string>(value.to_string());
-            } end function to_string
+            requires std::traits::is_class<T>
+            constexpr hook to_string(const T&: value) -> string {
+                value.to_string();
+                value.stringify();
+            } end hook to_string
 
             template <typename T>
             requires !std::traits::is_class<T>
@@ -2169,22 +2163,31 @@ safe(compile) {
                 concept has_contains = requires (const C&: items, const T&: value) { items.contains(value); }
             } end namespace detail
 
-            template <typename C, typename T>
-            requires detail::has_contains<C, T>
-            constexpr function contains_in(const C&: items, const T&: value) -> bool {
-                return items.contains(value);
-            } end function contains_in
+            hidden namespace detail {
+                template <typename C, typename T>
+                requires (__can_for_each(C))
+                constexpr function scan_contains(const C&: items, const T&: value) -> bool {
+                    for (const auto&: item in items) {
+                        if (item == value) then {
+                            return true;
+                        }
+                    }
+                    return false;
+                } end function scan_contains
+            } end namespace detail
 
             template <typename C, typename T>
-            requires (!detail::has_contains<C, T>)
-            constexpr function contains_in(const C&: items, const T&: value) -> bool {
-                for (const auto&: item in items) {
-                    if (item == value) then {
-                        return true;
-                    }
-                }
-                return false;
-            } end function contains_in
+            constexpr hook contains_in(const C&: items, const T&: value) -> bool {
+                items.contains(value);
+                items.has(value);
+                detail::scan_contains(items, value);
+            } end hook contains_in
+
+            template <typename T>
+            hook hash(const T&: value) -> unsigned long int {
+                value.hash();
+                value.hash_code();
+            } end hook hash
 
             template <typename T>
             function element_of(iterable<T>: items) -> T {

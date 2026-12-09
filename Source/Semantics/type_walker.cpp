@@ -275,6 +275,50 @@ void TypeWalker::check_condition(nodes::ASTNode* expr) {
     if (t && !is_bool_testable(t)) SemanticError::condition_not_bool(m_reporter, file_of(expr), expr->line, type_str(t));
 }
 
+bool TypeWalker::check_template_written(const parser_types::TypeInfo& ti, nodes::ASTNode* site) {
+    for (const parser_types::TemplateArgument* a : ti.template_args) {
+        if (a && a->is_type() && check_template_written(a->type, site)) return true;
+    }
+    Symbol* sym = ti.resolved;
+    while (sym && sym->is_imported && sym->import_target) sym = sym->import_target;
+    if (!sym || (sym->kind != SymbolKind::Type && sym->kind != SymbolKind::TypeAlias) || !sym->template_decl) return false;
+    if (!ti.template_args.empty() || ti.has_angle_args) return false;
+    for (Scope* s = m_current; s; s = s->parent) {
+        Symbol* o = s->owner_symbol;
+        for (int hop = 0; o && hop < 8; ++hop) {
+            if (o == sym || (m_inst && m_inst->primary_of_instance(o) == sym)) return false;
+            o = o->owner ? o->owner->owner_symbol : nullptr;
+        }
+    }
+    const auto& params = sym->template_decl->params();
+    std::string shape;
+    std::vector<std::string> needs;
+    for (std::size_t i = 0; i < params.size(); ++i) {
+        nodes::TemplateParameter* p = params[i];
+        shape += (i ? ", " : "") + std::string(p->get_name()) + (p->is_pack() ? "..." : "");
+        const bool optional = p->is_pack() || (p->is_type_param() ? p->m_has_default_type : p->m_default_value != nullptr);
+        if (!optional) needs.push_back(std::string(p->is_type_param() ? "a type for '" : "a value for '") + std::string(p->get_name()) + "'");
+    }
+    const std::string name(sym->name);
+    const char* what = sym->kind == SymbolKind::TypeAlias ? "an alias template" : "a class template";
+    std::string message;
+    if (needs.empty()) {
+        return false;
+    } else {
+        std::string list;
+        for (std::size_t i = 0; i < needs.size(); ++i) list += (i == 0 ? "" : i + 1 == needs.size() ? " and " : ", ") + needs[i];
+        message = "'" + name + "' is " + what + ", so it needs template arguments here: write '" + name + "<" + shape + ">' with " + list;
+    }
+    SemanticError::emit(m_reporter, file_of(site), site->line, "Template", message);
+    return true;
+}
+
+bool TypeWalker::check_template_written(parser_types::TypeInfo& ti, nodes::ASTNode* site) {
+    if (!check_template_written(static_cast<const parser_types::TypeInfo&>(ti), site)) return false;
+    ti.canonical = m_types.error_();
+    return true;
+}
+
 void TypeWalker::check_signature_defaults(Symbol* fn, const nodes::FunctionParameters* ps, nodes::ASTNode* site) {
     if (!ps) return;
     std::vector<ParamShape> shapes;
@@ -324,10 +368,23 @@ void TypeWalker::build(nodes::ASTNode* node) {
                     check_final_modifiers(v->m_type_info.modifiers, v, "'" + std::string(v->get_name()) + "'");
                 }
             }
+            parser_types::TypeInfo& ti = v->get_type_info();
+            if (!v->is_structured_binding() && check_template_written(ti, v)) {
+                nodes::ASTNode* init = v->m_initializer;
+                if (init && init->kind == K::CallExpression) {
+                    for (nodes::ASTNode* a : static_cast<nodes::CallExpression*>(init)->m_arguments) walk_expr(a);
+                } else if (init && init->kind == K::BraceConstructExpression) {
+                    if (auto* list = static_cast<nodes::BraceConstructExpression*>(init)->m_init) for (nodes::ASTNode* a : list->m_elements) walk_expr(a);
+                } else if (init && init->kind == K::BraceInitializerList) {
+                    for (nodes::ASTNode* a : static_cast<nodes::BraceInitializerList*>(init)->m_elements) walk_expr(a);
+                } else {
+                    walk_expr(init);
+                }
+                break;
+            }
             walk_expr(v->m_initializer);
             if (!type_of(v->m_initializer)) reject_type_as_value(v->m_initializer);
             Type* init = type_of(v->m_initializer);
-            parser_types::TypeInfo& ti = v->get_type_info();
 
             if (v->is_structured_binding()) {
                 type_bindings(v, v->m_initializer, init, ti, ti.modifiers.has(modifiers::RawModifiers::Const), v->binding_symbols, v->binding_source, v->binding_by_ref, false);
@@ -391,6 +448,10 @@ void TypeWalker::build(nodes::ASTNode* node) {
             Scope* saved = m_current;
             ControlContextGuard ctx(*this);
             if (Scope* fs = inner_of(fn->symbol)) m_current = fs;
+            if (!fn->symbol || !fn->symbol->template_decl) {
+                check_template_written(fn->get_return_type(), fn);
+                if (const nodes::FunctionParameters* ps = fn->get_parameters()) for (nodes::FunctionParameter* p : ps->m_params) if (p) check_template_written(p->get_type(), fn);
+            }
             const bool saved_const = m_in_const_method;
             m_in_const_method = is_member_function(fn->symbol) && fn->qualifiers().has(modifiers::FunctionQualifiers::Const);
             const SelfRules saved_self = enter_self_rules(fn, fn->symbol, fn->get_parameters(), false);
@@ -1124,6 +1185,9 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
             if (!type_of(b->left)) reject_type_as_value(b->left);
             if (!type_of(b->right)) reject_type_as_value(b->right);
 
+            if (Type* lt = type_of(b->left), *rt = type_of(b->right); lt && rt) {
+                if (!adopt_float_literal(b->right, lt)) adopt_float_literal(b->left, rt);
+            }
             VC vc = is_assignment_op(b->op) ? VC::LValue : VC::RValue;
             Symbol* op = nullptr;
             Type* t = decay_ref(type_binary(b, op), vc);
@@ -1378,6 +1442,10 @@ void TypeWalker::walk_expr(nodes::ASTNode* e) {
             if (n->array_size) walk_expr(n->array_size);
             expand_pack_list(n->args);
             for (nodes::ASTNode* a : n->args) walk_expr(a);
+            if (check_template_written(n->type, n)) {
+                assign_type(e, m_types.error_());
+                break;
+            }
             Type* allocated = m_types.canonicalize(n->type);
 
             check_not_abstract(allocated, n);

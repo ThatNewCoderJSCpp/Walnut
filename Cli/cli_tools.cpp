@@ -140,7 +140,8 @@ int complete(const Options& o) {
             std::cout.flush();
             return 0;
         }
-        declared_type(text, line_start, start, request.constructed, request.constructed_qualifier);
+        if (o.template_args) request.template_args = true;
+        else declared_type(text, line_start, start, request.constructed, request.constructed_qualifier);
     }
     std::size_t before = start;
     auto ends_with = [&](std::string_view s) { return before >= line_start + s.size() && std::string_view(text).substr(before - s.size(), s.size()) == s; };

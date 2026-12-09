@@ -176,7 +176,7 @@
         "end-line": {
             "patterns": [
                 {
-                    "match": "\\b(end)\\s+(function)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*))?",
+                    "match": "\\b(end)\\s+(function|hook)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*))?",
                     "captures": {
                         "1": {
                             "name": "keyword.control.end.walnut"
@@ -233,7 +233,7 @@
                     }
                 },
                 {
-                    "match": "\\b(function)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "match": "\\b(function|hook)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
                         "1": {
                             "name": "storage.type.function.walnut"

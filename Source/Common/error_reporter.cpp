@@ -4,15 +4,24 @@ namespace walnut {
 
 void ErrorReporter::report(ErrorPhase phase, FileId file_id, std::size_t line, std::string message) {
     std::vector<CompilerError>& dst = m_traps.empty() ? m_errors : m_traps.back();
+    for (const CompilerError& e : dst) if (e.line == line && e.phase == phase && e.file_id == file_id && e.message == message) return;
     dst.push_back({ std::move(message), line, phase, file_id });
 }
 
 void ErrorReporter::report_at(ErrorPhase phase, FileId file_id, std::size_t line, std::string message, const char* at, std::size_t width) {
     std::vector<CompilerError>& dst = m_traps.empty() ? m_errors : m_traps.back();
+    for (const CompilerError& seen : dst) if (seen.line == line && seen.phase == phase && seen.file_id == file_id && seen.message == message) return;
     CompilerError e{ std::move(message), line, phase, file_id };
     e.at = at;
     e.width = width;
     dst.push_back(std::move(e));
+}
+
+bool ErrorReporter::is_library_file(FileId file_id) const {
+    if (!m_sources || file_id == INVALID_FILE || file_id >= m_sources->file_count()) return false;
+    const std::string& path = m_sources->absolute_path(file_id);
+    const std::string_view root = SourceManager::LIBRARY_ROOT;
+    return path.size() > root.size() && path.compare(0, root.size(), root) == 0 && path[root.size()] == '/';
 }
 
 std::string ErrorReporter::source_excerpt(FileId file_id, std::size_t line, const char* at, std::size_t width) const {
